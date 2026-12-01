@@ -1,10 +1,8 @@
-// Coconut Palm Trunks, Coconuts & Backlit SSS Arched Fronds Shader
-// Features:
-// - GPU-baked fibrous ring-scar bark + green/amber coconuts
-// - High-res 1024x512 leaflet frond atlas with 4x MSAA alpha-to-coverage
-// - Hierarchical trade-wind trunk sway + frond bob + leaflet flutter
-// - Strong warm yellow-green backlit subsurface translucency when sun is behind canopy
-// - 2-Cascade directional shadows + Hillaire sky IBL + aerial perspective
+// Coconut Palm Trunks, Coconuts & Backlit SSS Arched Fronds Shader (Round 1 Overhaul)
+// - Smooth weathered driftwood-tan fibrous bark (zero sawtooth banding)
+// - Rich natural emerald-olive palm fronds + dried golden-brown lower fronds
+// - View-sun-aligned warm golden backlit SSS
+// - Physically-inspired Purkinje scotopic night desaturation under moonlight
 
 struct FrameUniforms {
   viewProj: mat4x4<f32>,
@@ -44,7 +42,7 @@ struct PalmVsIn {
   @location(0) pos: vec3<f32>,
   @location(1) normal: vec3<f32>,
   @location(2) uv: vec2<f32>,
-  @location(3) params: vec4<f32>, // x=windWeight, y=windPhase, z=matOrU, w=colorVar
+  @location(3) params: vec4<f32>,
 };
 
 struct PalmVsOut {
@@ -59,7 +57,6 @@ struct PalmVsOut {
 fn applyPalmWind(pos: vec3<f32>, windWeight: f32, phase: f32, isFrond: bool) -> vec3<f32> {
   let t = frame.cameraPosTime.w;
   let windDir = frame.windParams.xy;
-  // Gentle continuous tropical ocean trade breeze
   let slowSway = sin(t * 0.85 + phase) * 0.24 + sin(t * 1.45 + phase * 1.7) * 0.08;
   var offset = vec3<f32>(windDir.x * slowSway, 0.0, windDir.y * slowSway) * windWeight;
   if (isFrond) {
@@ -114,18 +111,25 @@ fn dirToSkyUv(dir: vec3<f32>) -> vec2<f32> {
   return vec2<f32>(u, clamp(v, 0.001, 0.999));
 }
 
+fn applyNightPurkinje(col: vec3<f32>, night: f32) -> vec3<f32> {
+  let lum = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let scotopic = vec3<f32>(lum * 0.72, lum * 0.88, lum * 1.18);
+  return mix(col, scotopic, night * 0.78);
+}
+
 fn sampleShadow(wp: vec3<f32>, wn: vec3<f32>) -> f32 {
-  let clip = frame.shadowViewProj0 * vec4<f32>(wp + wn * 0.06, 1.0);
+  let clip = frame.shadowViewProj0 * vec4<f32>(wp + wn * 0.08, 1.0);
   let ndc = clip.xyz / clip.w;
   let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
   if (uv.x < 0.01 || uv.x > 0.99 || uv.y < 0.01 || uv.y > 0.99 || ndc.z <= 0.0 || ndc.z >= 1.0) {
     return 1.0;
   }
-  let texel = 1.2 / 2048.0;
+  let texel = 1.4 / 2048.0;
+  let bias = frame.terrainBounds.w * 1.3;
   var s = 0.0;
-  s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv, 0, ndc.z - frame.terrainBounds.w);
-  s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv + vec2<f32>(texel, texel), 0, ndc.z - frame.terrainBounds.w);
-  s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv - vec2<f32>(texel, texel), 0, ndc.z - frame.terrainBounds.w);
+  s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv, 0, ndc.z - bias);
+  s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv + vec2<f32>(texel, texel), 0, ndc.z - bias);
+  s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv - vec2<f32>(texel, texel), 0, ndc.z - bias);
   return s / 3.0;
 }
 
@@ -138,59 +142,60 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
   let V = normalize(frame.cameraPosTime.xyz - wp);
   let camDist = length(frame.cameraPosTime.xyz - wp);
 
-  let matType = in.params.z; // 0 = bark, 1 = fibrous crown, 2 = coconut
+  let matType = in.params.z;
   let cVar = in.params.w;
 
-  // Sun-bleached tropical coastal palm bark (silvery driftwood gray-tan + dark ring crevices)
-  let barkDark = vec3<f32>(0.11, 0.088, 0.068);
-  let barkLight = mix(vec3<f32>(0.34, 0.28, 0.22), vec3<f32>(0.42, 0.36, 0.30), cVar);
-  var albedo = mix(barkDark, barkLight, barkSample.b * 0.72 + barkSample.a * 0.28);
-  var roughness = 0.86 - barkSample.b * 0.14;
+  // Weathered coastal driftwood grey-brown coconut bark (#6b5f53 linear)
+  let barkDark = vec3<f32>(0.085, 0.072, 0.058);
+  let barkLight = mix(vec3<f32>(0.24, 0.20, 0.16), vec3<f32>(0.30, 0.25, 0.21), cVar);
+  var albedo = mix(barkDark, barkLight, barkSample.b * 0.65 + barkSample.a * 0.35);
+  var roughness = 0.88 - barkSample.b * 0.10;
 
   if (matType > 1.5) {
-    // Glossy green-to-golden coconuts nestled under the fronds!
-    let youngGreen = vec3<f32>(0.16, 0.28, 0.045);
-    let ripeAmber = vec3<f32>(0.34, 0.20, 0.045);
-    albedo = mix(youngGreen, ripeAmber, cVar) * (0.82 + 0.18 * barkSample.a);
-    roughness = 0.34;
+    // Realistic green-to-warm-brown coconuts
+    let youngGreen = vec3<f32>(0.095, 0.185, 0.032);
+    let ripeBrown = vec3<f32>(0.22, 0.125, 0.036);
+    albedo = mix(youngGreen, ripeBrown, cVar) * (0.82 + 0.18 * barkSample.a);
+    roughness = 0.38;
   } else if (matType > 0.5) {
-    // Fibrous dark brown woven crown sheath
-    albedo = vec3<f32>(0.12, 0.075, 0.038) * (0.7 + 0.4 * barkSample.b);
+    albedo = vec3<f32>(0.095, 0.060, 0.032) * (0.72 + 0.35 * barkSample.b);
     roughness = 0.92;
   }
 
-  let bumpX = (barkSample.r * 2.0 - 1.0) * 0.32;
-  let bumpY = (barkSample.g * 2.0 - 1.0) * 0.32;
-  let N = normalize(baseN + vec3<f32>(bumpX, bumpY * 0.4, bumpY));
+  let bumpX = (barkSample.r * 2.0 - 1.0) * 0.18;
+  let bumpY = (barkSample.g * 2.0 - 1.0) * 0.18;
+  let N = normalize(baseN + vec3<f32>(bumpX, bumpY * 0.35, bumpY));
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
   let sunInt = frame.sunColorInt.w;
   let moonInt = frame.moonDirInt.w;
+  let night = frame.moonColorNight.w;
   let shadow = sampleShadow(wp, baseN);
 
   var direct = vec3<f32>(0.0);
   if (sunInt > 0.001) {
     let ndl = max(0.0, dot(N, sunDir));
     let H = normalize(V + sunDir);
-    let spec = pow(max(0.0, dot(N, H)), mix(12.0, 48.0, 1.0 - roughness)) * (1.0 - roughness) * 0.25;
+    let spec = pow(max(0.0, dot(N, H)), mix(14.0, 44.0, 1.0 - roughness)) * (1.0 - roughness) * 0.20;
     direct += (albedo / PI + vec3<f32>(spec)) * frame.sunColorInt.rgb * sunInt * ndl * shadow;
   }
   if (moonInt > 0.001) {
     let ndl = max(0.0, dot(N, moonDir));
-    direct += (albedo / PI) * frame.moonColorNight.rgb * moonInt * ndl * shadow;
+    direct += (albedo / PI) * frame.moonColorNight.rgb * moonInt * ndl * shadow * 0.65;
   }
 
   let skyUp = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb;
   let skyH = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.15, N.z))), 0.0).rgb;
   let skyIrrad = mix(skyH, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let sandBounce = vec3<f32>(0.42, 0.38, 0.31) * (sunInt * 0.06 + 0.01) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
-  let ao = 0.58 + 0.42 * barkSample.b;
-  var color = direct + albedo * (skyIrrad * 0.38 + sandBounce) * ao;
+  let sandBounce = vec3<f32>(0.32, 0.28, 0.22) * (sunInt * 0.05 + 0.005) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
+  let ao = 0.56 + 0.44 * barkSample.b;
+  var color = direct + albedo * (skyIrrad * 0.32 + sandBounce) * ao;
+  color = applyNightPurkinje(color, night);
 
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
   let hazeSky = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
-  let fog = clamp(1.0 - exp(-camDist * 0.00072), 0.0, 0.85);
+  let fog = clamp(1.0 - exp(-camDist * 0.00068), 0.0, 0.85);
   color = mix(color, hazeSky, fog);
 
   if (in.clipPlane < 0.0) {
@@ -204,7 +209,6 @@ fn fs_palm_frond(
   in: PalmVsOut,
   @builtin(front_facing) isFront: bool
 ) -> @location(0) vec4<f32> {
-  // Sample leaflet atlas BEFORE any discard so WGSL uniformity is 100% valid
   let albedoAlpha = textureSample(palmFrondAlbedoTex, clampSampler, in.uv);
   let normSss = textureSample(palmFrondNormalTex, clampSampler, in.uv);
 
@@ -212,68 +216,68 @@ fn fs_palm_frond(
   let V = normalize(frame.cameraPosTime.xyz - wp);
   let camDist = length(frame.cameraPosTime.xyz - wp);
 
-  // Flip normal cleanly for double-sided translucent palm fronds
   let baseN = normalize(select(-in.worldNormal, in.worldNormal, isFront));
-  let tn = (normSss.xy * 2.0 - 1.0) * 0.38;
+  let tn = (normSss.xy * 2.0 - 1.0) * 0.36;
   let N = normalize(baseN + vec3<f32>(tn.x, tn.y * 0.35, tn.y));
 
-  // Subtle organic frond-to-frond emerald/sun-kissed golden-green variety
-  let tint = mix(vec3<f32>(0.82, 0.96, 0.78), vec3<f32>(1.18, 1.08, 0.82), in.params.w);
-  let albedo = albedoAlpha.rgb * tint;
-  let sssThickness = normSss.b;
-  let roughness = normSss.a;
+  // Rich natural emerald-olive variety + dried golden-brown lower fronds (params.w > 0.86)
+  let isDry = smoothstep(0.84, 0.92, in.params.w);
+  let greenTint = mix(vec3<f32>(0.62, 0.88, 0.56), vec3<f32>(0.96, 1.02, 0.62), clamp(in.params.w / 0.82, 0.0, 1.0));
+  let dryCol = vec3<f32>(0.21, 0.135, 0.052) * (0.75 + 0.5 * albedoAlpha.g * 3.0);
+  let albedo = mix(albedoAlpha.rgb * greenTint, dryCol, isDry);
+  let sssThickness = normSss.b * (1.0 - isDry * 0.65);
+  let roughness = mix(normSss.a, 0.82, isDry);
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
   let sunInt = frame.sunColorInt.w;
   let moonInt = frame.moonDirInt.w;
+  let night = frame.moonColorNight.w;
   let shadow = sampleShadow(wp, baseN);
 
   var direct = vec3<f32>(0.0);
   if (sunInt > 0.001) {
-    // Wrap diffuse softens thin palm leaflet shading
     let rawNdl = dot(N, sunDir);
-    let wrapNdl = clamp((rawNdl + 0.25) / 1.25, 0.0, 1.0);
+    let wrapNdl = clamp((rawNdl + 0.20) / 1.20, 0.0, 1.0);
     let H = normalize(V + sunDir);
-    // Waxy coconut-frond cuticular sheen catching sunlight!
-    let spec = pow(max(0.0, dot(N, H)), 38.0) * (1.0 - roughness) * 0.42 * max(0.0, rawNdl);
+    let spec = pow(max(0.0, dot(N, H)), 56.0) * (1.0 - roughness) * 0.11 * max(0.0, rawNdl);
 
-    // Rich warm emerald-chartreuse backlit subsurface translucency!
-    let backDir = normalize(sunDir + N * 0.32);
-    let backLight = pow(clamp(dot(V, -backDir), 0.0, 1.0), 3.2);
-    let sssCol = albedo * vec3<f32>(1.55, 1.95, 0.55);
-    let sss = sssCol * (backLight * 1.15 + max(0.0, -rawNdl) * 0.28) * sssThickness;
+    // Physical backlit golden-emerald translucency proportional to view-sun alignment!
+    let backAlign = pow(clamp(dot(V, -normalize(sunDir + N * 0.25)), 0.0, 1.0), 3.6);
+    let sssCol = albedo * vec3<f32>(1.65, 2.0, 0.38);
+    let sss = sssCol * (backAlign * 1.45 + max(0.0, -rawNdl) * 0.18) * sssThickness;
 
-    let effShadow = mix(0.35, 1.0, shadow);
+    let effShadow = mix(0.24, 1.0, shadow);
     direct += ((albedo / PI) * wrapNdl + vec3<f32>(spec) + sss) * frame.sunColorInt.rgb * sunInt * effShadow;
   }
 
   if (moonInt > 0.001) {
-    let wrapNdl = clamp((dot(N, moonDir) + 0.3) / 1.3, 0.0, 1.0);
-    direct += (albedo / PI) * frame.moonColorNight.rgb * moonInt * wrapNdl;
+    let wrapNdl = clamp((dot(N, moonDir) + 0.22) / 1.22, 0.0, 1.0);
+    direct += (albedo / PI) * frame.moonColorNight.rgb * moonInt * wrapNdl * 0.55;
   }
 
-  let skyUp = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb;
-  let skyH = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb;
+  let skyUp = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, vec3<f32>(2.4));
+  let skyH = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb, vec3<f32>(2.4));
   let skyIrrad = mix(skyH, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let sandBounce = vec3<f32>(0.42, 0.38, 0.30) * (sunInt * 0.075 + 0.01) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
-  // Subtle crown center AO darkening near rachis stem base (u -> 0)
-  let crownAo = mix(0.45, 1.0, smoothstep(0.0, 0.32, in.params.z));
-  var color = direct + albedo * (skyIrrad * 0.46 + sandBounce) * crownAo;
+  let sandBounce = vec3<f32>(0.28, 0.24, 0.18) * (sunInt * 0.045 + 0.004) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
+  let crownAo = mix(0.34, 1.0, smoothstep(0.0, 0.38, in.params.z));
+  var color = direct + albedo * (skyIrrad * 0.24 + sandBounce) * crownAo;
 
-  // Glossy cuticular sky Fresnel highlight on waxy green palm leaflets
   let ndv = max(0.001, dot(N, V));
-  let fres = 0.03 + 0.32 * pow(1.0 - ndv, 4.0);
-  color += skyUp * fres * (1.0 - roughness) * 0.35 * crownAo;
+  let fres = 0.01 + 0.06 * pow(1.0 - ndv, 4.8);
+  color += min(skyUp, vec3<f32>(1.4)) * fres * (1.0 - roughness) * 0.12 * crownAo;
+
+  // Apply realistic Purkinje scotopic desaturation at night (kills glowing neon green crowns!)
+  color = applyNightPurkinje(color, night) * mix(1.0, 0.58, night);
 
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
   let hazeSky = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
-  let fog = clamp(1.0 - exp(-camDist * 0.00072), 0.0, 0.85);
+  let fog = clamp(1.0 - exp(-camDist * 0.00068), 0.0, 0.85);
   color = mix(color, hazeSky, fog);
 
-  // Alpha sharpening for crisp MSAA alpha-to-coverage palm leaflets
-  let sharpAlpha = clamp((albedoAlpha.a - 0.32) / max(0.08, fwidth(albedoAlpha.a)) + 0.5, 0.0, 1.0);
-  if (in.clipPlane < 0.0 || albedoAlpha.a < 0.22) {
+  // Crisp opacity threshold prevents frosted pale-sky bleed on midday palm leaflets
+  let sharpAlpha = clamp((albedoAlpha.a - 0.44) / max(0.06, fwidth(albedoAlpha.a)) + 0.5, 0.0, 1.0);
+  if (in.clipPlane < 0.0 || albedoAlpha.a < 0.34) {
     discard;
   }
   return vec4<f32>(max(color, vec3<f32>(0.0)), sharpAlpha);

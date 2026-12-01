@@ -70,27 +70,28 @@ fn fs_bloom_prefilter(in: VsOut) -> @location(0) vec4<f32> {
   let ts = 1.0 / dims;
   let uv = in.uv;
 
-  // Threshold slightly above SDR white (1.05) so only genuine HDR sun, glints,
-  // bright silver cloud linings & lunar disc bloom cleanly without washing out sand.
-  let thresh = mix(1.08, 0.88, frame.moonColorNight.w);
-  let knee = 0.55;
+  // Apply physical camera exposure BEFORE bloom thresholding so bloom &
+  // postBloomHdrTex operate in consistent display-referred linear HDR units (1.0 = SDR white)
+  let expVal = frame.exposureParams.x;
+  let thresh = mix(1.05, 0.85, frame.moonColorNight.w);
+  let knee = 0.42;
 
-  let a = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-2.0, 2.0) * ts, 0.0).rgb, thresh, knee);
-  let b = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(0.0, 2.0) * ts, 0.0).rgb, thresh, knee);
-  let c = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(2.0, 2.0) * ts, 0.0).rgb, thresh, knee);
+  let a = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-2.0, 2.0) * ts, 0.0).rgb * expVal, thresh, knee);
+  let b = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(0.0, 2.0) * ts, 0.0).rgb * expVal, thresh, knee);
+  let c = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(2.0, 2.0) * ts, 0.0).rgb * expVal, thresh, knee);
 
-  let d = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-2.0, 0.0) * ts, 0.0).rgb, thresh, knee);
-  let e = softThreshold(textureSampleLevel(srcTex, linearSampler, uv, 0.0).rgb, thresh, knee);
-  let f = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(2.0, 0.0) * ts, 0.0).rgb, thresh, knee);
+  let d = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-2.0, 0.0) * ts, 0.0).rgb * expVal, thresh, knee);
+  let e = softThreshold(textureSampleLevel(srcTex, linearSampler, uv, 0.0).rgb * expVal, thresh, knee);
+  let f = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(2.0, 0.0) * ts, 0.0).rgb * expVal, thresh, knee);
 
-  let g = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-2.0, -2.0) * ts, 0.0).rgb, thresh, knee);
-  let h = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(0.0, -2.0) * ts, 0.0).rgb, thresh, knee);
-  let i = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(2.0, -2.0) * ts, 0.0).rgb, thresh, knee);
+  let g = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-2.0, -2.0) * ts, 0.0).rgb * expVal, thresh, knee);
+  let h = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(0.0, -2.0) * ts, 0.0).rgb * expVal, thresh, knee);
+  let i = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(2.0, -2.0) * ts, 0.0).rgb * expVal, thresh, knee);
 
-  let j = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-1.0, 1.0) * ts, 0.0).rgb, thresh, knee);
-  let k = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(1.0, 1.0) * ts, 0.0).rgb, thresh, knee);
-  let l = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-1.0, -1.0) * ts, 0.0).rgb, thresh, knee);
-  let m = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(1.0, -1.0) * ts, 0.0).rgb, thresh, knee);
+  let j = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-1.0, 1.0) * ts, 0.0).rgb * expVal, thresh, knee);
+  let k = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(1.0, 1.0) * ts, 0.0).rgb * expVal, thresh, knee);
+  let l = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-1.0, -1.0) * ts, 0.0).rgb * expVal, thresh, knee);
+  let m = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(1.0, -1.0) * ts, 0.0).rgb * expVal, thresh, knee);
 
   // 5 Karis-weighted sub-groups kill sub-pixel specular firefly aliasing
   let g0 = (j + k + l + m) * 0.25;
@@ -174,11 +175,13 @@ fn ign(pixel: vec2<f32>) -> f32 {
 // ---------------------------------------------------------------------------
 @fragment
 fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
-  let scene = textureSampleLevel(srcTex, linearSampler, in.uv, 0.0).rgb;
+  // Apply exposure here so postBloomHdrTex holds display-calibrated linear HDR
+  // (1.0 = reference SDR diffuse white, >1.0 = genuine HDR highlights & bloom)
+  let scene = textureSampleLevel(srcTex, linearSampler, in.uv, 0.0).rgb * frame.exposureParams.x;
   let bloom = textureSampleLevel(bloomTex, linearSampler, in.uv, 0.0).rgb;
 
-  // Refined physical optical bloom blend (slightly warmer/richer during golden hour)
-  let bloomStrength = mix(0.055, 0.088, frame.exposureParams.y);
+  // Crisp refined optical bloom blend — never creates a milky veil over shadows or sand
+  let bloomStrength = mix(0.042, 0.068, frame.exposureParams.y);
   var color = scene + bloom * bloomStrength;
 
   // Delicate screen-space volumetric crepuscular sun shafts during golden hour / sunrise / sunset

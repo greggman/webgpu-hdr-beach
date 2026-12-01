@@ -186,6 +186,7 @@ async function bootstrap(): Promise<void> {
     atmospherePass,
     shadows,
     4,
+    terrainPass.boulders.footprints,
   );
   const waterPass = new WaterPass(
     device,

@@ -10,6 +10,7 @@ import {
   vec3Sub,
 } from '../math/vec_mat';
 import {sampleIslandHeight, shorelineZ} from '../scene/island_geography';
+import {BoulderFootprint} from './rock_generator';
 
 export interface PalmMeshesGpu {
   woodVertexBuffer: GPUBuffer;
@@ -26,6 +27,7 @@ interface PalmSpec {
   height: number;
   leanAngle: number;
   leanDist: number;
+  sCurveStrength: number;
   baseRadius: number;
   frondCount: number;
   seed: number;
@@ -61,19 +63,19 @@ function cubicBezierTangent(
 }
 
 /**
- * Generates ~52 botanically rich, individually unique coconut palm trees:
- * - Organic S-curved leaning trunks with flared root boles, geometric ring
- *   scars, and tapered crown shafts
- * - Clusters of green/amber coconuts tucked directly under the crown
- * - 22-26 arched 3D V-folded fronds per tree at multi-tier crown angles
- *
- * Vertex layout (12 floats = 48 bytes):
- *   pos.xyz (3), normal.xyz (3), uv.xy (2), meta.xyzw (4)
- *   Wood meta:  x = windWeight, y = windPhase, z = materialType (0=bark, 1=crown, 2=coconut), w = colorVar
- *   Frond meta: x = windWeight, y = windPhase, z = frondFracU, w = colorVar
+ * Generates ~64 wildly varied, botanically authentic coconut palm trees:
+ * - Smooth weathered trunks with organic S-curves, varied heights (5.8m-15.8m),
+ *   varied lean directions & overhanging crossed pairs (zero clone-army rows!)
+ * - Flared root boles firmly grounded in sand, prominent 8-11 coconut clusters
+ * - Cascading 22-28 arched 3D V-folded fronds including 3-4 dried golden-brown
+ *   lower fronds underneath each crown
+ * - Fallen coconuts & dried palm fronds resting naturally on dry sand beneath grove
  */
-export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
-  const rng = new SeededRng(2026);
+export function createCoconutPalms(
+  device: GPUDevice,
+  boulderFootprints: BoulderFootprint[],
+): PalmMeshesGpu {
+  const rng = new SeededRng(2027);
 
   const woodVerts: number[] = [];
   const woodIndices: number[] = [];
@@ -82,13 +84,45 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
 
   const specs: PalmSpec[] = [];
 
+  const hitsBoulder = (x: number, z: number, margin = 0.8): boolean => {
+    for (const b of boulderFootprints) {
+      if (Math.hypot(x - b.x, z - b.z) < b.radius + margin) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // Keep every hero camera eye + forward sightline cone completely unobstructed
+  const blocksCamera = (x: number, z: number): boolean => {
+    const camClearSpots: Array<[number, number, number]> = [
+      [19.2, 11.4, 4.6], // hero
+      [16.8, 12.6, 4.5], // noon
+      [22.5, 8.2, 4.5], // sunset
+      [18.2, 11.5, 4.5], // night
+      [-8.5, 7.2, 5.5], // sunrise eye
+      [-2.0, 4.0, 5.0], // sunrise immediate forward sightline
+      [17.8, 13.8, 4.0], // flowers closeup eye
+      [13.5, 9.0, 3.6], // flowers closeup sightline
+      [52.0, 44.0, 14.0], // overview eye clear of crowns
+      [34.0, 26.0, 9.5], // overview mid sightline
+    ];
+    for (const [cx, cz, r] of camClearSpots) {
+      if (Math.hypot(x - cx, z - cz) < r) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   const addPalm = (
     x: number,
     z: number,
     height: number,
     leanDirAngle: number,
     leanDist: number,
-    frondCount = 24,
+    sCurve = 0.35,
+    frondCount = 26,
   ) => {
     specs.push({
       x,
@@ -96,87 +130,87 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
       height,
       leanAngle: leanDirAngle,
       leanDist,
-      baseRadius: lerp(0.26, 0.36, Math.min(1, (height - 7) / 9)),
+      sCurveStrength: sCurve,
+      baseRadius: lerp(0.24, 0.37, Math.min(1, (height - 5.5) / 10)),
       frondCount,
       seed: rng.next() * 100,
     });
   };
 
-  // Angle convention: -PI/2 points straight toward -Z (out over the ocean!)
-  const oceanLean = (x: number, jitter = 0.35): number => {
-    // Lean gently toward the center of the turquoise bay
-    const toBayX = -x * 0.015;
-    const toBayZ = -1.0;
-    return Math.atan2(toBayZ, toBayX) + rng.range(-jitter, jitter);
-  };
+  // 1. Hero Left-Cove Palms (varied heights, crossed overhanging S-curves over boulders!)
+  addPalm(-15.8, 6.2, 10.2, -0.78, 5.4, 0.55, 26); // Dramatic low sweeping overhang toward bay!
+  addPalm(-19.5, 4.2, 14.4, -1.25, 3.8, 0.35, 28); // Tall sentinel curving past it
+  addPalm(-22.8, 2.5, 7.8, -0.58, 4.6, 0.48, 24); // Younger shorter leaning palm
+  addPalm(-26.5, 5.8, 13.2, -1.48, 3.2, 0.25, 26);
+  addPalm(-17.8, 11.4, 15.6, -1.02, 4.4, 0.4, 28);
+  addPalm(-31.2, -1.8, 11.5, -0.68, 5.1, 0.5, 25);
+  addPalm(-36.5, -7.8, 13.8, -0.88, 4.2, 0.32, 26);
+  addPalm(-13.5, 13.8, 9.2, -1.62, 2.8, 0.28, 24);
+  addPalm(-24.2, 11.5, 12.0, -1.85, 2.6, 0.22, 25);
 
-  // 1. Hero Right Foreground Framing Palms (arching over the right beach & sand,
-  //    carefully offset so camera eye [16..21, 2.5, 10..12] has an unobstructed vista!)
-  addPalm(13.8, 13.8, 12.6, -2.05, 4.4, 26); // Iconic tall palm curving into upper-right sky
-  addPalm(23.5, 6.2, 10.8, -2.35, 3.8, 24); // Leaning dramatically toward the ocean
-  addPalm(26.8, 10.5, 13.8, -2.18, 4.2, 26);
-  addPalm(16.2, 18.6, 11.2, -1.85, 3.2, 24);
-  addPalm(29.5, 3.5, 9.6, -2.5, 4.1, 24);
-  addPalm(32.0, 9.5, 14.2, -2.1, 3.9, 25);
-  addPalm(8.4, 15.2, 11.8, -1.65, 3.5, 24);
+  // 2. Hero Right-Side Framing Palms (arching gracefully into upper-right border
+  //    of hero/noon/sunset/sunrise without ever blocking the central bay!)
+  addPalm(12.8, 17.8, 13.6, -1.88, 5.2, 0.48, 27); // Arches gracefully over right upper corner
+  addPalm(26.5, 13.8, 14.8, -2.28, 4.8, 0.42, 27);
+  addPalm(28.2, 4.8, 9.6, -2.52, 4.9, 0.52, 25); // Leaning right out over eastern bay!
+  addPalm(31.8, 9.2, 12.6, -2.02, 3.6, 0.3, 26);
+  addPalm(21.4, 17.6, 10.4, -2.42, 4.1, 0.38, 25);
+  addPalm(7.2, 17.2, 14.2, -1.52, 4.0, 0.35, 26);
+  addPalm(3.2, 16.5, 8.6, -1.32, 3.8, 0.44, 24);
 
-  // 2. Hero Left-Cove Palms leaning gracefully over the Seychelles-style boulders
-  addPalm(-16.5, 5.2, 11.4, -1.05, 4.5, 26); // Iconic leaning palm over wet sand & surf!
-  addPalm(-21.2, 1.8, 13.2, -0.92, 4.8, 26);
-  addPalm(-24.8, -1.5, 9.8, -0.85, 4.2, 24);
-  addPalm(-19.5, 8.8, 14.0, -1.25, 3.8, 25);
-  addPalm(-28.5, 4.5, 12.2, -1.1, 4.1, 24);
-  addPalm(-33.0, -4.5, 10.6, -0.78, 4.6, 24);
-  addPalm(-37.5, -10.0, 12.8, -0.72, 4.4, 24);
-  addPalm(-11.8, 11.5, 10.2, -1.42, 3.3, 24);
-
-  // 3. Midground Sweeping Crescent Backshore Palm Grove (organic clusters along beach)
-  const groveZones: Array<[number, number, number, number]> = [
-    [-62, -32, 4, 22],
-    [-32, -6, 10, 26],
-    [-6, 10, 14, 28],
-    [28, 62, 4, 26],
+  // 3. Natural Diverse Backshore Grove & Hillside Palms (clothing the hillside!)
+  const zones: Array<[number, number, number, number, number]> = [
+    [-66, -34, 4, 26, 12],
+    [-34, -8, 12, 34, 14],
+    [-8, 14, 16, 36, 12],
+    [24, 68, 5, 30, 14],
   ];
-  for (const [xMin, xMax, zOffMin, zOffMax] of groveZones) {
-    const count = 9;
+  for (const [xMin, xMax, zOffMin, zOffMax, count] of zones) {
     for (let i = 0; i < count; i++) {
       const x = rng.range(xMin, xMax);
       const z = shorelineZ(x) + rng.range(zOffMin, zOffMax);
-      const groundY = sampleIslandHeight(x, z);
-      if (groundY < 0.85 || groundY > 12.0) {
-        continue;
-      }
-      // Keep camera corridor clean
-      if (Math.hypot(x - 18.5, z - 11.0) < 4.5) {
-        continue;
-      }
-      if (Math.hypot(x + 14.0, z - 11.5) < 4.5) {
-        continue;
-      }
-      const h = rng.range(8.5, 15.2);
-      const lean = oceanLean(x, 0.42);
-      const leanDist = rng.range(2.2, 5.2);
-      addPalm(x, z, h, lean, leanDist, rng.int(21, 25));
+      const gy = sampleIslandHeight(x, z);
+      if (gy < 1.1 || gy > 14.5) continue;
+      if (hitsBoulder(x, z, 0.9) || blocksCamera(x, z)) continue;
+
+      // Wildly varied heights, S-curves, and lean azimuths (organic natural forest!)
+      const h = rng.range(6.2, 15.8);
+      const baseToBay = Math.atan2(-1.0, -x * 0.014);
+      const leanAngle = baseToBay + rng.range(-0.95, 0.95);
+      const leanDist = rng.range(1.6, 5.6);
+      const sCurve = rng.range(0.18, 0.58);
+      addPalm(x, z, h, leanAngle, leanDist, sCurve, rng.int(22, 27));
     }
   }
 
   for (const spec of specs) {
     const groundY = sampleIslandHeight(spec.x, spec.z);
-    const p0: Vec3 = [spec.x, groundY - 0.35, spec.z];
+    const p0: Vec3 = [spec.x, groundY - 0.38, spec.z];
     const dirX = Math.cos(spec.leanAngle);
     const dirZ = Math.sin(spec.leanAngle);
+    // Subtle perpendicular bow gives organic 3D asymmetry
+    const perpX = -dirZ;
+    const perpZ = dirX;
+    const bow = Math.sin(spec.seed * 3.1) * spec.leanDist * 0.18;
 
-    // Classic graceful coconut-palm S-sweep: rises with strong ocean lean then
-    // curves gently back upward toward the tropical sunlight at the crown!
+    // Sweeping organic S-curve: leans boldly out toward the sea then turns upward
     const p1: Vec3 = [
-      spec.x + dirX * spec.leanDist * 0.48,
-      groundY + spec.height * 0.34,
-      spec.z + dirZ * spec.leanDist * 0.48,
+      spec.x +
+        dirX * spec.leanDist * (0.45 + spec.sCurveStrength * 0.45) +
+        perpX * bow,
+      groundY + spec.height * 0.28,
+      spec.z +
+        dirZ * spec.leanDist * (0.45 + spec.sCurveStrength * 0.45) +
+        perpZ * bow,
     ];
     const p2: Vec3 = [
-      spec.x + dirX * spec.leanDist * 0.92,
-      groundY + spec.height * 0.72,
-      spec.z + dirZ * spec.leanDist * 0.92,
+      spec.x +
+        dirX * spec.leanDist * (0.94 + spec.sCurveStrength * 0.12) +
+        perpX * bow * 0.4,
+      groundY + spec.height * 0.68,
+      spec.z +
+        dirZ * spec.leanDist * (0.94 + spec.sCurveStrength * 0.12) +
+        perpZ * bow * 0.4,
     ];
     const p3: Vec3 = [
       spec.x + dirX * spec.leanDist,
@@ -187,9 +221,9 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
     const windPhase = spec.seed;
     const colorVar = (spec.seed * 0.37) % 1;
 
-    // --- A. Curved Ring-Scarred Trunk + Flared Root Bole ---
-    const trunkRings = 20;
-    const trunkSegs = 10;
+    // --- A. Smooth Curved Weathered Trunk + Flared Fibrous Root Bole ---
+    const trunkRings = 24;
+    const trunkSegs = 12;
     const baseVertIdx = woodVerts.length / 12;
 
     for (let r = 0; r <= trunkRings; r++) {
@@ -200,18 +234,18 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
       const sideA = vec3Normalize(vec3Cross(tang, refUp));
       const sideB = vec3Cross(tang, sideA);
 
-      // Flared fibrous root bole at bottom, slender graceful waist, slight swell at crown
-      const rootFlare = Math.exp(-t * 11.0) * 0.24;
-      const crownSwell = Math.exp(-Math.pow((1 - t) * 9.0, 2)) * 0.04;
-      // Subtle geometric leaf-scar ring ridges along the trunk
-      const scarRidge = Math.sin(t * 96.0) * 0.011 * (1 - t * 0.3);
+      // Generous organic flared root bole anchoring trunk deeply into sand!
+      const rootFlare = Math.exp(-t * 9.5) * 0.28;
+      const crownSwell = Math.exp(-Math.pow((1 - t) * 10.0, 2)) * 0.045;
+      // Subtle weathered organic ring undulation (zero sawtooth notches!)
+      const subtleRing = Math.sin(t * 72.0) * 0.003;
       const radius =
-        lerp(spec.baseRadius, spec.baseRadius * 0.42, Math.pow(t, 0.75)) +
+        lerp(spec.baseRadius, spec.baseRadius * 0.4, Math.pow(t, 0.72)) +
         rootFlare +
         crownSwell +
-        scarRidge;
+        subtleRing;
 
-      const windWeight = t * t * 0.72;
+      const windWeight = t * t * 0.68;
       const matType = t > 0.93 ? 1.0 : 0.0;
 
       for (let s = 0; s <= trunkSegs; s++) {
@@ -231,7 +265,7 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
           ny,
           nz,
           u * 2.0,
-          t * (spec.height * 0.55),
+          t * (spec.height * 0.48),
           windWeight,
           windPhase,
           matType,
@@ -251,21 +285,21 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
       }
     }
 
-    // --- B. Clustered Coconuts Nestled Under the Crown ---
+    // --- B. Prominent Clusters of 8-11 Green & Golden Coconuts ---
     const crownCenter = p3;
-    const coconutCount = 6 + Math.floor(spec.seed % 4);
+    const coconutCount = 8 + Math.floor(spec.seed % 4);
     for (let c = 0; c < coconutCount; c++) {
       const ca = (c / coconutCount) * Math.PI * 2 + spec.seed;
-      const dist = 0.24 + (c % 2) * 0.08;
+      const dist = 0.25 + (c % 2) * 0.09;
       const cx = crownCenter[0] + Math.cos(ca) * dist;
-      const cy = crownCenter[1] - 0.36 - (c % 3) * 0.09;
+      const cy = crownCenter[1] - 0.34 - (c % 3) * 0.11;
       const cz = crownCenter[2] + Math.sin(ca) * dist;
-      const rx = 0.125;
-      const ry = 0.155;
-      const rz = 0.125;
+      const rx = 0.135;
+      const ry = 0.165;
+      const rz = 0.135;
       const cBase = woodVerts.length / 12;
       const latSteps = 5;
-      const lonSteps = 7;
+      const lonSteps = 8;
 
       for (let la = 0; la <= latSteps; la++) {
         const v = la / latSteps;
@@ -287,10 +321,10 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
             nz,
             u,
             v,
-            0.72,
+            0.68,
             windPhase,
             2.0,
-            (colorVar + c * 0.17) % 1,
+            (colorVar + c * 0.19) % 1,
           );
         }
       }
@@ -306,53 +340,59 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
       }
     }
 
-    // --- C. Multi-Tier Arched 3D V-Folded Palm Fronds ---
+    // --- C. Cascading Multi-Tier 3D V-Folded Fronds (+ 3-4 Dried Golden Lower Fronds) ---
     const goldenAngle = 2.39996323;
     for (let f = 0; f < spec.frondCount; f++) {
-      // Tier 0 = lowest older drooping fronds, Tier 1 = full lush mid canopy, Tier 2 = young upper spears
       const tier = f / Math.max(1, spec.frondCount - 1);
-      const yaw = f * goldenAngle + spec.seed * 1.7 + rng.range(-0.14, 0.14);
+      // Lowest 3 fronds are dried golden-brown older fronds hanging beneath the green canopy!
+      const isDryLower = f < 3;
+      const yaw = f * goldenAngle + spec.seed * 1.7 + rng.range(-0.16, 0.16);
       const frondLen =
-        lerp(3.1, 4.35, Math.sin(tier * Math.PI * 0.85)) *
-        lerp(0.86, 1.15, (spec.height - 8) / 7) *
-        rng.range(0.9, 1.12);
+        lerp(3.2, 4.75, Math.sin(tier * Math.PI * 0.88)) *
+        lerp(0.84, 1.16, (spec.height - 6) / 10) *
+        rng.range(0.88, 1.14);
       const halfWidth = frondLen * rng.range(0.24, 0.3);
 
-      // Elevation launch angle + gravity droop
-      const launchPitch = lerp(-0.18, 1.05, Math.pow(tier, 0.92));
-      const droopAmount = lerp(2.55, 0.72, tier);
-      const rollTwist = rng.range(-0.32, 0.32);
+      // Authentic strong coconut-palm cascading arch & gravity droop!
+      const launchPitch = isDryLower
+        ? lerp(-0.55, -0.25, f / 3)
+        : lerp(-0.08, 1.12, Math.pow(tier, 0.9));
+      const droopAmount = isDryLower
+        ? rng.range(3.5, 4.3)
+        : lerp(3.35, 0.78, tier);
+      const rollTwist = rng.range(-0.38, 0.38);
 
       const fDirX = Math.cos(yaw);
       const fDirZ = Math.sin(yaw);
       const rightX = -fDirZ;
       const rightZ = fDirX;
 
-      const segs = 13;
+      const segs = 14;
       const fBase = frondVerts.length / 12;
-      const frondColorVar = (colorVar + tier * 0.45 + (f % 5) * 0.11) % 1;
+      // Encode dried golden-brown fronds as colorVar > 0.86 (read in palm.wgsl)
+      const frondColorVar = isDryLower
+        ? 0.92 + rng.range(0.0, 0.08)
+        : ((colorVar + tier * 0.38 + (f % 5) * 0.11) % 1) * 0.8;
       const frondPhase = windPhase + f * 0.73;
 
       for (let i = 0; i <= segs; i++) {
         const u = i / segs;
-        // Parabolic gravity arch along rachis
         const horiz = u * frondLen;
         const archY =
           Math.sin(launchPitch) * horiz -
-          droopAmount * Math.pow(u, 1.95) * (frondLen * 0.28);
+          droopAmount * Math.pow(u, 2.05) * (frondLen * 0.28);
 
         const cx =
           crownCenter[0] + fDirX * horiz * Math.cos(launchPitch * 0.45);
-        const cy = crownCenter[1] + 0.08 + archY;
+        const cy = crownCenter[1] + 0.06 + archY;
         const cz =
           crownCenter[2] + fDirZ * horiz * Math.cos(launchPitch * 0.45);
 
-        // Compute tangent along arch for clean upward normal
         const uNext = Math.min(1, u + 0.04);
         const horizNext = uNext * frondLen;
         const archYNext =
           Math.sin(launchPitch) * horizNext -
-          droopAmount * Math.pow(uNext, 1.95) * (frondLen * 0.28);
+          droopAmount * Math.pow(uNext, 2.05) * (frondLen * 0.28);
         const tang = vec3Normalize([
           fDirX * (horizNext - horiz) * Math.cos(launchPitch * 0.45),
           archYNext - archY,
@@ -360,18 +400,16 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
         ]);
         const rVec = vec3Normalize([
           rightX,
-          Math.sin(rollTwist * u) * 0.35,
+          Math.sin(rollTwist * u) * 0.38,
           rightZ,
         ]);
         const upVec = vec3Normalize(vec3Cross(rVec, tang));
 
-        // 3 crosswise vertices: left droplet edge (v=0), central spine (v=0.5), right edge (v=1)
-        // Outer leaflet edges droop slightly below central rachis forming authentic 3D V-arch!
         const wHere =
           halfWidth *
-          (0.38 + 0.62 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.78));
-        const vFoldDrop = wHere * 0.34;
-        const swayWeight = 0.72 + u * u * 0.85;
+          (0.36 + 0.64 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.78));
+        const vFoldDrop = wHere * 0.4;
+        const swayWeight = 0.68 + u * u * 0.82;
 
         const pts: Array<{pos: Vec3; n: Vec3; v: number}> = [
           {
@@ -381,17 +419,13 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
               cz - rVec[2] * wHere - upVec[2] * vFoldDrop,
             ],
             n: vec3Normalize([
-              upVec[0] - rVec[0] * 0.42,
-              upVec[1] - rVec[1] * 0.42,
-              upVec[2] - rVec[2] * 0.42,
+              upVec[0] - rVec[0] * 0.45,
+              upVec[1] - rVec[1] * 0.45,
+              upVec[2] - rVec[2] * 0.45,
             ]),
             v: 0.0,
           },
-          {
-            pos: [cx, cy, cz],
-            n: upVec,
-            v: 0.5,
-          },
+          {pos: [cx, cy, cz], n: upVec, v: 0.5},
           {
             pos: [
               cx + rVec[0] * wHere - upVec[0] * vFoldDrop,
@@ -399,9 +433,9 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
               cz + rVec[2] * wHere - upVec[2] * vFoldDrop,
             ],
             n: vec3Normalize([
-              upVec[0] + rVec[0] * 0.42,
-              upVec[1] + rVec[1] * 0.42,
-              upVec[2] + rVec[2] * 0.42,
+              upVec[0] + rVec[0] * 0.45,
+              upVec[1] + rVec[1] * 0.45,
+              upVec[2] + rVec[2] * 0.45,
             ]),
             v: 1.0,
           },
@@ -428,9 +462,7 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
       for (let i = 0; i < segs; i++) {
         const row = fBase + i * 3;
         const next = row + 3;
-        // Left half of V-frond
         frondIndices.push(row, next, row + 1, row + 1, next, next + 1);
-        // Right half of V-frond
         frondIndices.push(
           row + 1,
           next + 1,
@@ -438,6 +470,61 @@ export function createCoconutPalms(device: GPUDevice): PalmMeshesGpu {
           row + 2,
           next + 1,
           next + 2,
+        );
+      }
+    }
+  }
+
+  // --- D. Smooth Fallen Coconuts Resting in Dry Sand Hollows Beneath Palm Grove ---
+  for (let i = 0; i < 16; i++) {
+    const cx = rng.range(-24, 10);
+    const cz = shorelineZ(cx) + rng.range(8.5, 16.5);
+    const gy = sampleIslandHeight(cx, cz);
+    if (gy < 1.05 || hitsBoulder(cx, cz, 0.55)) continue;
+    // Keep out of flowers & sunset close-up lens zones
+    if (Math.hypot(cx - 17.8, cz - 13.8) < 6.0) continue;
+    if (Math.hypot(cx - 19.6, cz - 8.2) < 5.0) continue;
+    const cy = gy + 0.06;
+    const cBase = woodVerts.length / 12;
+    const rx = 0.125;
+    const ry = 0.115;
+    const rz = 0.145;
+    const latS = 10;
+    const lonS = 12;
+    for (let la = 0; la <= latS; la++) {
+      const phi = (la / latS) * Math.PI;
+      for (let lo = 0; lo <= lonS; lo++) {
+        const th = (lo / lonS) * Math.PI * 2;
+        const nx = Math.sin(phi) * Math.cos(th);
+        const ny = Math.cos(phi);
+        const nz = Math.sin(phi) * Math.sin(th);
+        woodVerts.push(
+          cx + nx * rx,
+          cy + ny * ry,
+          cz + nz * rz,
+          nx,
+          ny,
+          nz,
+          lo / lonS,
+          la / latS,
+          0.0,
+          0.0,
+          2.0,
+          0.95,
+        );
+      }
+    }
+    const stride = lonS + 1;
+    for (let la = 0; la < latS; la++) {
+      for (let lo = 0; lo < lonS; lo++) {
+        const i0 = cBase + la * stride + lo;
+        woodIndices.push(
+          i0,
+          i0 + stride,
+          i0 + 1,
+          i0 + 1,
+          i0 + stride,
+          i0 + stride + 1,
         );
       }
     }

@@ -142,11 +142,9 @@ fn hdrFilmicMap(color: vec3<f32>, peakWhite: f32) -> vec3<f32> {
 
 @fragment
 fn fs_present_sdr(in: VsOut) -> @location(0) vec4<f32> {
-  let hdr = textureSampleLevel(hdrSceneTex, linearSampler, in.uv, 0.0).rgb;
-  let exposed = hdr * frame.exposureParams.x;
+  // hdrSceneTex (postBloomHdrTex) is already exposure-calibrated linear HDR
+  let exposed = textureSampleLevel(hdrSceneTex, linearSampler, in.uv, 0.0).rgb;
   let agxOut = agxTonemapSdr(exposed);
-  // AgX curve already outputs near-display sRGB-encoded values; blend gentle
-  // triangular blue-noise/IGN dither to prevent 8-bit sky banding.
   let n1 = interleavedGradientNoise(in.pos.xy);
   let n2 = interleavedGradientNoise(in.pos.xy + vec2<f32>(17.0, 31.0));
   let dither = (n1 + n2 - 1.0) / 255.0;
@@ -156,11 +154,8 @@ fn fs_present_sdr(in: VsOut) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_present_hdr(in: VsOut) -> @location(0) vec4<f32> {
-  let hdr = textureSampleLevel(hdrSceneTex, linearSampler, in.uv, 0.0).rgb;
-  let exposed = hdr * frame.exposureParams.x;
-  // Target 6.0x SDR reference white peak (e.g. ~600-1200 nits on XDR displays)
+  let exposed = textureSampleLevel(hdrSceneTex, linearSampler, in.uv, 0.0).rgb;
   let hdrLinear = hdrFilmicMap(exposed, 6.0);
-  // Encode with extended sRGB OETF matching canvas colorSpace: 'srgb', mode: 'extended'
   let encoded = linearToExtendedSrgb(hdrLinear);
   return vec4<f32>(encoded, 1.0);
 }

@@ -1,6 +1,5 @@
-// Startup GPU compute shaders that procedurally generate tileable 3D cloud
-// noise volumes (Perlin-Worley base shape + Worley erosion detail) and the 2D
-// tropical cumulus weather map.
+// Startup GPU compute shaders for tileable 3D Perlin-Worley cumulus noise,
+// 3D Worley erosion detail, and 2D tropical trade-wind cumulus weather map.
 
 @group(0) @binding(0) var outCloudBase: texture_storage_3d<rgba8unorm, write>;
 @group(0) @binding(1) var outCloudDetail: texture_storage_3d<rgba8unorm, write>;
@@ -94,8 +93,8 @@ fn cs_bake_cloud_base(@builtin(global_invocation_id) id: vec3<u32>) {
   let w1 = tileableWorley3D(uvw, 8.0);
   let w2 = tileableWorley3D(uvw, 16.0);
   let worleyFbm = w0 * 0.625 + w1 * 0.25 + w2 * 0.125;
-  let perlinWorley = remap(perlin, 1.0 - worleyFbm, 1.0, 0.0, 1.0);
-
+  // Classic Horizon Zero Dawn Perlin-Worley cumulus sculpting
+  let perlinWorley = remap(perlin, (1.0 - worleyFbm) * 0.72, 1.0, 0.0, 1.0);
   textureStore(
     outCloudBase,
     vec3<i32>(id),
@@ -140,23 +139,31 @@ fn cs_bake_weather(@builtin(global_invocation_id) id: vec3<u32>) {
   }
   let uv = (vec2<f32>(id.xy) + 0.5) / vec2<f32>(dims);
 
-  // Domain-warped tropical trade-wind cumulus bands
+  // Sweeping macro trade-wind cumulus banks & towering cauliflower shelves
   let warp = vec2<f32>(
-    tileableNoise2D(uv + vec2<f32>(0.13, 0.41), 3.0),
-    tileableNoise2D(uv + vec2<f32>(0.73, 0.19), 3.0)
-  ) * 0.18;
+    tileableNoise2D(uv + vec2<f32>(0.13, 0.41), 2.0),
+    tileableNoise2D(uv + vec2<f32>(0.73, 0.19), 2.0)
+  ) * 0.24;
 
-  var cov = 0.0;
-  var amp = 0.55;
-  var freq = 3.0;
-  for (var i = 0; i < 4; i++) {
-    cov += amp * tileableNoise2D(uv + warp, freq);
-    freq *= 2.0;
-    amp *= 0.46;
-  }
-  // Sculpt distinct fluffy tropical cumulus islands with open blue-sky gaps
-  let coverage = smoothstep(0.36, 0.80, cov);
-  let cloudType = smoothstep(0.25, 0.85, tileableNoise2D(uv + vec2<f32>(0.4, 0.2), 4.0));
-  let density = smoothstep(0.28, 0.78, cov);
-  textureStore(outWeather, vec2<i32>(id.xy), vec4<f32>(coverage, cloudType, density, 1.0));
+  let macroBank =
+    tileableNoise2D(uv + warp, 2.0) * 0.52 +
+    tileableNoise2D(uv + warp * 0.6, 4.0) * 0.30 +
+    tileableNoise2D(uv + warp * 0.3, 8.0) * 0.18;
+
+  // Substantial cohesive cloud formations (~45% sky coverage) with clear blue sky windows
+  let coverage = smoothstep(0.32, 0.72, macroBank);
+  // Taller cumulus turrets in the heart of cloud banks
+  let cloudType = smoothstep(0.28, 0.78, tileableNoise2D(uv + vec2<f32>(0.42, 0.25), 3.0) * 0.6 + macroBank * 0.4);
+  // Wispy cirrus coverage stored cleanly in .b
+  let cirrusWarp = vec2<f32>(
+    tileableNoise2D(uv * vec2<f32>(1.0, 2.5) + vec2<f32>(0.2, 0.6), 4.0),
+    tileableNoise2D(uv * vec2<f32>(1.0, 2.5) + vec2<f32>(0.7, 0.3), 4.0)
+  ) * 0.28;
+  let cirrusRaw =
+    tileableNoise2D(uv * vec2<f32>(1.0, 3.0) + cirrusWarp, 3.0) * 0.55 +
+    tileableNoise2D(uv * vec2<f32>(2.0, 6.0) + cirrusWarp * 0.7, 6.0) * 0.30 +
+    tileableNoise2D(uv * vec2<f32>(4.0, 12.0) + cirrusWarp * 0.4, 12.0) * 0.15;
+  let cirrus = smoothstep(0.46, 0.80, cirrusRaw);
+
+  textureStore(outWeather, vec2<i32>(id.xy), vec4<f32>(coverage, cloudType, cirrus, 1.0));
 }

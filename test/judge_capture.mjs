@@ -9,11 +9,11 @@ const rootDir = path.resolve(__dirname, '..');
 const outDir = path.join(rootDir, 'test-output', 'judge');
 
 const SHOTS = [
-  {name: '01-sunrise', cam: 'sunrise', hours: 6.32, heatmap: false},
+  {name: '01-sunrise', cam: 'sunrise', hours: 6.42, heatmap: false},
   {name: '02-morning', cam: 'hero', hours: 9.5, heatmap: false},
   {name: '03-noon', cam: 'noon', hours: 12.4, heatmap: true},
   {name: '04-golden-hour', cam: 'hero', hours: 16.9, heatmap: false},
-  {name: '05-sunset', cam: 'sunset', hours: 17.65, heatmap: true},
+  {name: '05-sunset', cam: 'sunset', hours: 17.58, heatmap: true},
   {name: '06-night', cam: 'night', hours: 23.2, heatmap: false},
   {name: '07-flowers-closeup', cam: 'flowers', hours: 10.6, heatmap: false},
   {name: '08-overview', cam: 'overview', hours: 11.2, heatmap: false},

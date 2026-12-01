@@ -4,6 +4,7 @@ import {
   TropicalVegetationGpu,
 } from '../procedural/flower_generator';
 import {createCoconutPalms, PalmMeshesGpu} from '../procedural/palm_generator';
+import {BoulderFootprint} from '../procedural/rock_generator';
 import {ProceduralWorldTextures} from '../procedural/textures_gpu';
 import flowersWgsl from '../shaders/vegetation/flowers.wgsl';
 import palmWgsl from '../shaders/vegetation/palm.wgsl';
@@ -27,6 +28,7 @@ export class VegetationPass {
     atmosphere: AtmospherePass,
     shadows: ShadowMapResources,
     sceneSampleCount: number,
+    boulderFootprints: BoulderFootprint[],
   ) {
     // 1. Shader modules & layouts first -> kick off async pipelines immediately
     const palmMod = device.createShaderModule({
@@ -389,9 +391,9 @@ export class VegetationPass {
       },
     });
 
-    // 2. While pipelines compile asynchronously, build all palms & tropical flowers on CPU
-    this.palms = createCoconutPalms(device);
-    this.flowers = createTropicalFlowersAndFoliage(device);
+    // 2. While pipelines compile asynchronously, build all palms & grounded tropical flora
+    this.palms = createCoconutPalms(device, boulderFootprints);
+    this.flowers = createTropicalFlowersAndFoliage(device, boulderFootprints);
 
     this.palmBg = device.createBindGroup({
       label: 'palm-main-bg',

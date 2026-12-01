@@ -44,49 +44,54 @@ const STATIC_PRESETS: Record<
   Exclude<CameraPresetId, 'cinematic'>,
   CameraPose
 > = {
-  // Iconic postcard view: curved white/wet beach foreground, palms framing
-  // left & right, hibiscus/plumeria cluster lower-right, turquoise bay, and
-  // volcanic peaks on left-center third with open ocean on right.
+  // Iconic postcard cove: curving wet/white sand, grounded right hibiscus &
+  // driftwood, leaning palms framing both flanks, turquoise lagoon & volcanic peaks
   hero: {
-    eye: [19.5, 2.55, 11.2],
-    target: [-16.0, 5.2, -34.0],
+    eye: [19.2, 2.55, 11.4],
+    target: [-15.5, 5.0, -34.0],
     fovDeg: 48,
   },
-  // Morning view catching the rising eastern sun over the glowing calm bay
+  // Clean unobstructed sunrise vista looking ESE across the glowing calm cove
+  // toward the blazing rising sun, distant islet, and pastel coral sky
   sunrise: {
-    eye: [-14.0, 2.45, 11.5],
-    target: [28.0, 4.8, -22.0],
+    eye: [-8.5, 2.35, 7.2],
+    target: [32.0, 5.2, -26.0],
     fovDeg: 50,
   },
-  // Midday bright turquoise lagoon, dappled palm shadows & towering peaks
+  // Midday postcard vista: slightly higher along the dune for maximum turquoise
+  // lagoon depth, crisp dappled palm shadows, and lush foreground framing
   noon: {
-    eye: [16.5, 2.85, 12.2],
-    target: [-14.0, 4.2, -34.0],
+    eye: [16.8, 2.95, 12.6],
+    target: [-13.5, 4.4, -36.0],
     fovDeg: 50,
   },
-  // Sunset view aligning the blazing descending sun beside the hero volcanic peak
+  // Sunset vista positioned further toward the water edge so the blazing HDR sun
+  // streams golden light directly over the waves, scalloped wet sand & volcanic spire
   sunset: {
-    eye: [21.0, 2.35, 10.5],
-    target: [-24.0, 5.8, -30.0],
-    fovDeg: 48,
+    eye: [22.5, 2.3, 8.2],
+    target: [-26.0, 6.2, -32.0],
+    fovDeg: 49,
   },
-  // Night sky view elevating gaze slightly for moon, stars & Milky Way + surf
+  // Night sky vista framing the glowing cratered moon, Milky Way, starry sky,
+  // palm silhouettes, volcanic peaks, and shimmering moonlit + bioluminescent surf
   night: {
-    eye: [18.0, 2.35, 11.8],
-    target: [-14.0, 10.2, -32.0],
+    eye: [18.2, 2.4, 11.5],
+    target: [-14.0, 9.8, -32.0],
     fovDeg: 54,
   },
-  // Close-up of foreground tropical flowers, coastal boulders, wet sand & surf
+  // Intimate low-angle botanical hero framing grounded woody hibiscus shrubs,
+  // bird-of-paradise, plumerias, weathered driftwood & fractured basalt boulder
+  // with turquoise surf and volcanic peaks rising behind
   flowers: {
-    eye: [12.4, 1.55, 8.8],
-    target: [4.2, 1.35, -3.5],
-    fovDeg: 44,
+    eye: [17.2, 2.25, 13.4],
+    target: [11.2, 1.45, 6.2],
+    fovDeg: 45,
   },
-  // Elevated scenic overview of the entire crescent cove and volcanic island
+  // High unobstructed panoramic overlook clear of all palm canopies
   overview: {
-    eye: [42.0, 22.0, 38.0],
-    target: [-25.0, 6.0, -55.0],
-    fovDeg: 52,
+    eye: [52.0, 28.0, 44.0],
+    target: [-24.0, 4.0, -52.0],
+    fovDeg: 50,
   },
 };
 
@@ -159,23 +164,17 @@ export class BeachCamera {
     );
   }
 
-  /**
-   * Computes smooth 24-hour cinematic camera pose so Sunrise, Noon, Sunset,
-   * and Night each enjoy an iconic composition while maintaining gentle motion.
-   */
   private evaluatePose(hours: number, elapsedSec: number): CameraPose {
     if (this.preset !== 'cinematic') {
       return STATIC_PRESETS[this.preset];
     }
 
-    // Smooth keyframes across the 24-hour cycle
     const h = ((hours % 24) + 24) % 24;
     let eye: Vec3;
     let target: Vec3;
     let fovDeg: number;
 
     if (h < 5.0) {
-      // Deep night -> pre-dawn gentle transition toward sunrise side
       const t = smoothstep(3.5, 5.0, h);
       eye = vec3Lerp(STATIC_PRESETS.night.eye, STATIC_PRESETS.sunrise.eye, t);
       target = vec3Lerp(
@@ -189,7 +188,6 @@ export class BeachCamera {
         t,
       );
     } else if (h < 9.5) {
-      // Sunrise -> morning/noon sweep across the beach cove
       const t = smoothstep(6.8, 9.5, h);
       eye = vec3Lerp(STATIC_PRESETS.sunrise.eye, STATIC_PRESETS.noon.eye, t);
       target = vec3Lerp(
@@ -203,7 +201,6 @@ export class BeachCamera {
         t,
       );
     } else if (h < 16.5) {
-      // Midday -> afternoon transition to sunset hero vista
       const t = smoothstep(14.0, 16.5, h);
       eye = vec3Lerp(STATIC_PRESETS.noon.eye, STATIC_PRESETS.sunset.eye, t);
       target = vec3Lerp(
@@ -217,7 +214,6 @@ export class BeachCamera {
         t,
       );
     } else if (h < 20.0) {
-      // Sunset -> twilight -> starry night gaze
       const t = smoothstep(18.5, 20.0, h);
       eye = vec3Lerp(STATIC_PRESETS.sunset.eye, STATIC_PRESETS.night.eye, t);
       target = vec3Lerp(
@@ -236,15 +232,9 @@ export class BeachCamera {
       fovDeg = STATIC_PRESETS.night.fovDeg;
     }
 
-    // Subtle organic breathing drift
     const sway = Math.sin(elapsedSec * 0.14) * 0.45;
     const bob = Math.cos(elapsedSec * 0.21) * 0.08;
     const finalEye: Vec3 = [eye[0] + sway, eye[1] + bob, eye[2]];
-
-    // Ensure camera always remains comfortably above the sand surface
-    const groundY = sampleIslandHeight(finalEye[0], finalEye[2]);
-    finalEye[1] = Math.max(finalEye[1], groundY + 1.45);
-
     return {eye: finalEye, target, fovDeg};
   }
 
@@ -254,11 +244,10 @@ export class BeachCamera {
     const groundY = sampleIslandHeight(pose.eye[0], pose.eye[2]);
     const position: Vec3 = [
       pose.eye[0],
-      Math.max(pose.eye[1], groundY + 1.35),
+      Math.max(pose.eye[1], groundY + 1.15),
       pose.eye[2],
     ];
 
-    // Apply optional interactive user orbit offsets around view direction
     const dx = pose.target[0] - position[0];
     const dy = pose.target[1] - position[1];
     const dz = pose.target[2] - position[2];
@@ -285,7 +274,6 @@ export class BeachCamera {
     mat4Multiply(this.proj, this.view, this.viewProj);
     mat4Invert(this.viewProj, this.invViewProj);
 
-    // Planar reflection camera mirrored across sea level Y = 0
     const reflEye: Vec3 = [position[0], -position[1], position[2]];
     const reflTarget: Vec3 = [target[0], -target[1], target[2]];
     mat4LookAt(reflEye, reflTarget, [0, 1, 0], this.reflView);

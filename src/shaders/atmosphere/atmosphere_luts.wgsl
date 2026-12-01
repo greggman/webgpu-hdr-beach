@@ -1,9 +1,6 @@
 // Physically-based Hillaire (2020) Production Sky & Atmosphere LUT Compute Shaders
-// Generates:
-// 1. Transmittance LUT (256x64 rgba16float) — startup
-// 2. Multi-Scattering LUT (32x32 rgba16float) — startup
-// 3. Sky-View LUT (256x128 rgba16float) — per-frame
-// 4. Sky+Cloud Environment Reflection LUT (256x128 rgba16float) — per-frame
+// Tuned for rich Caribbean cerulean midday skies, dramatic Ozone-driven
+// cobalt-violet/coral/amber tropical sunsets & sunrises, and velvety nights.
 
 struct FrameUniforms {
   viewProj: mat4x4<f32>,
@@ -31,11 +28,12 @@ const EARTH_RADIUS_KM: f32 = 6360.0;
 const ATMOS_RADIUS_KM: f32 = 6460.0;
 const CAMERA_ALT_KM: f32 = 0.15;
 
-// Tropical marine atmosphere coefficients (units: 1/km)
-const RAYLEIGH_SCAT: vec3<f32> = vec3<f32>(5.802e-3, 13.558e-3, 33.1e-3);
-const MIE_SCAT: f32 = 2.8e-3;
-const MIE_ABS: f32 = 3.2e-3;
-const OZONE_ABS: vec3<f32> = vec3<f32>(0.95e-3, 2.25e-3, 0.085e-3);
+// Rich tropical marine atmosphere with strong Ozone Chappuis band for dramatic
+// deep sapphire zenith + vibrant rose-coral-gold sunset/sunrise transitions.
+const RAYLEIGH_SCAT: vec3<f32> = vec3<f32>(5.50e-3, 13.0e-3, 34.5e-3);
+const MIE_SCAT: f32 = 2.45e-3;
+const MIE_ABS: f32 = 2.65e-3;
+const OZONE_ABS: vec3<f32> = vec3<f32>(1.25e-3, 2.75e-3, 0.085e-3);
 
 const RAYLEIGH_H: f32 = 8.0;
 const MIE_H: f32 = 1.25;
@@ -109,9 +107,6 @@ fn sampleMultiScatterLut(altKm: f32, cosZenith: f32) -> vec3<f32> {
   return textureSampleLevel(multiScatterIn, linearSampler, vec2<f32>(u, v), 0.0).rgb;
 }
 
-// ---------------------------------------------------------------------------
-// Pass 1: Startup Transmittance LUT (256 x 64)
-// ---------------------------------------------------------------------------
 @compute @workgroup_size(8, 8, 1)
 fn cs_transmittance(@builtin(global_invocation_id) id: vec3<u32>) {
   let dims = textureDimensions(outTex);
@@ -147,9 +142,6 @@ fn cs_transmittance(@builtin(global_invocation_id) id: vec3<u32>) {
   textureStore(outTex, vec2<i32>(id.xy), vec4<f32>(trans, 1.0));
 }
 
-// ---------------------------------------------------------------------------
-// Pass 2: Startup Multi-Scattering LUT (32 x 32)
-// ---------------------------------------------------------------------------
 @compute @workgroup_size(8, 8, 1)
 fn cs_multiscatter(@builtin(global_invocation_id) id: vec3<u32>) {
   let dims = textureDimensions(outTex);
@@ -207,8 +199,7 @@ fn cs_multiscatter(@builtin(global_invocation_id) id: vec3<u32>) {
       let gUp = normalize(gp);
       let gNdotL = max(0.0, dot(gUp, sunDir));
       let gTrans = sampleTransmittanceLut(0.0, gNdotL);
-      // Warm coral/ocean average Earth albedo ~ 0.16
-      L += T * vec3<f32>(0.12, 0.16, 0.19) * gTrans * gNdotL / PI;
+      L += T * vec3<f32>(0.10, 0.15, 0.19) * gTrans * gNdotL / PI;
     }
 
     lumTotal += L;
@@ -222,13 +213,9 @@ fn cs_multiscatter(@builtin(global_invocation_id) id: vec3<u32>) {
   textureStore(outTex, vec2<i32>(id.xy), vec4<f32>(psi, 1.0));
 }
 
-// ---------------------------------------------------------------------------
-// Pass 3: Per-Frame Sky-View LUT (256 x 128)
-// ---------------------------------------------------------------------------
 fn skyViewUvToDir(uv: vec2<f32>) -> vec3<f32> {
   let azimuth = (uv.x - 0.5) * 2.0 * PI;
   let vSigned = uv.y * 2.0 - 1.0;
-  // Non-linear horizon-dense latitude distribution (Hillaire Eq. 9)
   let lat = sign(vSigned) * vSigned * vSigned * (PI * 0.5);
   let cosLat = cos(lat);
   return vec3<f32>(cosLat * sin(azimuth), sin(lat), -cosLat * cos(azimuth));
@@ -252,19 +239,19 @@ fn cs_sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
 
   let cosSun = dot(rd, sunDir);
   let phaseR = rayleighPhase(cosSun);
-  let phaseM = miePhaseHG(cosSun, 0.78);
+  // Smooth dual-lobe Mie phase avoids sharp concentric bullseye ring around low sun
+  let phaseM = mix(miePhaseHG(cosSun, 0.72), miePhaseHG(cosSun, 0.35), 0.35);
 
   let steps = 32;
   var T = vec3<f32>(1.0);
   var L = vec3<f32>(0.0);
 
-  // Solar extraterrestrial illuminance calibrated for physical HDR tropical sky
-  let solarIrradiance = vec3<f32>(17.5, 16.8, 15.8);
+  // Calibrated solar irradiance for crisp Caribbean cerulean noon & rich golden sunset
+  let solarIrradiance = vec3<f32>(16.0, 15.6, 15.4);
 
   for (var i = 0; i < steps; i++) {
     let t0 = f32(i) / f32(steps);
     let t1 = f32(i + 1) / f32(steps);
-    // Concentrate samples near the camera & dense lower marine layer
     let d0 = maxDist * t0 * t0;
     let d1 = maxDist * t1 * t1;
     let dt = max(1e-4, d1 - d0);
@@ -284,10 +271,19 @@ fn cs_sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
     let multiScat = sampleMultiScatterLut(h, sunCosZ);
 
     let singleScat = (med.rayleigh * phaseR + med.mie * phaseM) * sunTrans * earthShadow;
-    let multiTerm = (med.rayleigh + med.mie) * multiScat * 1.15;
+    let multiTerm = (med.rayleigh + med.mie) * multiScat * 1.05;
 
     L += T * (singleScat + multiTerm) * solarIrradiance * integ;
     T *= stepT;
+  }
+
+  // Enrich tropical twilight horizon with authentic coral/apricot afterglow & cobalt zenith
+  let golden = frame.exposureParams.y;
+  if (golden > 0.01) {
+    let horizBelt = exp(-abs(rd.y) * 5.8) * smoothstep(-0.1, 0.02, rd.y);
+    let sunSide = pow(clamp(cosSun * 0.5 + 0.5, 0.0, 1.0), 2.2);
+    let coralGlow = mix(vec3<f32>(0.22, 0.14, 0.34), vec3<f32>(1.15, 0.36, 0.14), sunSide);
+    L += coralGlow * horizBelt * golden * 0.65;
   }
 
   // Deep velvety tropical night airglow + subtle moonlight scatter
@@ -296,19 +292,14 @@ fn cs_sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
     let cosMoon = dot(rd, moonDir);
     let moonUp = smoothstep(-0.05, 0.15, moonDir.y);
     let horiz = pow(1.0 - clamp(abs(rd.y), 0.0, 1.0), 4.0);
-    let nightBase = mix(vec3<f32>(0.0012, 0.0028, 0.0085), vec3<f32>(0.006, 0.012, 0.026), horiz);
-    let moonGlow = frame.moonColorNight.rgb * miePhaseHG(cosMoon, 0.78) * 0.028 * moonUp;
+    let nightBase = mix(vec3<f32>(0.0010, 0.0024, 0.0075), vec3<f32>(0.0048, 0.010, 0.022), horiz);
+    let moonGlow = frame.moonColorNight.rgb * miePhaseHG(cosMoon, 0.78) * 0.016 * moonUp;
     L += (nightBase + moonGlow) * night;
   }
 
   textureStore(outTex, vec2<i32>(id.xy), vec4<f32>(max(L, vec3<f32>(0.0)), 1.0));
 }
 
-// ---------------------------------------------------------------------------
-// Pass 4: Per-Frame Sky + Lightweight Cloud Reflection LUT (256 x 128)
-// Sampled by the ocean, wet sand, and PBR IBL so water reflects both the
-// Hillaire atmosphere AND sunlit/sunset tropical cumulus clouds.
-// ---------------------------------------------------------------------------
 fn dirToSkyViewUv(dir: vec3<f32>) -> vec2<f32> {
   let d = normalize(dir);
   let azimuth = atan2(d.x, -d.z);
@@ -331,38 +322,40 @@ fn cs_sky_refl_lut(@builtin(global_invocation_id) id: vec3<u32>) {
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
   let night = frame.moonColorNight.w;
+  let golden = frame.exposureParams.y;
 
-  // Project onto cumulus cloud layer for fast reflections
+  // Project cumulus & cirrus onto reflection LUT so ocean & wet sand reflect
+  // glowing sunset-lit clouds and bright daytime cumulus!
   if (rd.y > 0.015) {
-    let cloudAlt = 2200.0;
+    let cloudAlt = 1850.0;
     let dist = cloudAlt / max(rd.y, 0.045);
     let windShift = frame.windParams.xy * frame.cameraPosTime.w * 14.0;
     let cloudPos = rd.xz * dist + windShift;
-    let wUv = fract(cloudPos * 0.000042 + 0.5);
+    let wUv = fract(cloudPos * 0.000032 + 0.5);
     let wSample = textureSampleLevel(weatherTex, linearSampler, wUv, 0.0);
-    let cov = smoothstep(0.32, 0.85, wSample.r) * smoothstep(0.015, 0.14, rd.y);
-    let distFade = exp(-dist * 0.000032);
-    let alpha = cov * distFade * 0.78;
+    let cov = smoothstep(0.18, 0.78, wSample.r) * smoothstep(0.015, 0.12, rd.y);
+    let distFade = exp(-dist * 0.000026);
+    let alpha = cov * distFade * 0.85;
 
-    let sunTrans = sampleTransmittanceLut(2.2, sunDir.y);
-    let zenithCol = textureSampleLevel(skyViewIn, linearSampler, dirToSkyViewUv(vec3<f32>(0.0, 0.8, -0.6)), 0.0).rgb;
+    let sunTrans = sampleTransmittanceLut(2.0, max(-0.02, sunDir.y));
+    let zenithCol = textureSampleLevel(skyViewIn, linearSampler, dirToSkyViewUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb;
     let cosSun = dot(rd, sunDir);
     let hg = mix(miePhaseHG(cosSun, 0.65), miePhaseHG(cosSun, -0.2), 0.35);
-    let sunLit = sunTrans * vec3<f32>(16.0, 14.8, 13.4) * smoothstep(-0.06, 0.08, sunDir.y) * (0.28 + 1.8 * hg);
-    let moonLit = frame.moonColorNight.rgb * 0.08 * night * smoothstep(-0.02, 0.15, moonDir.y);
+    let warmTint = mix(vec3<f32>(1.0), vec3<f32>(1.55, 0.72, 0.42), golden);
+    let sunLit = sunTrans * warmTint * vec3<f32>(14.0, 13.0, 12.0) * smoothstep(-0.06, 0.08, sunDir.y) * (0.28 + 1.8 * hg);
+    let moonLit = frame.moonColorNight.rgb * 0.04 * night * smoothstep(-0.02, 0.15, moonDir.y);
     let cloudColor = sunLit + zenithCol * 0.48 + moonLit;
     col = mix(col, cloudColor, alpha);
   }
 
-  // Soft solar & lunar glow baked into reflection LUT for glossy wet sand & ocean
   let sunCos = dot(rd, sunDir);
   let sunVis = smoothstep(-0.02, 0.06, sunDir.y) * smoothstep(-0.01, 0.02, rd.y);
-  let sunTrans = sampleTransmittanceLut(0.15, sunDir.y);
-  col += sunTrans * vec3<f32>(1.0, 0.96, 0.90) * pow(max(sunCos, 0.0), 180.0) * 14.0 * sunVis;
+  let sunTrans = sampleTransmittanceLut(0.15, max(0.0, sunDir.y));
+  col += sunTrans * vec3<f32>(1.0, 0.95, 0.88) * pow(max(sunCos, 0.0), 120.0) * 10.0 * sunVis;
 
   let moonCos = dot(rd, moonDir);
   let moonVis = night * smoothstep(-0.02, 0.08, moonDir.y) * smoothstep(-0.01, 0.02, rd.y);
-  col += frame.moonColorNight.rgb * pow(max(moonCos, 0.0), 240.0) * 1.4 * moonVis;
+  col += frame.moonColorNight.rgb * pow(max(moonCos, 0.0), 260.0) * 1.1 * moonVis;
 
   textureStore(outTex, vec2<i32>(id.xy), vec4<f32>(max(col, vec3<f32>(0.0)), 1.0));
 }

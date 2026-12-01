@@ -1,7 +1,13 @@
 import {createStaticBuffer} from '../core/resource_utils';
 import {fbm2D, ridgedFbm2D, SeededRng} from '../math/prng';
-import {vec3Normalize} from '../math/vec_mat';
+import {vec3Dot, vec3Normalize} from '../math/vec_mat';
 import {sampleIslandHeight, shorelineZ} from '../scene/island_geography';
+
+export interface BoulderFootprint {
+  x: number;
+  z: number;
+  radius: number;
+}
 
 export interface BoulderMeshGpu {
   vertexBuffer: GPUBuffer;
@@ -9,16 +15,18 @@ export interface BoulderMeshGpu {
   indexCount: number;
   instanceBuffer: GPUBuffer;
   instanceCount: number;
+  footprints: BoulderFootprint[];
 }
 
 /**
- * Generates an organic weathered volcanic/granite coastal boulder mesh
- * (subdivided icosahedron sculpted with ridged multifractal strata, flattened
- * wave-worn underside, and fluted vertical weathering like Seychelles/Maui rocks).
+ * Generates sharp, stratified volcanic basalt / weathered coastal granite
+ * boulder geometry (subdivision 4 icosphere sculpted with planar fracture
+ * cleavage planes, stepped basalt strata, and ridged crags — eliminating smooth
+ * Play-Doh clay silhouettes).
  */
-function buildBoulderGeometry(
+function buildFracturedBoulderGeometry(
   seed: number,
-  subdivisions = 3,
+  subdivisions = 4,
 ): {vertices: Float32Array; indices: Uint32Array} {
   const phi = (1 + Math.sqrt(5)) / 2;
   const rawPos: Array<[number, number, number]> = [
@@ -88,26 +96,52 @@ function buildBoulderGeometry(
     tris = next;
   }
 
-  // Sculpt boulder silhouette with directional planes, vertical flutes & volcanic strata
+  // Generate 14 natural volcanic cleavage/fracture planes (creates sharp chiseled facets!)
+  const rng = new SeededRng(seed * 997 + 17);
+  const planes: Array<{n: [number, number, number]; d: number}> = [];
+  for (let i = 0; i < 14; i++) {
+    const n = vec3Normalize([
+      rng.range(-1, 1),
+      rng.range(-0.65, 1.0),
+      rng.range(-1, 1),
+    ]);
+    planes.push({n, d: rng.range(0.74, 0.96)});
+  }
+
   const ox = seed * 13.7;
   const oz = seed * 7.3;
   const displaced: Array<[number, number, number]> = rawPos.map(([x, y, z]) => {
-    const macro = fbm2D(x * 1.4 + ox, z * 1.4 + y * 1.1 + oz, 4);
-    const ridge = ridgedFbm2D(x * 2.1 - ox, y * 2.6 + z * 1.8 + oz, 3);
-    const angle = Math.atan2(z, x);
-    const flute = Math.sin(angle * 5.0 + macro * 2.4) * 0.08;
-    const strata = Math.sin(y * 9.0 + macro * 3.0) * 0.04;
-    let r = 0.72 + 0.34 * macro + 0.16 * ridge + flute + strata;
-    // Slightly flatten bottom & subtly bevel top for natural grounded look
-    let sy = y * 0.78;
-    if (sy < -0.35) {
-      sy = -0.35 + (sy + 0.35) * 0.45;
+    // 1. Intersect with planar volcanic cleavage facets (smooth-min for weathered bevels)
+    let r = 1.12;
+    for (const pl of planes) {
+      const proj = vec3Dot([x, y, z], pl.n);
+      if (proj > 0.15) {
+        const planeR = pl.d / proj;
+        // Soft-min bevel between rock faces (crisp edges without sharp zero-radius crease)
+        const k = 0.08;
+        const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (planeR - r)) / k));
+        r = planeR * (1 - h) + r * h - k * h * (1 - h);
+      }
+    }
+
+    // 2. Stepped basalt strata + ridged crag detail
+    const macro = fbm2D(x * 1.8 + ox, z * 1.8 + y * 1.4 + oz, 4);
+    const crag = ridgedFbm2D(x * 3.2 - ox, y * 3.8 + z * 2.6 + oz, 4);
+    const strataStep = Math.sin(y * 14.0 + macro * 4.5);
+    const strata =
+      Math.sign(strataStep) * Math.pow(Math.abs(strataStep), 0.65) * 0.038;
+
+    r = r * (0.86 + 0.18 * crag + 0.1 * (macro - 0.5)) + strata;
+
+    let sy = y * 0.76;
+    if (sy < -0.32) {
+      sy = -0.32 + (sy + 0.32) * 0.42;
       r *= 1.06;
     }
     return [x * r, sy * r, z * r];
   });
 
-  // Compute smooth vertex normals weighted by triangle area
+  // Compute crisp area-weighted vertex normals
   const normals: Array<[number, number, number]> = displaced.map(() => [
     0, 0, 0,
   ]);
@@ -131,7 +165,6 @@ function buildBoulderGeometry(
     }
   }
 
-  // Interleaved vertex format: pos.xyz (3) + normal.xyz (3) = 6 floats
   const vertices = new Float32Array(displaced.length * 6);
   for (let i = 0; i < displaced.length; i++) {
     const p = displaced[i];
@@ -155,41 +188,39 @@ function buildBoulderGeometry(
 }
 
 /**
- * Places hero and scattered coastal boulders organically along the cove flanks,
- * foreground edges (framing the tropical flowers), and shallow turquoise water.
- *
- * Instance layout (8 floats = 32 bytes per boulder):
- *   vec4(posX, posY, posZ, yaw)
- *   vec4(scaleX, scaleY, scaleZ, tintSeed)
+ * Places hero and scattered fractured coastal basalt/granite boulders and
+ * returns their exact 2D footprints so botanical placement never clips a rock.
  */
 export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
-  const geom = buildBoulderGeometry(42, 3);
+  const geom = buildFracturedBoulderGeometry(42, 4);
   const rng = new SeededRng(1337);
 
   const instances: number[] = [];
+  const footprints: BoulderFootprint[] = [];
+
   const addBoulder = (
     x: number,
     z: number,
     sx: number,
     sy: number,
     sz: number,
-    sinkRatio = 0.32,
+    sinkRatio = 0.34,
   ) => {
     const groundY = sampleIslandHeight(x, z);
-    const y = groundY + sy * (0.45 - sinkRatio);
+    const y = groundY + sy * (0.42 - sinkRatio);
     const yaw = rng.range(0, Math.PI * 2);
     const tint = rng.range(0.0, 1.0);
     instances.push(x, y, z, yaw, sx, sy, sz, tint);
+    footprints.push({x, z, radius: Math.max(sx, sz) * 1.15});
   };
 
-  // 1. Iconic foreground-right beach boulders anchoring the hibiscus & plumeria beds
-  addBoulder(11.5, 4.2, 1.85, 1.15, 1.45, 0.36);
-  addBoulder(13.2, 5.4, 1.15, 0.78, 1.05, 0.34);
-  addBoulder(9.6, 5.8, 0.85, 0.52, 0.75, 0.35);
-  addBoulder(26.5, 7.2, 2.5, 1.55, 2.0, 0.38);
+  // 1. Foreground-right fractured basalt boulders framing the botanical bed
+  addBoulder(10.2, 4.4, 1.75, 1.12, 1.4, 0.36);
+  addBoulder(12.2, 5.8, 1.05, 0.72, 0.95, 0.35);
+  addBoulder(8.6, 5.4, 0.75, 0.48, 0.68, 0.36);
+  addBoulder(26.8, 7.6, 2.4, 1.48, 1.9, 0.38);
 
-  // 2. Dramatic left-cove rocky granite/basalt outcrop jutting into turquoise shallows
-  //    (Seychelles Anse Source d'Argent silhouette!)
+  // 2. Dramatic left-cove rocky headland boulders jutting into turquoise shallows
   const leftOutcrop: Array<[number, number, number, number, number]> = [
     [-21.0, -4.5, 4.6, 3.2, 3.8],
     [-25.5, -8.0, 6.2, 4.4, 5.0],
@@ -198,14 +229,14 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-29.0, -13.5, 5.4, 3.8, 4.8],
     [-22.5, -14.2, 3.2, 1.9, 2.9],
     [-34.0, -18.5, 7.8, 5.2, 6.2],
-    [-12.8, -11.5, 1.9, 1.05, 1.7], // Half-submerged tidal rock for foam collision!
+    [-12.8, -11.5, 1.9, 1.05, 1.7],
     [-8.5, -13.8, 1.35, 0.72, 1.2],
   ];
   for (const [x, z, sx, sy, sz] of leftOutcrop) {
-    addBoulder(x, z, sx, sy, sz, 0.32);
+    addBoulder(x, z, sx, sy, sz, 0.34);
   }
 
-  // 3. Far-right headland boulders (adds depth & sunrise framing)
+  // 3. Far-right headland boulders (sunrise vista framing)
   const rightOutcrop: Array<[number, number, number, number, number]> = [
     [35.0, -5.5, 4.8, 3.1, 4.2],
     [40.5, -11.0, 6.5, 4.3, 5.4],
@@ -214,16 +245,20 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [28.5, -12.5, 1.65, 0.88, 1.45],
   ];
   for (const [x, z, sx, sy, sz] of rightOutcrop) {
-    addBoulder(x, z, sx, sy, sz, 0.34);
+    addBoulder(x, z, sx, sy, sz, 0.35);
   }
 
-  // 4. Natural scatter of smaller weathered beach & shallow-lagoon rocks
-  for (let i = 0; i < 38; i++) {
-    const clusterLeft = i < 22;
-    const x = clusterLeft ? rng.range(-48, -9) : rng.range(10, 56);
+  // 4. Natural scatter of weathered coastal rocks along cove edges
+  for (let i = 0; i < 36; i++) {
+    const clusterLeft = i < 20;
+    const x = clusterLeft ? rng.range(-48, -11) : rng.range(16, 56);
     const zBase = shorelineZ(x);
-    const z = zBase + rng.range(-10, 14);
-    const s = rng.range(0.45, 2.1);
+    const z = zBase + rng.range(-9, 12);
+    // Keep camera positions and hero flower bed clear
+    if (Math.hypot(x - 14.2, z - 8.5) < 4.5) continue;
+    if (Math.hypot(x - 19.0, z - 11.5) < 3.5) continue;
+    if (Math.hypot(x + 8.5, z - 7.2) < 3.5) continue;
+    const s = rng.range(0.45, 2.0);
     addBoulder(
       x,
       z,
@@ -237,30 +272,27 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
   const instanceData = new Float32Array(instances);
   const instanceCount = instances.length / 8;
 
-  const vertexBuffer = createStaticBuffer(
-    device,
-    'coastal-boulders-vertex-buffer',
-    geom.vertices,
-    GPUBufferUsage.VERTEX,
-  );
-  const indexBuffer = createStaticBuffer(
-    device,
-    'coastal-boulders-index-buffer',
-    geom.indices,
-    GPUBufferUsage.INDEX,
-  );
-  const instanceBuffer = createStaticBuffer(
-    device,
-    'coastal-boulders-instance-buffer',
-    instanceData,
-    GPUBufferUsage.VERTEX,
-  );
-
   return {
-    vertexBuffer,
-    indexBuffer,
+    vertexBuffer: createStaticBuffer(
+      device,
+      'coastal-boulders-vertex-buffer',
+      geom.vertices,
+      GPUBufferUsage.VERTEX,
+    ),
+    indexBuffer: createStaticBuffer(
+      device,
+      'coastal-boulders-index-buffer',
+      geom.indices,
+      GPUBufferUsage.INDEX,
+    ),
     indexCount: geom.indices.length,
-    instanceBuffer,
+    instanceBuffer: createStaticBuffer(
+      device,
+      'coastal-boulders-instance-buffer',
+      instanceData,
+      GPUBufferUsage.VERTEX,
+    ),
     instanceCount,
+    footprints,
   };
 }
