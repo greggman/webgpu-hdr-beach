@@ -454,25 +454,25 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let microMask = (1.0 - smoothstep(4.5, 34.0, camDist)) * microAa;
   let highSunRipple = smoothstep(0.04, 0.30, frame.sunDirElev.y);
   // Tactile multi-scale wind-blown beach ripples (0.28..0.42m wavelength) + soft footprint-scale dune undulations + coral micro-grain
-  // (breaks up large uniform dry sand stretches in 03-noon, 01-sunrise, 05-sunset & 02-morning without noisy stipple seams!)
+  // (breaks up large uniform dry sand stretches in 03-noon, 01-sunrise, 05-sunset & 02-morning!)
   let windDirS = vec2<f32>(0.78, 0.62);
   let windWarp = fbm2(wp.xz * 0.88 + vec2<f32>(1.7, -2.3)) * 3.8;
-  let windPhase = dot(wp.xz, windDirS) * 19.5 + windWarp;
-  let windSlope = cos(windPhase) * mix(0.095, 0.165, highSunRipple) * (1.0 - smoothstep(0.016, 0.095, sandFootprint)) * (1.0 - smoothstep(8.0, 42.0, camDist));
+  let windPhase = dot(wp.xz, windDirS) * 18.5 + windWarp;
+  let windSlope = cos(windPhase) * mix(0.135, 0.215, highSunRipple) * (1.0 - smoothstep(0.016, 0.11, sandFootprint)) * (1.0 - smoothstep(10.0, 48.0, camDist));
   let windRippleTn = windDirS * windSlope;
   // Soft low-frequency natural beach berm / foot-scale depressions across foreground dry sand!
   let softBermN = vec2<f32>(
-    fbm2(wp.xz * 0.58 + vec2<f32>(2.4, -1.1)) - 0.5,
-    fbm2(wp.xz * 0.58 + vec2<f32>(-1.7, 3.3)) - 0.5
-  ) * 0.13 * closeMask;
+    fbm2(wp.xz * 0.54 + vec2<f32>(2.4, -1.1)) - 0.5,
+    fbm2(wp.xz * 0.54 + vec2<f32>(-1.7, 3.3)) - 0.5
+  ) * 0.175 * closeMask;
   let sUltra = textureSample(sandPbrTex, repeatSampler, wp.xz * 4.8);
-  let macroRippleTn = vec2<f32>(s1.r * 2.0 - 1.0, s1.g * 2.0 - 1.0) * 0.135 * closeMask;
+  let macroRippleTn = vec2<f32>(s1.r * 2.0 - 1.0, s1.g * 2.0 - 1.0) * 0.17 * closeMask;
   let dryRippleTn = macroRippleTn
                   + softBermN
                   + windRippleTn
-                  + vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * mix(0.14, 0.28, highSunRipple) * closeMask
-                  + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * mix(0.16, 0.38, highSunRipple) * microMask
-                  + vec2<f32>(sUltra.r * 2.0 - 1.0, sUltra.g * 2.0 - 1.0) * 0.22 * microMask;
+                  + vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * mix(0.18, 0.34, highSunRipple) * closeMask
+                  + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * mix(0.18, 0.42, highSunRipple) * microMask
+                  + vec2<f32>(sUltra.r * 2.0 - 1.0, sUltra.g * 2.0 - 1.0) * 0.25 * microMask;
   // Silky organically combed shore-drainage ripples on wet swash (pure domain-warped FBM -> ZERO periodic polka-dot grid!)
   let drainA = fbm2(vec2<f32>(wp.x * 2.2 + macroN0 * 3.2, wp.z * 0.95 - macroN1 * 2.0));
   let drainB = fbm2(vec2<f32>(wp.x * 4.6 - macroN1 * 2.4, wp.z * 2.1 + macroN0 * 1.8));
@@ -551,10 +551,10 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let fbmStipple = noise2D(wp.xz * 0.72 + crownWarp * 0.35);
   let crownLeaf = mix(0.5, noise2D(wp.xz * 1.45), nyqFine);
 
-  // Subtle organic inter-crown crevice darkening (soft 0.66..1.12 shading -> NO dark polygon gridlines!)
-  let macroGapAo = mix(1.0, mix(0.68, 1.10, vMacro.x), nyqCrownMacro);
-  let microGapAo = mix(1.0, mix(0.76, 1.08, vMicro.x), nyqCrownMid);
-  let canopyCrownAo = macroGapAo * microGapAo * mix(0.66, 1.24, fbmCluster);
+  // Subtle organic inter-crown crevice darkening (deeper rich broccoli-canopy micro-relief on mid-distance foothills in 08-overview!)
+  let macroGapAo = mix(1.0, mix(0.60, 1.14, vMacro.x), nyqCrownMacro);
+  let microGapAo = mix(1.0, mix(0.72, 1.10, vMicro.x), nyqCrownMid);
+  let canopyCrownAo = macroGapAo * microGapAo * mix(0.58, 1.30, fbmCluster);
 
   // Rich natural tropical rainforest species palette: deep emerald valleys, mid-canopy greens, sunlit olive & palm crowns
   let treeTone = clamp(fbmCluster * 0.50 + vMacro.y * 0.28 + fbmStipple * 0.22, 0.0, 1.0);

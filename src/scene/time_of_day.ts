@@ -87,15 +87,15 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
   // - Mid-morning (sunY ~0.42..0.70 -> 0.475..0.352): luminous sunlit beach & canopy
   // - Sunrise/Golden/Sunset (sunY 0.03..0.22 -> 0.49..0.475): vibrant golden cloud rims & wave trails
   // - Night (~1.96): velvety midnight sapphire with crisp lunar maria & sparkling moonlit surf
-  let exposure = 0.352;
+  let exposure = 0.372;
   if (sunDir[1] > 0.7) {
-    exposure = 0.352;
+    exposure = 0.372;
   } else if (sunDir[1] > 0.42) {
     const t = smoothstep(0.42, 0.7, sunDir[1]);
-    exposure = lerp(0.475, 0.352, t);
+    exposure = lerp(0.478, 0.372, t);
   } else if (sunDir[1] > 0.03) {
     const t = smoothstep(0.03, 0.42, sunDir[1]);
-    exposure = lerp(0.49, 0.475, t);
+    exposure = lerp(0.49, 0.478, t);
   } else if (sunDir[1] > -0.1) {
     const t = smoothstep(-0.1, 0.03, sunDir[1]);
     exposure = lerp(1.24, 0.49, t);

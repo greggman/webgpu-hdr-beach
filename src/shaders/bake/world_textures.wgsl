@@ -487,9 +487,12 @@ fn cs_bake_palm_frond(@builtin(global_invocation_id) id: vec3<u32>) {
   let leafLocal = fract(leafCoord) - 0.5;
 
   let rnd = hash22(vec2<f32>(leafIdx, side * 7.3 + 3.1));
-  let leafMaxV = envelope * (0.74 + 0.34 * rnd.x);
+  let rnd2 = hash22(vec2<f32>(leafIdx * 1.9 + 5.0, side * 3.7 - 1.4));
+  // Organic irregular wind-swept leaflet lengths, occasional wind-broken tips & natural split gaps (breaks uniform comb ribbons!)
+  let windTipTear = select(1.0, 0.62 + 0.24 * rnd2.x, rnd2.y < 0.22);
+  let leafMaxV = envelope * (0.68 + 0.40 * rnd.x) * windTipTear;
   // Natural wind-split leaflet gaps break mechanical comb silhouettes!
-  let missingGap = smoothstep(0.05, 0.11, rnd.y);
+  let missingGap = smoothstep(0.08, 0.14, rnd.y);
 
   let alongLeaf = clamp((absV - rachisHalfW * 0.45) / max(0.02, leafMaxV - rachisHalfW * 0.45), 0.0, 1.2);
   let halfLeafWidth = mix(0.46, 0.04, pow(clamp(alongLeaf, 0.0, 1.0), 1.28)) * smoothstep(0.0, 0.05, alongLeaf);

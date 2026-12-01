@@ -509,13 +509,15 @@ fn fs_sky_dome(in: VsOut) -> @location(0) vec4<f32> {
   let sunRadius = 0.0125;
   let limb = sqrt(max(0.0, 1.0 - min(1.0, (sunAng / sunRadius) * (sunAng / sunRadius))));
   let sunDisc = (1.0 - smoothstep(sunRadius * 0.70, sunRadius * 1.28, sunAng)) * (0.75 + 0.25 * limb);
-  // Focused amber-gold Mie aureole (prevents washed-out pale-cream blob in 04-golden-hour while keeping crisp HDR solar gleam!)
+  // Focused amber-gold Mie aureole & balanced golden-hour solar disc
+  // (keeps 04-golden-hour cleanly in ~16-24 maxLum envelope without washing out upper-left palm silhouettes!)
   let mieCorona =
-    exp(-sunAng * 28.0) * mix(16.0, 24.0, golden) +
-    exp(-sunAng * 10.5) * mix(1.8, 3.6, golden) +
-    exp(-sunAng * 4.4) * mix(0.18, 0.56, golden);
-  let sunTint = mix(vec3<f32>(1.0, 0.94, 0.84), vec3<f32>(1.0, 0.84, 0.62), golden);
-  let sunRadiance = sunTrans * sunTint * (240.0 * sunDisc + mieCorona) * sunVis;
+    exp(-sunAng * 30.0) * mix(16.0, 15.5, golden) +
+    exp(-sunAng * 11.5) * mix(1.8, 2.7, golden) +
+    exp(-sunAng * 4.8) * mix(0.18, 0.42, golden);
+  let sunTint = mix(vec3<f32>(1.0, 0.94, 0.84), vec3<f32>(1.0, 0.82, 0.58), golden);
+  let sunDiscGain = mix(240.0, 118.0, golden * smoothstep(0.10, 0.26, sunDir.y));
+  let sunRadiance = sunTrans * sunTint * (sunDiscGain * sunDisc + mieCorona) * sunVis;
   sky += sunRadiance;
 
   // 4. Organic Curl-Warped High-Altitude Cirrus Veil (zero zenith pinch, zero straight laser lines!)

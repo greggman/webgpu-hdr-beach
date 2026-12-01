@@ -105,7 +105,8 @@ export function createCoconutPalms(
       [17.8, 13.8, 4.0], // flowers closeup eye
       [13.5, 9.0, 3.6], // flowers closeup sightline
       [52.0, 44.0, 14.0], // overview eye clear of crowns
-      [34.0, 26.0, 9.5], // overview mid sightline
+      [48.0, 40.5, 14.5], // updated overview eye clear of foreground left-blockage fronds
+      [34.0, 26.0, 10.5], // overview mid sightline
     ];
     for (const [cx, cz, r] of camClearSpots) {
       if (Math.hypot(x - cx, z - cz) < r) {
@@ -236,10 +237,10 @@ export function createCoconutPalms(
     palmCurves.push(computeTrunkControlPoints(cand));
   };
 
-  // 1. Hero Left-Cove Palms (wild organic diversity: low sweeping beach palm, tall upright elder, counter-leaning juvenile — ZERO parallel windshield-wiper arcs!)
+  // 1. Hero Left-Cove Palms (wild organic diversity: low sweeping beach palm, tall upright elder, counter-leaning juvenile — ZERO rock-side clipping in 05-sunset!)
   addPalm(-15.8, 6.2, 9.6, -0.44, 5.8, 0.62, 29);
-  addPalm(-20.6, 5.2, 17.8, -1.92, 2.2, 0.34, 33);
-  addPalm(-24.8, 3.0, 5.9, -0.78, 4.4, 0.54, 24);
+  addPalm(-20.6, 5.2, 17.8, -1.92, 2.6, 0.38, 33);
+  addPalm(-24.5, 5.4, 6.2, -0.78, 4.4, 0.54, 24);
   addPalm(-28.8, 6.8, 14.2, -2.55, 3.4, 0.46, 30);
   addPalm(-17.4, 12.6, 18.8, -1.08, 3.2, 0.42, 32);
   addPalm(-33.0, -1.2, 10.6, -0.22, 5.4, 0.58, 28);
@@ -247,13 +248,13 @@ export function createCoconutPalms(
   addPalm(-12.2, 15.2, 7.2, -2.28, 2.4, 0.44, 25);
   addPalm(-25.4, 13.0, 12.4, -0.58, 3.8, 0.46, 29);
 
-  // 2. Hero Right-Side & Cove Framing Palms (graceful organic curves, varied heights, ZERO stiff straight sticks or crossing X-trunks in 08-overview!)
-  addPalm(11.4, 19.8, 15.2, -1.85, 4.6, 0.56, 32);
-  addPalm(26.6, 16.4, 17.2, -1.78, 4.4, 0.54, 34);
+  // 2. Hero Right-Side & Cove Framing Palms (graceful sweeping coastal curves, asymmetric crowns, ZERO straight central pinwheel!)
+  addPalm(11.4, 19.8, 14.6, -1.62, 5.8, 0.68, 32);
+  addPalm(26.6, 16.4, 16.8, -1.78, 4.6, 0.56, 34);
   addPalm(30.6, 4.8, 8.6, -1.22, 5.2, 0.6, 27);
   addPalm(36.4, 12.2, 13.0, -1.32, 4.6, 0.54, 30);
-  addPalm(21.4, 22.8, 7.2, -1.52, 3.6, 0.54, 24);
-  addPalm(6.0, 19.2, 16.4, -2.18, 4.8, 0.58, 32);
+  addPalm(21.4, 22.8, 7.2, -1.52, 3.8, 0.56, 24);
+  addPalm(6.0, 19.2, 15.6, -2.18, 5.6, 0.64, 32);
   addPalm(1.0, 16.4, 7.6, -1.05, 4.4, 0.56, 26);
 
   // 3. Natural Diverse Backshore Grove & Feathered Ridge Palms (clothing BOTH left & right ridges!)

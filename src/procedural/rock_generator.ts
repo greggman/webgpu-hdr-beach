@@ -219,10 +219,11 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
   };
 
   // 1. Foreground-right fractured basalt boulders + deeply embedded coastal cobbles framing the botanical bed
-  addBoulder(10.2, 4.4, 1.78, 1.18, 1.42, 0.46);
-  addBoulder(12.2, 5.8, 1.08, 0.76, 0.96, 0.48);
-  addBoulder(8.6, 5.4, 0.78, 0.46, 0.7, 0.64);
-  addBoulder(26.8, 7.6, 2.45, 1.52, 1.95, 0.46);
+  //    (Shifted slightly left so bright turquoise lagoon opens cleanly behind hero Bird-of-Paradise in 02 & 04!)
+  addBoulder(9.2, 4.4, 1.72, 1.05, 1.38, 0.52);
+  addBoulder(11.1, 5.4, 0.92, 0.52, 0.84, 0.58);
+  addBoulder(8.2, 5.4, 0.78, 0.44, 0.7, 0.66);
+  addBoulder(26.8, 7.6, 2.45, 1.52, 1.95, 0.56);
   // Natural deeply buried basalt cobbles anchoring hero boulders smoothly into coral sand (ZERO pasted cutout rocks!)
   const cobbles: Array<[number, number, number]> = [
     [9.4, 5.1, 0.34],
@@ -320,7 +321,7 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
       s * rng.range(0.85, 1.35),
       s * rng.range(0.55, 0.92),
       s * rng.range(0.85, 1.25),
-      0.38,
+      0.52,
     );
   }
 

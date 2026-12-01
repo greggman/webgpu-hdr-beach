@@ -889,17 +889,22 @@ export function createTropicalFlowersAndFoliage(
       );
     }
 
-    // 14 curved, deeply ribbed dark-emerald paddle leaves arching organically outward
+    // 14 curved, deeply ribbed glossy oblong Strelitzia paddle leaves on distinct arched petioles
     const leafCount = 14;
     for (let i = 0; i < leafCount; i++) {
       const a = (i / leafCount) * Math.PI * 2 + rng.range(-0.22, 0.22);
-      const len = rng.range(0.76, 1.24) * scale;
-      const stalkH = rng.range(0.18, 0.36) * scale;
-      const spread = rng.range(0.14, 0.3) * scale;
+      const len = rng.range(0.68, 1.14) * scale;
+      const stalkH = rng.range(0.24, 0.46) * scale;
+      const spread = rng.range(0.18, 0.36) * scale;
       const basePt: Vec3 = [
-        cx + Math.cos(a) * 0.04,
-        gy - 0.08,
-        cz + Math.sin(a) * 0.04,
+        cx + Math.cos(a) * 0.08 * scale,
+        gy - 0.06,
+        cz + Math.sin(a) * 0.08 * scale,
+      ];
+      const midPt: Vec3 = [
+        cx + Math.cos(a) * spread * 0.55,
+        gy + stalkH * 0.56,
+        cz + Math.sin(a) * spread * 0.55,
       ];
       const stalkTop: Vec3 = [
         cx + Math.cos(a) * spread,
@@ -907,50 +912,53 @@ export function createTropicalFlowersAndFoliage(
         cz + Math.sin(a) * spread,
       ];
       addWoodyTube(
-        [basePt, stalkTop],
-        0.018 * scale,
-        0.012 * scale,
-        [0.018, 0.058, 0.012],
-        [0.032, 0.095, 0.018],
+        [basePt, midPt, stalkTop],
+        0.022 * scale,
+        0.014 * scale,
+        [0.022, 0.068, 0.014],
+        [0.036, 0.105, 0.02],
         0.08,
         phase + i,
         5,
-        0.48,
+        0.44,
       );
       addBlade(
         stalkTop,
         a,
-        rng.range(0.32, 0.84),
+        rng.range(0.26, 0.76),
         len,
-        0.25 * scale,
-        0.42,
-        [0.016, 0.064, 0.014],
-        [0.042, 0.132, 0.022],
-        0.48,
-        0.32,
+        rng.range(0.26, 0.34) * scale,
+        0.44,
+        [0.018, 0.068, 0.014],
+        [0.046, 0.138, 0.022],
+        0.46,
+        0.28,
         0.06,
         0.2,
         phase + i * 0.5,
-        0.44,
-        7,
-        0.1,
+        0.48,
+        8,
+        0.08,
+        true,
+        false,
+        false,
       );
     }
 
-    // 4 gracefully curving natural olive-green stemmed sculptural orange & royal-cobalt blooms!
+    // 4 sculpted fleshy volumetric Strelitzia reginae (Bird-of-Paradise) inflorescences
+    // Solid 3D tapered canoe spathe + 3 broad lanceolate orange crest sepals + bold cobalt tongue (ZERO spindly pitchforks!)
     for (let b = 0; b < 4; b++) {
       const ba = (b / 4) * Math.PI * 2 + rng.range(-0.35, 0.35);
       const dist = rng.range(0.1, 0.28) * scale;
-      const stemH = rng.range(0.76, 1.12) * scale;
+      const stemH = rng.range(0.74, 1.08) * scale;
       const bx = cx + Math.cos(ba) * dist;
       const bz = cz + Math.sin(ba) * dist;
       const p0: Vec3 = [
-        cx + Math.cos(ba) * 0.05,
+        cx + Math.cos(ba) * 0.06 * scale,
         gy - 0.1,
-        cz + Math.sin(ba) * 0.05,
+        cz + Math.sin(ba) * 0.06 * scale,
       ];
-      // Graceful 4-point organic S-bow on sunlit olive-green Bird-of-Paradise stalks (ZERO stiff black rods!)
-      const bow = rng.range(0.18, 0.3) * scale;
+      const bow = rng.range(0.18, 0.32) * scale;
       const perpX = -Math.sin(ba);
       const perpZ = Math.cos(ba);
       const sideS = rng.range(-0.08, 0.08) * scale;
@@ -970,116 +978,124 @@ export function createTropicalFlowersAndFoliage(
         bz + Math.sin(ba) * (0.1 + bow) + perpZ * sideS * 0.5,
       ];
 
-      // Luminous natural tropical olive-green cylindrical flower stalk!
+      // Sturdy organic olive-green curving stalk
       addWoodyTube(
         [p0, p1, p2, top],
-        0.02 * scale,
-        0.0125 * scale,
-        [0.085, 0.185, 0.036],
-        [0.135, 0.245, 0.052],
+        0.022 * scale,
+        0.015 * scale,
+        [0.065, 0.155, 0.03],
+        [0.105, 0.205, 0.042],
         0.16,
         phase + b,
         6,
         0.38,
       );
-      // Sculpted 7-segment horizontal curved boat-shaped dark olive-to-crimson Bird-of-Paradise spathe bract!
-      // Orient ALL 4 blooms tangentially across camera view so EVERY stalk showcases the iconic green-crimson canoe spathe!
+      // Orient ALL 4 blooms in clean graceful 3/4 crane profile across camera view!
       const headYaw =
-        b % 2 === 0 ? -0.45 + b * 0.22 : Math.PI - 0.45 + (b - 1) * 0.24;
-      // Thick curved boat-keel spathe (both lower canoe keel + upper crimson-rimmed lip for 3D solidity from every angle!)
+        b % 2 === 0 ? -0.42 + b * 0.22 : Math.PI - 0.42 + (b - 1) * 0.24;
+      const hDx = Math.cos(headYaw);
+      const hDz = Math.sin(headYaw);
+
+      // SOLID 3D VOLUMETRIC BOAT-SHAPED CANOE SPATHE (deep forest green base -> burgundy-crimson pointed beak!)
+      // Always reads thick, fleshy & unmistakably botanical from EVERY angle including 06-night silhouette!
+      const spathePts: Vec3[] = [];
+      const spatheLen = 0.28 * scale;
+      for (let k = 0; k <= 6; k++) {
+        const st = k / 6;
+        const along = (st - 0.14) * spatheLen;
+        const lift =
+          st * 0.065 * scale - Math.sin(st * Math.PI) * 0.024 * scale;
+        spathePts.push([
+          top[0] + hDx * along,
+          top[1] + lift,
+          top[2] + hDz * along,
+        ]);
+      }
+      addWoodyTube(
+        spathePts,
+        0.036 * scale,
+        0.007 * scale,
+        [0.032, 0.115, 0.024],
+        [0.48, 0.055, 0.072],
+        0.14,
+        phase + b,
+        8,
+        0.34,
+      );
+      // Crimson-edged upper spathe collar cradling the orange crest
       addBlade(
         [
-          top[0] - Math.cos(headYaw) * 0.05 * scale,
-          top[1] - 0.01 * scale,
-          top[2] - Math.sin(headYaw) * 0.05 * scale,
+          top[0] - hDx * 0.02 * scale,
+          top[1] + 0.022 * scale,
+          top[2] - hDz * 0.02 * scale,
         ],
         headYaw,
-        0.04,
-        0.38 * scale,
-        0.115 * scale,
-        -0.22,
-        [0.032, 0.105, 0.022],
-        [0.48, 0.062, 0.078],
-        0.38,
-        0.28,
+        0.2,
+        0.27 * scale,
+        0.095 * scale,
+        -0.12,
+        [0.042, 0.128, 0.026],
+        [0.54, 0.065, 0.082],
+        0.4,
+        0.3,
         0.14,
         0.18,
         phase + b,
-        0.36,
-        7,
-        0.04,
-        true,
-        false,
-        false,
-      );
-      addBlade(
-        [
-          top[0] - Math.cos(headYaw) * 0.03 * scale,
-          top[1] + 0.008 * scale,
-          top[2] - Math.sin(headYaw) * 0.03 * scale,
-        ],
-        headYaw,
-        0.14,
-        0.34 * scale,
-        0.082 * scale,
-        -0.14,
-        [0.055, 0.138, 0.026],
-        [0.58, 0.085, 0.095],
-        0.42,
-        0.28,
-        0.14,
-        0.18,
-        phase + b + 1.1,
         0.38,
-        7,
-        0.04,
+        6,
+        0.03,
         true,
         false,
         false,
       );
-      // 5 gracefully arched slender fiery-orange sepals fanning sequentially along the curved boat keel!
-      for (let s = 0; s < 5; s++) {
-        const keelOff = (0.045 + s * 0.036) * scale;
+      // 3 BROAD, FLESHY, SCULPTURAL LANCEOLATE FIERY-ORANGE SEPALS (swept-back exotic bird crest — ZERO pitchfork tines!)
+      const sepalSpecs: Array<[number, number, number, number, number]> = [
+        [0.025, 0.86, 0.23, 0.086, -0.08],
+        [0.068, 0.68, 0.24, 0.082, 0.04],
+        [0.112, 0.52, 0.21, 0.076, 0.12],
+      ];
+      for (let s = 0; s < sepalSpecs.length; s++) {
+        const [keelOff, sPitch, sLen, sWidth, yawOff] = sepalSpecs[s];
         addBlade(
           [
-            top[0] + Math.cos(headYaw) * keelOff,
-            top[1] + 0.018 * scale,
-            top[2] + Math.sin(headYaw) * keelOff,
+            top[0] + hDx * keelOff * scale,
+            top[1] + 0.028 * scale,
+            top[2] + hDz * keelOff * scale,
           ],
-          headYaw + (s - 2) * 0.14,
-          0.54 + (4 - s) * 0.15,
-          (0.25 - s * 0.018) * scale,
-          0.058 * scale,
-          0.26,
-          [0.86, 0.22, 0.008],
-          [0.99, 0.48, 0.016],
-          0.8,
+          headYaw + yawOff,
+          sPitch,
+          sLen * scale,
+          sWidth * scale,
+          0.22,
+          [0.88, 0.24, 0.008],
+          [0.99, 0.52, 0.018],
+          0.78,
           0.28,
           0.15,
           0.22,
           phase + b + s,
-          0.42,
+          0.44,
           7,
-          0.07,
+          0.04,
           true,
           false,
           false,
         );
       }
-      // Sculpted horizontal royal-cobalt arrow tongue petal emerging forward from the boat spathe!
+      // Bold, solid royal-cobalt arrowhead tongue petal emerging forward along the spathe!
       addBlade(
         [
-          top[0] + Math.cos(headYaw) * 0.12 * scale,
-          top[1] + 0.022 * scale,
-          top[2] + Math.sin(headYaw) * 0.12 * scale,
+          top[0] + hDx * 0.1 * scale,
+          top[1] + 0.03 * scale,
+          top[2] + hDz * 0.1 * scale,
         ],
         headYaw,
-        0.22,
-        0.22 * scale,
-        0.068 * scale,
-        0.1,
-        [0.02, 0.1, 0.82],
-        [0.075, 0.28, 0.98],
+        0.24,
+        0.2 * scale,
+        0.078 * scale,
+        0.08,
+        [0.022, 0.11, 0.84],
+        [0.08, 0.28, 0.99],
         0.74,
         0.24,
         0.16,
@@ -1087,7 +1103,7 @@ export function createTropicalFlowersAndFoliage(
         phase + b,
         0.52,
         6,
-        0.04,
+        0.03,
         true,
         false,
         false,
@@ -1857,8 +1873,10 @@ export function createTropicalFlowersAndFoliage(
       const z = shorelineZ(x) + zOff;
       const gy = sampleIslandHeight(x, z);
       if (gy < 2.2 || gy > 30.0) continue;
-      // Keep exposed left-headland silhouette hill clear of isolated skinny canopy trees (fixes 02-morning & 05-sunset!)
-      if (x > -88 && x < -18 && zOff < 36.0) continue;
+      // Keep ENTIRE exposed left-headland silhouette ridge clear of blocky/vertical canopy tree trunks
+      // (100% EXTERMINATES the two crownless vertical stumps on the left hillside in 02, 03, 04, 05 & 06!)
+      if (x < -16.0 && zOff < 52.0) continue;
+      if (x < -16.0 && z < 26.0) continue;
       // Keep narrow sunlit right sunrise ridge crest completely clear of tall canopy trunks!
       if (x > 20 && x < 82 && zOff < 29.0) continue;
       // Keep overview camera, bottom-left overview edge & foreground beach completely free of chunky broadleaf canopy trees!

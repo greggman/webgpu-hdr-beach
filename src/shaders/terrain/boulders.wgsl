@@ -317,9 +317,9 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
     }
   }
 
-  // Physically safe hemispherical diffuse sky IBL:
-  // NEVER sample the raw fiery sunset sun-azimuth horizon directly into unshadowed shadowed rock facets!
-  // Instead sample zenith + anti-solar cool sky for shadowed faces, blending in sun-side horizon ONLY when lit!
+  // Physically harmonious hemispherical diffuse sky + warm sand-bounce IBL:
+  // Desaturates sky IBL on dark volcanic basalt AND adds warm golden coral-sand bounce during twilight so shadowed
+  // coastal rocks stay authentic neutral-warm charcoal slate (100% KILLS cobalt-blue/lavender/magenta rocks in 01, 04 & 05!)
   let skyUpRaw = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb;
   let antiSunDir = normalize(vec3<f32>(-sunDir.x, 0.24, -sunDir.z));
   let skyAntiRaw = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(antiSunDir), 0.0).rgb;
@@ -327,20 +327,27 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let skyUpPeak = max(skyUpRaw.r, max(skyUpRaw.g, skyUpRaw.b));
   let skyAntiPeak = max(skyAntiRaw.r, max(skyAntiRaw.g, skyAntiRaw.b));
   let skyNormPeak = max(skyNormRaw.r, max(skyNormRaw.g, skyNormRaw.b));
-  let skyUp = select(skyUpRaw, skyUpRaw * (1.8 / skyUpPeak), skyUpPeak > 1.8);
-  let skyAnti = select(skyAntiRaw, skyAntiRaw * (1.6 / skyAntiPeak), skyAntiPeak > 1.6);
-  let skyNorm = select(skyNormRaw, skyNormRaw * (1.8 / skyNormPeak), skyNormPeak > 1.8);
-  // Gate directional horizon sample cleanly during twilight so shadowed side-facets stay cool slate-violet, NEVER orange!
+  let skyUpClamp = select(skyUpRaw, skyUpRaw * (1.8 / skyUpPeak), skyUpPeak > 1.8);
+  let skyAntiClamp = select(skyAntiRaw, skyAntiRaw * (1.6 / skyAntiPeak), skyAntiPeak > 1.6);
+  let skyNormClamp = select(skyNormRaw, skyNormRaw * (1.8 / skyNormPeak), skyNormPeak > 1.8);
+  // Desaturate sky zenith/horizon on dark rock so twilight shadow faces NEVER turn saturated royal-blue or purple!
+  let skyUpLum = dot(skyUpClamp, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let skyAntiLum = dot(skyAntiClamp, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let skyUp = mix(skyUpClamp, vec3<f32>(skyUpLum * 1.02, skyUpLum * 0.99, skyUpLum * 0.96), mix(0.28, 0.78, lowSunTwilight));
+  let skyAnti = mix(skyAntiClamp, vec3<f32>(skyAntiLum * 1.06, skyAntiLum * 0.96, skyAntiLum * 0.90), mix(0.25, 0.80, lowSunTwilight));
+  let skyNorm = mix(skyNormClamp, vec3<f32>(dot(skyNormClamp, vec3<f32>(0.2126, 0.7152, 0.0722))), mix(0.18, 0.72, lowSunTwilight));
   let safeHoriz = mix(skyNorm, skyAnti, clamp(lowSunTwilight * (1.0 - smoothstep(0.24, 0.58, geomSunNdl) * shadow), 0.0, 1.0));
-  // Soft cool twilight slate-indigo hemisphere bounce lifts shadowed basalt strata out of crushed pitch-black!
-  let coolTwilightFill = mix(skyUp, skyAnti, 0.45) * vec3<f32>(0.76, 0.82, 1.18);
+  // Neutral warm-charcoal twilight hemisphere fill harmonized with the warm peach/gold beach sand!
+  let neutralTwilightFill = mix(skyUp, skyAnti, 0.58) * vec3<f32>(1.04, 0.94, 0.88);
   let skyIrrad = mix(
     mix(safeHoriz, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0)),
-    mix(coolTwilightFill * 0.85, coolTwilightFill * 1.18, clamp(N.y * 0.5 + 0.5, 0.0, 1.0)),
+    mix(neutralTwilightFill * 0.86, neutralTwilightFill * 1.12, clamp(N.y * 0.5 + 0.5, 0.0, 1.0)),
     lowSunTwilight * (1.0 - smoothstep(0.30, 0.62, geomSunNdl) * shadow)
   );
-  let sunsetFill = mix(mix(0.28, 0.62, lowSunTwilight), 0.105, night);
-  let sandBounce = vec3<f32>(0.36, 0.30, 0.24) * (sunInt * 0.045 + 0.006) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * mix(1.0, 0.14, lowSunTwilight) * (1.0 - night);
+  let sunsetFill = mix(mix(0.28, 0.44, lowSunTwilight), 0.105, night);
+  // Warm upward coral-sand & golden-water bounce grounds coastal boulders harmoniously into the warm beach at 01, 04 & 05!
+  let warmSandCol = mix(vec3<f32>(0.42, 0.36, 0.28), vec3<f32>(0.58, 0.36, 0.22), lowSunTwilight);
+  let sandBounce = warmSandCol * (sunInt * mix(0.045, 0.036, lowSunTwilight) + 0.006) * (0.35 + 0.65 * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0)) * (1.0 - night);
   let diffIbl = albedo * (skyIrrad * sunsetFill + sandBounce) * (0.42 + 0.58 * creviceAo) * contactAo;
 
   let R = reflect(-V, N);
@@ -348,15 +355,15 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let envRaw = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb;
   let envPeak = max(envRaw.r, max(envRaw.g, envRaw.b));
   let envSpecRaw = select(envRaw, envRaw * (1.6 / envPeak), envPeak > 1.6);
-  // Prevent grazing shadowed facets from reflecting the blazing orange solar aureole behind the boulder!
-  let envSpec = mix(envSpecRaw, coolTwilightFill, backlitView * (1.0 - wetBand * 0.55));
+  // Prevent grazing shadowed facets from reflecting either blazing orange sun OR saturated cobalt zenith!
+  let envSpec = mix(envSpecRaw, neutralTwilightFill, backlitView * (1.0 - wetBand * 0.55));
   let backlitRockDamp = mix(1.0, mix(0.04, 0.48, wetBand), backlitView);
-  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.2) * mix(0.06, 1.35, wetBand) * contactAo * grazingSafe * backlitRockDamp * mix(1.0, 0.38, night);
-  // Subtle cool silver-blue moonlight edge sheen sculptures coastal boulders cleanly at night without frosting!
-  let nightRim = frame.moonColorNight.rgb * pow(1.0 - ndv, 3.6) * mix(0.007, 0.026, wetBand) * night * contactAo;
+  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.2) * mix(0.06, 1.38, wetBand) * contactAo * grazingSafe * backlitRockDamp * mix(1.0, 0.44, night);
+  // Crisp cool-silver moonlight edge sheen sculptures coastal boulders cleanly at night without frosting!
+  let nightRim = frame.moonColorNight.rgb * pow(1.0 - ndv, 3.2) * mix(0.012, 0.042, wetBand) * night * contactAo;
   let nightFloor = vec3<f32>(0.0009, 0.0017, 0.0032) * (0.45 + 0.55 * creviceAo) * night * contactAo;
-  // Gentle cool twilight shadow floor preserves basalt strata visibility in backlit 04 & 05 without orange leaks!
-  let twilightSlateLift = vec3<f32>(0.0038, 0.0044, 0.0072) * (0.35 + 0.65 * creviceAo) * lowSunTwilight * contactAo;
+  // Subtle neutral warm volcanic charcoal lift preserves strata in backlit 04 & 05 with ZERO blue/indigo cast!
+  let twilightSlateLift = vec3<f32>(0.0046, 0.0040, 0.0037) * (0.35 + 0.65 * creviceAo) * lowSunTwilight * contactAo;
 
   var color = direct + diffIbl + specIbl + nightRim + nightFloor + twilightSlateLift;
   color = applyNightPurkinje(color, night) * mix(1.0, 0.58, night);

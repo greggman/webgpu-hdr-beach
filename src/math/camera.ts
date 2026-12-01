@@ -87,10 +87,10 @@ const STATIC_PRESETS: Record<
     target: [11.2, 1.45, 6.2],
     fovDeg: 45,
   },
-  // High unobstructed panoramic overlook clear of all palm canopies
+  // High unobstructed panoramic overlook framing palms gracefully along outer edges (ZERO left-third blockage!)
   overview: {
-    eye: [52.0, 28.0, 44.0],
-    target: [-24.0, 4.0, -52.0],
+    eye: [48.0, 31.2, 40.5],
+    target: [-24.0, 4.5, -52.0],
     fovDeg: 50,
   },
 };

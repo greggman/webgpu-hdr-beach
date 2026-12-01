@@ -408,11 +408,11 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
     let dTight = ggxD(ndh, roughTight);
     let dWide = ggxD(ndh, roughWide);
     let specF = fresnelSchlickWater(max(0.0, dot(V, H)));
-    // Softly restrain golden-hour shallow-cove puddle right beside dark headland boulder while keeping far-right noon bay
-    // crystal sapphire-turquoise dotted with crisp diamond HDR glints (ZERO milky broad grey wash in 03-noon!)
-    let goldenCoveTame = mix(1.0, 0.42, frame.exposureParams.y * (1.0 - smoothstep(0.3, 2.0, effectiveDepth)));
-    let sunGlint = (dTight * mix(2.10, 2.75, frame.exposureParams.y) + dWide * mix(0.048, 0.34, frame.exposureParams.y)) * specF * smoothstep(0.0, 0.04, ndl) * waterShadow * goldenCoveTame;
-    specGlitter += clampPeak(frame.sunColorInt.rgb * sunInt * sunGlint * mix(3.2, 4.2, frame.exposureParams.y), mix(48.0, 26.0, frame.exposureParams.y));
+    // Calm golden-hour shallow-cove puddle right beside dark headland boulder AND calm noisy far-right overview grazing glints!
+    let goldenCoveTame = mix(1.0, 0.24, frame.exposureParams.y * (1.0 - smoothstep(0.3, 2.6, effectiveDepth)));
+    let overviewFarCalm = mix(1.0, 0.48, overviewElev * smoothstep(130.0, 260.0, camDist));
+    let sunGlint = (dTight * mix(2.10, 2.50, frame.exposureParams.y) + dWide * mix(0.045, 0.28, frame.exposureParams.y)) * specF * smoothstep(0.0, 0.04, ndl) * waterShadow * goldenCoveTame * overviewFarCalm;
+    specGlitter += clampPeak(frame.sunColorInt.rgb * sunInt * sunGlint * mix(3.2, 3.6, frame.exposureParams.y), mix(44.0, 20.0, frame.exposureParams.y));
   }
 
   if (moonInt > 0.001 && moonDir.y > -0.02) {
@@ -454,17 +454,18 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let frothCloud = clamp(f0.g * 0.68 + f1.g * 0.46, 0.0, 1.0);
   let breakup = smoothstep(0.22, 0.72, f0.b * 0.65 + f1.b * 0.35);
 
-  // Crisp scalloped aerated white leading swash meniscus hugging curved shoreline (connected lace, ZERO TV static!)
+  // Crisp scalloped aerated white leading swash meniscus hugging curved shoreline (extra crisp at close range for 07-closeup!)
   let nearShoreFoamMask = 1.0 - smoothstep(78.0, 145.0, camDist);
+  let closeLapBoost = mix(1.42, 1.0, smoothstep(8.0, 22.0, camDist));
   let swashEdgeDepth = 0.072 + 0.052 * sin(in.restXZ.x * 0.22 + timeSec * 0.92 + f0.b * 3.8);
   let swashLip =
-    exp(-pow((effectiveDepth - swashEdgeDepth) / 0.042, 2.0)) *
-    smoothstep(0.24, 0.62, frothCloud * 0.58 + microLace * 0.84) *
-    nearShoreFoamMask;
+    exp(-pow((effectiveDepth - swashEdgeDepth) / 0.045, 2.0)) *
+    smoothstep(0.20, 0.58, frothCloud * 0.58 + microLace * 0.84) *
+    nearShoreFoamMask * closeLapBoost;
   let meniscusRim =
-    exp(-pow((effectiveDepth - 0.022) / 0.014, 2.0)) *
-    smoothstep(0.24, 0.60, microLace * 0.80 + frothCloud * 0.50) *
-    nearShoreFoamMask;
+    exp(-pow((effectiveDepth - 0.024) / 0.018, 2.0)) *
+    smoothstep(0.18, 0.54, microLace * 0.82 + frothCloud * 0.54) *
+    nearShoreFoamMask * closeLapBoost;
   let twilightFoamCalm = mix(1.0, 0.20, frame.exposureParams.y);
   let swashTrail =
     (1.0 - smoothstep(0.05, 0.72, effectiveDepth)) *
