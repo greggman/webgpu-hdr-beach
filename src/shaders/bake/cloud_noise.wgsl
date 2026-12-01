@@ -89,16 +89,16 @@ fn cs_bake_cloud_base(@builtin(global_invocation_id) id: vec3<u32>) {
   }
   let uvw = (vec3<f32>(id) + 0.5) / vec3<f32>(dims);
   let perlin = tileablePerlinFbm3D(uvw, 4.0);
-  let w0 = tileableWorley3D(uvw, 4.0);
-  let w1 = tileableWorley3D(uvw, 8.0);
-  let w2 = tileableWorley3D(uvw, 16.0);
-  let worleyFbm = w0 * 0.625 + w1 * 0.25 + w2 * 0.125;
-  // Classic Horizon Zero Dawn Perlin-Worley cumulus sculpting
-  let perlinWorley = remap(perlin, (1.0 - worleyFbm) * 0.72, 1.0, 0.0, 1.0);
+  let w0 = tileableWorley3D(uvw, 6.0);
+  let w1 = tileableWorley3D(uvw, 12.0);
+  let w2 = tileableWorley3D(uvw, 20.0);
+  let worleyFbm = w0 * 0.50 + w1 * 0.34 + w2 * 0.16;
+  // Balanced Perlin-FBM + fine Worley cauliflower sculpting (ZERO large circular soap-bubble halos!)
+  let perlinWorley = remap(perlin, (1.0 - worleyFbm) * 0.42, 1.0, 0.0, 1.0);
   textureStore(
     outCloudBase,
     vec3<i32>(id),
-    vec4<f32>(perlinWorley, w0, w1, w2)
+    vec4<f32>(perlinWorley, perlin, w1, w2)
   );
 }
 

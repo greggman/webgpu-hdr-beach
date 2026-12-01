@@ -207,7 +207,7 @@ fn evalNightSky(dir: vec3<f32>, moonDir: vec3<f32>, night: f32, timeSec: f32) ->
       let phaseLight = normalize(vec3<f32>(0.38, 0.22, 0.90));
       let ndl = smoothstep(-0.10, 0.42, dot(sphereN, phaseLight));
       let limb = pow(lz, 0.32);
-      let edgeAA = smoothstep(1.0, 0.88, r2);
+      let edgeAA = 1.0 - smoothstep(0.88, 1.0, r2);
       let moonSurf = albedo * micro * mix(0.03, 2.8, ndl) * limb * edgeAA * moonVis * night;
       col = mix(col, moonSurf, edgeAA);
     }
@@ -250,26 +250,26 @@ fn sampleCloudDensity(pos: vec3<f32>, heightFrac: f32, cheap: bool) -> f32 {
 
   let baseUvw = fract(p * vec3<f32>(0.000138, 0.000215, 0.000138));
   let baseNoise = textureSampleLevel(cloudBaseTex, repeatSampler, baseUvw, 0.0);
-  let fbm = baseNoise.g * 0.625 + baseNoise.b * 0.25 + baseNoise.a * 0.125;
-  var d = baseNoise.r * 0.64 + fbm * 0.42;
+  // Balanced Perlin-FBM billowing cloud body + crisp fine Worley cauliflower turrets (ZERO Worley soap-bubbles!)
+  let fineWorley = baseNoise.b * 0.68 + baseNoise.a * 0.32;
+  var d = baseNoise.r * 0.56 + baseNoise.g * 0.34 + fineWorley * 0.18;
 
   // Remap by weather coverage for dramatic sculpted cumulus banks with sweeping open cobalt sky!
-  let threshold = mix(0.77, 0.34, coverage);
+  let threshold = mix(0.76, 0.34, coverage);
   d = clamp((d - threshold) / max(0.14, 1.0 - threshold), 0.0, 1.0) * heightGrad;
 
   if (!cheap && d > 0.00001) {
-    let detailUvw = fract(p * 0.00126 + vec3<f32>(0.0, -frame.cameraPosTime.w * 0.0016, 0.0));
+    let detailUvw = fract(p * 0.00145 + vec3<f32>(0.0, -frame.cameraPosTime.w * 0.0016, 0.0));
     let detail = textureSampleLevel(cloudDetailTex, repeatSampler, detailUvw, 0.0);
-    // Smooth multi-octave Worley cauliflower billow erosion (crisp lobes, ZERO high-freq edge stipple!)
-    let detailFbm = detail.r * 0.64 + detail.g * 0.26 + detail.b * 0.10;
-    let detailMod = mix(detailFbm, 1.0 - detailFbm, clamp(heightFrac * 2.6, 0.0, 1.0));
-    let erodeStrength = smoothstep(0.0, 0.22, d) * 0.44;
+    // Crisp billowing cauliflower erosion at upper turrets without circular bubble outlines!
+    let detailFbm = detail.r * 0.45 + detail.g * 0.38 + detail.b * 0.17;
+    let detailMod = mix(detailFbm, 1.0 - detailFbm, clamp(heightFrac * 2.2, 0.0, 1.0));
+    let erodeStrength = smoothstep(0.0, 0.24, d) * 0.38;
     d = max(0.0, d - (1.0 - detailMod) * erodeStrength);
   }
 
-  // Tight crisp optical edge knee (0..0.055) preserves sculpted cauliflower towers with smooth anti-aliased rims!
-  let softFeather = d * smoothstep(0.0, 0.055, d);
-  return pow(softFeather, 0.98) * 0.062;
+  let softFeather = d * smoothstep(0.0, 0.048, d);
+  return pow(softFeather, 0.96) * 0.068;
 }
 
 fn intersectCloudShell(roY: f32, rd: vec3<f32>, alt: f32) -> f32 {
@@ -317,11 +317,13 @@ fn raymarchClouds(
   // Rich dramatic volumetric cloud contrast: deep cool slate-violet shadowed bases vs blazing sunlit rims!
   // Steep nocturnal angular falloff makes moon-adjacent clouds glow crisp silver while distant night clouds
   // drop cleanly into deep midnight indigo (ZERO bright smoky-grey night horizon clouds!)
-  let moonProx = 0.03 + 0.97 * pow(max(0.0, dot(rd, moonDir)), 3.8);
-  let warmBoost = mix(vec3<f32>(1.0), vec3<f32>(1.48, 0.48, 0.25), golden);
+  let moonProx = 0.012 + 0.988 * pow(max(0.0, dot(rd, moonDir)), 4.6);
+  let warmBoost = mix(vec3<f32>(1.0), vec3<f32>(1.52, 0.48, 0.25), golden);
+  // Sculpted midday HDR cloud calibration: diffuse interiors stay 0.9-1.9 HDR while sunlit rims & sun disc soar >2.5..40+!
+  let dayCloudGain = mix(14.4, 22.8, golden);
   let directLight = select(
-    sunTrans * warmBoost * vec3<f32>(22.4, 22.2, 22.0) * lightUp,
-    vec3<f32>(0.64, 0.82, 1.12) * 0.26 * moonProx * lightUp,
+    sunTrans * warmBoost * vec3<f32>(dayCloudGain, dayCloudGain * 0.99, dayCloudGain * 0.98) * lightUp,
+    vec3<f32>(0.64, 0.82, 1.15) * 0.26 * moonProx * lightUp,
     useMoon
   );
 
@@ -344,7 +346,7 @@ fn raymarchClouds(
     vec3<f32>(0.12, 0.22, 0.46),
     useMoon
   );
-  let nightAmbScale = select(1.0, 0.14 + 0.86 * moonProx, useMoon);
+  let nightAmbScale = select(1.0, 0.07 + 0.93 * moonProx, useMoon);
 
   let cosLight = dot(rd, lightDir);
   // Dual-lobe Henyey-Greenstein: crisp blazing HDR silver linings near sun/moon + deep core contrast!
@@ -392,13 +394,13 @@ fn raymarchClouds(
         }
       }
 
-      // Balanced Beer-Lambert self-shadowing: rich sculpted cloud volume without dark-core hollow bubble rings!
-      let beer0 = exp(-lightOptDepth * 1.85);
-      let beer1 = exp(-lightOptDepth * 0.44) * 0.58;
-      let beer2 = exp(-lightOptDepth * 0.12) * 0.30;
-      let powder = 1.0 - exp(-density * fineStep * 4.2);
-      let baseDarken = mix(0.46, 1.14, smoothstep(0.02, 0.34, hFrac));
-      let lightEnergy = (beer0 + beer1 + beer2) * 0.65 * mix(1.0, 0.78 + powder * 0.52, 0.28) * baseDarken;
+      // Sculpted flat-base LCL cumulus shadowing (rich internal Beer-Lambert volume contrast!)
+      let beer0 = exp(-lightOptDepth * 2.30);
+      let beer1 = exp(-lightOptDepth * 0.50) * 0.54;
+      let beer2 = exp(-lightOptDepth * 0.14) * 0.26;
+      let powder = 1.0 - exp(-density * fineStep * 4.5);
+      let baseDarken = mix(0.42, 1.14, smoothstep(0.02, 0.34, hFrac));
+      let lightEnergy = (beer0 + beer1 + beer2) * 0.64 * mix(1.0, 0.74 + powder * 0.56, 0.34) * baseDarken;
 
       let ambient = mix(skyAmbientHoriz * baseShadowTint * 0.54, skyAmbientTop * 0.94, pow(hFrac, 0.72)) * nightAmbScale;
       let stepLum =
@@ -436,28 +438,27 @@ fn evalHighCirrus(rd: vec3<f32>, sunDir: vec3<f32>, moonDir: vec3<f32>) -> vec4<
   }
   let wind = frame.windParams.xy * frame.cameraPosTime.w * 0.0012;
   // Curved spherical-dome projection eliminates top-center UV pinching & horizon convergence lines!
-  let domeP = (rd.xz / (rd.y + 0.26)) * 1.15 + wind;
-  // Gentle 2-stage organic curl/domain warp creates natural curving feathery mare's-tails
+  let domeP = (rd.xz / (rd.y + 0.32)) * 1.10 + wind;
+  // Restrained wind-sheared cirrus curvature (100% KILLS top-left corkscrew swirl smudge in 01 & 05!)
   let wA = vec2<f32>(
-    fbm3(vec3<f32>(domeP * 0.85, 0.7)) - 0.5,
-    fbm3(vec3<f32>(domeP * 0.85 + vec2<f32>(3.4, 1.9), 2.1)) - 0.5
+    fbm3(vec3<f32>(domeP * 0.68, 0.7)) - 0.5,
+    fbm3(vec3<f32>(domeP * 0.68 + vec2<f32>(3.4, 1.9), 2.1)) - 0.5
   );
-  let warped = domeP + wA * 1.35;
+  let warped = domeP + wA * 0.52;
   let wB = vec2<f32>(
-    fbm3(vec3<f32>(warped * 1.9 + vec2<f32>(1.1, 4.7), 3.3)) - 0.5,
-    fbm3(vec3<f32>(warped * 1.9 + vec2<f32>(5.2, 0.8), 4.8)) - 0.5
+    fbm3(vec3<f32>(warped * 1.65 + vec2<f32>(1.1, 4.7), 3.3)) - 0.5,
+    fbm3(vec3<f32>(warped * 1.65 + vec2<f32>(5.2, 0.8), 4.8)) - 0.5
   );
-  let p = warped + wB * 0.62;
-  // Horizontal trade-wind fibrous mare's-tail cirrus (delicate combed wisps — ZERO blurry vertical smudge!)
-  let sweepP = vec2<f32>(p.x * 0.96 + p.y * 0.28, (-p.x * 0.28 + p.y * 0.96) * 2.45);
-  let f1 = fbm3(vec3<f32>(sweepP * 1.75, 1.2));
-  let f2 = fbm3(vec3<f32>(sweepP * 4.1 + vec2<f32>(2.3, 6.1), 2.7));
-  let f3 = fbm3(vec3<f32>(sweepP * 8.6 + vec2<f32>(5.4, 1.9), 4.1));
-  let patchMask = smoothstep(0.40, 0.72, fbm3(vec3<f32>(domeP * 0.58 + vec2<f32>(4.2, 1.3), 5.1)));
-  let strand = f1 * 0.46 + f2 * 0.34 + f3 * 0.20;
-  let wisp = smoothstep(0.46, 0.76, strand) * patchMask;
-  let elevFade = smoothstep(0.06, 0.22, rd.y) * smoothstep(0.98, 0.26, rd.y);
-  let alpha = wisp * elevFade * 0.44;
+  let p = warped + wB * 0.22;
+  let sweepP = vec2<f32>(p.x * 0.96 + p.y * 0.28, (-p.x * 0.28 + p.y * 0.96) * 2.65);
+  let f1 = fbm3(vec3<f32>(sweepP * 1.85, 1.2));
+  let f2 = fbm3(vec3<f32>(sweepP * 4.4 + vec2<f32>(2.3, 6.1), 2.7));
+  let f3 = fbm3(vec3<f32>(sweepP * 9.2 + vec2<f32>(5.4, 1.9), 4.1));
+  let patchMask = smoothstep(0.36, 0.70, fbm3(vec3<f32>(domeP * 0.52 + vec2<f32>(4.2, 1.3), 5.1)));
+  let strand = f1 * 0.44 + f2 * 0.36 + f3 * 0.20;
+  let wisp = smoothstep(0.45, 0.76, strand) * patchMask;
+  let elevFade = smoothstep(0.08, 0.24, rd.y) * (1.0 - smoothstep(0.28, 0.98, rd.y));
+  let alpha = wisp * elevFade * 0.48;
 
   let night = frame.moonColorNight.w;
   let golden = frame.exposureParams.y;
@@ -503,7 +504,7 @@ fn fs_sky_dome(in: VsOut) -> @location(0) vec4<f32> {
   let sunAng = acos(clamp(sunCos, -1.0, 1.0));
   let sunRadius = 0.0125;
   let limb = sqrt(max(0.0, 1.0 - min(1.0, (sunAng / sunRadius) * (sunAng / sunRadius))));
-  let sunDisc = smoothstep(sunRadius * 1.25, sunRadius * 0.72, sunAng) * (0.75 + 0.25 * limb);
+  let sunDisc = (1.0 - smoothstep(sunRadius * 0.72, sunRadius * 1.25, sunAng)) * (0.75 + 0.25 * limb);
   let mieCorona =
     exp(-sunAng * 32.0) * 18.0 +
     exp(-sunAng * 12.8) * 1.9 +

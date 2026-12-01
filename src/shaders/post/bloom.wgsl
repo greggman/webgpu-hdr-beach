@@ -181,11 +181,11 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
   let scene = textureSampleLevel(srcTex, linearSampler, in.uv, 0.0).rgb * frame.exposureParams.x;
   let bloom = textureSampleLevel(bloomTex, linearSampler, in.uv, 0.0).rgb;
 
-  // Luxurious physically-weighted HDR optical bloom wrapping radiant sun, wave sparkles & twilight light-wrap!
-  let bloomStrength = mix(0.052, 0.076, frame.exposureParams.y);
+  // Restrained physically-weighted HDR optical bloom (prevents golden-hour milky spill onto dark rocks!)
+  let bloomStrength = mix(0.046, 0.056, frame.exposureParams.y);
   var color = scene + bloom * bloomStrength;
 
-  // Tight, crisp screen-space volumetric crepuscular sun shafts streaming through palm gaps
+  // Crisp volumetric crepuscular sun shafts streaming warmly through backlit palm trunk & frond gaps!
   let sunDir = normalize(frame.sunDirElev.xyz);
   let sunInt = frame.sunColorInt.w;
   if (sunInt > 0.1 && sunDir.y > -0.01 && sunDir.y < 0.55) {
@@ -198,28 +198,26 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
       let offScreen = max(abs(sunNdc.x), abs(sunNdc.y));
       let vis = (1.0 - smoothstep(1.05, 1.85, offScreen)) * smoothstep(-0.01, 0.04, sunDir.y) * (1.0 - smoothstep(0.18, 0.52, sunDir.y));
       if (vis > 0.005) {
-        let delta = (sunUv - in.uv) / 16.0;
+        let delta = (sunUv - in.uv) / 24.0;
         let jit = ign(in.pos.xy);
         var uvStep = in.uv + delta * jit;
         var shaft = 0.0;
         var decay = 1.0;
         let dims = vec2<i32>(textureDimensions(resolvedDepthTex));
         let curDepth = textureLoad(resolvedDepthTex, clamp(vec2<i32>(in.uv * vec2<f32>(dims)), vec2<i32>(0), dims - vec2<i32>(1)), 0).r;
-        let curOpenSky = select(0.16, 1.0, curDepth >= 0.9999);
-        for (var s = 0; s < 16; s++) {
+        let curOpenSky = select(0.28, 1.0, curDepth >= 0.9999);
+        for (var s = 0; s < 24; s++) {
           let clamped = clamp(uvStep, vec2<f32>(0.0), vec2<f32>(0.999));
           let px = vec2<i32>(clamped * vec2<f32>(dims));
           let d = textureLoad(resolvedDepthTex, px, 0).r;
-          // Unoccluded sky rays slip between palm fronds and mountain ridges!
           let openSky = select(0.0, 1.0, d >= 0.9999);
           shaft += openSky * decay;
-          decay *= 0.89;
+          decay *= 0.91;
           uvStep += delta;
         }
-        shaft /= 16.0;
-        // Crisp golden crepuscular light-wrap spilling warmly around overlapping backlit palm fronds & ridges!
-        let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 4.4);
-        color += frame.sunColorInt.rgb * shaft * radialFalloff * vis * curOpenSky * 0.16;
+        shaft /= 24.0;
+        let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 3.8);
+        color += frame.sunColorInt.rgb * shaft * radialFalloff * vis * curOpenSky * 0.28;
       }
     }
   }

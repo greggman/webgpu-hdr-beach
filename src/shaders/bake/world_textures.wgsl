@@ -164,29 +164,34 @@ fn volcanoMassif(
   if (r2 > 7.5) {
     return 0.0;
   }
-  let envelope = exp(-r2 * 0.88) * smoothstep(7.5, 4.0, r2);
+  let envelope = exp(-r2 * 0.88) * (1.0 - smoothstep(4.0, 7.5, r2));
   let angle = atan2(asymZ, asymX);
   let r = sqrt(r2);
 
-  let warp = (fbm2D(vec2<f32>(x * 0.0052 + 2.1, z * 0.0052 - 1.4), 3) - 0.5) * 0.78;
-  let mainSpine = abs(sin((angle + warp) * 2.0 + cx * 0.011));
-  let amphitheaterGully = abs(sin((angle + warp * 1.25) * 5.0 + cx * 0.019));
+  let warp = (fbm2D(vec2<f32>(x * 0.0056 + 2.1, z * 0.0056 - 1.4), 3) - 0.5) * 0.86;
+  let s2 = sin((angle + warp) * 2.0 + cx * 0.011);
+  let s6 = sin((angle + warp * 1.25) * 6.0 + cx * 0.019);
+  let s11 = sin((angle + warp * 1.4) * 11.0 - cx * 0.027);
+  let mainSpine = sqrt(s2 * s2 + 0.016);
+  let amphitheaterGully = sqrt(s6 * s6 + 0.02);
+  let fineChute = sqrt(s11 * s11 + 0.03);
   let gullies =
-    0.58 +
-    0.26 * pow(mainSpine, 0.75) * smoothstep(0.12, 0.48, r) +
-    0.16 * pow(amphitheaterGully, 0.82) * smoothstep(0.18, 0.62, r);
+    0.44 +
+    0.28 * pow(mainSpine, 0.62) * smoothstep(0.08, 0.44, r) +
+    0.20 * pow(amphitheaterGully, 0.68) * smoothstep(0.14, 0.58, r) +
+    0.10 * pow(fineChute, 0.78) * smoothstep(0.20, 0.68, r);
 
-  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0048 + 1.7, z * 0.0048 - 2.3), 4);
-  let ridgeDetail = fbm2D(vec2<f32>(x * 0.0115 - 4.1, z * 0.0115 + 3.7), 3);
-  let rawProfile = pow(envelope, select(0.78, 0.68, isMonolith));
+  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0052 + 1.7, z * 0.0052 - 2.3), 4);
+  let ridgeDetail = fbm2D(vec2<f32>(x * 0.0135 - 4.1, z * 0.0135 + 3.7), 3);
+  let rawProfile = pow(envelope, select(0.76, 0.64, isMonolith));
   let shoulder = select(
-    rawProfile / (1.0 + 0.85 * rawProfile * rawProfile),
-    rawProfile / (1.0 + 0.62 * rawProfile * rawProfile),
+    rawProfile / (1.0 + 0.80 * rawProfile * rawProfile),
+    rawProfile / (1.0 + 0.55 * rawProfile * rawProfile),
     isMonolith
   );
-  let escBias = 0.84 + 0.24 * smoothstep(-0.6, 0.7, asymX + warp * 0.5);
-  let scaleM = select(1.32, 1.26, isMonolith);
-  let baseH = maxHeight * scaleM * shoulder * escBias * gullies * (0.46 + 0.42 * ridgeMacro + 0.15 * ridgeDetail);
+  let escBias = 0.82 + 0.28 * smoothstep(-0.6, 0.7, asymX + warp * 0.5);
+  let scaleM = select(1.36, 1.32, isMonolith);
+  let baseH = maxHeight * scaleM * shoulder * escBias * gullies * (0.42 + 0.46 * ridgeMacro + 0.16 * ridgeDetail);
 
   return max(0.0, baseH);
 }
@@ -222,18 +227,21 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
   let stackDz = (z + 245.0) / 26.0;
   let stackR2 = stackDx * stackDx + stackDz * stackDz;
   if (stackR2 < 5.5) {
-    let stackEnv = exp(-stackR2 * 1.25) * smoothstep(5.5, 2.2, stackR2);
+    let stackEnv = exp(-stackR2 * 1.25) * (1.0 - smoothstep(2.2, 5.5, stackR2));
     let flatStep = stackEnv / (1.0 + 0.72 * stackEnv * stackEnv);
     let stackCrag = 0.58 + 0.56 * ridgedFbm2D(vec2<f32>(x * 0.048 + 1.3, z * 0.048 - 0.8), 4);
     h += 42.0 * flatStep * stackCrag;
   }
 
   let coveMask = smoothstep(95.0, 225.0, length(vec2<f32>(x, z)));
+  let coastWarp = fbm2D(vec2<f32>(x * 0.009 + 1.3, z * 0.009 - 2.4), 3) * 4.2;
+  let farHeadlandWave = 0.5 + 0.5 * sin(x * 0.017 + coastWarp) * cos(x * 0.007 - 0.8);
   let farSpurs =
-    smoothstep(-105.0, -215.0, z) *
-    (1.0 - smoothstep(-310.0, -450.0, z)) *
-    (0.5 + 0.5 * sin(x * 0.019 + fbm2D(vec2<f32>(x * 0.008, z * 0.008), 3) * 3.8)) *
-    14.0;
+    (1.0 - smoothstep(-210.0, -90.0, z - (farHeadlandWave - 0.5) * 95.0)) *
+    smoothstep(-470.0, -320.0, z) *
+    (0.35 + 0.65 * farHeadlandWave) *
+    24.0 *
+    (0.65 + 0.45 * fbm2D(vec2<f32>(x * 0.022, z * 0.022), 3));
   let ridgeDistZ = (z + 650.0 - sin(x * 0.0034 + 0.4) * 120.0) / 230.0;
   let ridgeSpanX = max(0.0, abs(x + 140.0) - 520.0) / 280.0;
   let ridgeEnv = exp(-(ridgeDistZ * ridgeDistZ * 1.05 + ridgeSpanX * ridgeSpanX * 1.25));
@@ -389,7 +397,7 @@ fn barkHeight(uv: vec2<f32>) -> f32 {
   let warp = tileFbm2D(uv, 4.0, 3) * 0.085;
   let freqMod = sin(uv.y * 6.2831853 * 3.0) * 0.38 + sin(uv.y * 6.2831853 * 7.0) * 0.14;
   let ringPhase = fract(uv.y * 14.0 + freqMod + warp * 4.2);
-  let ringScar = smoothstep(0.0, 0.26, ringPhase) * smoothstep(1.0, 0.32, ringPhase);
+  let ringScar = smoothstep(0.0, 0.26, ringPhase) * (1.0 - smoothstep(0.32, 1.0, ringPhase));
   let vertCracks = tileFbm2D(vec2<f32>(uv.x * 5.0, uv.y * 0.45), 16.0, 4);
   let patchWeather = tileFbm2D(uv + vec2<f32>(0.37, 0.61), 8.0, 4);
   let fine = tileFbm2D(uv, 44.0, 3);
@@ -434,7 +442,7 @@ fn cs_bake_palm_frond(@builtin(global_invocation_id) id: vec3<u32>) {
   let absV = abs(vSigned);
 
   let rachisHalfW = mix(0.056, 0.008, pow(u, 0.72));
-  let isRachis = smoothstep(rachisHalfW + 0.012, rachisHalfW - 0.006, absV) * smoothstep(1.0, 0.96, u);
+  let isRachis = (1.0 - smoothstep(rachisHalfW - 0.006, rachisHalfW + 0.012, absV)) * (1.0 - smoothstep(0.96, 1.0, u));
 
   let envelope =
     smoothstep(0.03, 0.20, u) *
@@ -458,8 +466,8 @@ fn cs_bake_palm_frond(@builtin(global_invocation_id) id: vec3<u32>) {
   let halfLeafWidth = mix(0.46, 0.04, pow(clamp(alongLeaf, 0.0, 1.0), 1.28)) * smoothstep(0.0, 0.05, alongLeaf);
   let leafEdgeDist = abs(leafLocal) - halfLeafWidth;
   let leafAlpha =
-    smoothstep(0.11, -0.09, leafEdgeDist) *
-    smoothstep(1.02, 0.84, alongLeaf) *
+    (1.0 - smoothstep(-0.09, 0.11, leafEdgeDist)) *
+    (1.0 - smoothstep(0.84, 1.02, alongLeaf)) *
     smoothstep(0.02, 0.07, u) *
     missingGap;
 

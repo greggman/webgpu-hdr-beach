@@ -85,13 +85,17 @@ export function sampleIslandHeight(x: number, z: number): number {
   }
 
   // 4. Iconic Asymmetric Moorea / Mount Otemanu / Na Pali Volcanic Massif across the bay
-  //    + Sculpted undulating far-bay rocky coastal spurs (ZERO ruler-straight shore, ZERO bald smooth hill!)
+  //    + Organic undulating rocky coastal headlands & recessed emerald coves along the far bay shoreline!
   const coveMask = smoothstep(95, 225, Math.hypot(x, z));
+  const coastWarp = fbm2D(x * 0.009 + 1.3, z * 0.009 - 2.4, 3) * 4.2;
+  const farHeadlandWave =
+    0.5 + 0.5 * Math.sin(x * 0.017 + coastWarp) * Math.cos(x * 0.007 - 0.8);
   const farSpurs =
-    smoothstep(-105, -215, z) *
-    (1 - smoothstep(-310, -450, z)) *
-    (0.5 + 0.5 * Math.sin(x * 0.019 + fbm2D(x * 0.008, z * 0.008, 3) * 3.8)) *
-    14.0;
+    smoothstep(-90, -210, z - (farHeadlandWave - 0.5) * 95) *
+    (1 - smoothstep(-320, -470, z)) *
+    (0.35 + 0.65 * farHeadlandWave) *
+    24.0 *
+    (0.65 + 0.45 * fbm2D(x * 0.022, z * 0.022, 3));
   const ridgeDistZ = (z + 650 - Math.sin(x * 0.0034 + 0.4) * 120) / 230;
   const ridgeSpanX = Math.max(0, Math.abs(x + 140) - 520) / 280;
   const ridgeEnv = Math.exp(
@@ -146,31 +150,35 @@ function volcanoMassif(
   const angle = Math.atan2(asymZ, asymX);
   const r = Math.sqrt(r2);
 
-  const warp = (fbm2D(x * 0.0052 + 2.1, z * 0.0052 - 1.4, 3) - 0.5) * 0.78;
-  const mainSpine = Math.abs(Math.sin((angle + warp) * 2.0 + cx * 0.011));
-  const amphitheaterGully = Math.abs(
-    Math.sin((angle + warp * 1.25) * 5.0 + cx * 0.019),
-  );
+  const warp = (fbm2D(x * 0.0056 + 2.1, z * 0.0056 - 1.4, 3) - 0.5) * 0.86;
+  // Bold Moorea / Na Pali radial volcanic knife-edge ribs & deep shadowed amphitheater chutes!
+  const s2 = Math.sin((angle + warp) * 2.0 + cx * 0.011);
+  const s6 = Math.sin((angle + warp * 1.25) * 6.0 + cx * 0.019);
+  const s11 = Math.sin((angle + warp * 1.4) * 11.0 - cx * 0.027);
+  const mainSpine = Math.sqrt(s2 * s2 + 0.016);
+  const amphitheaterGully = Math.sqrt(s6 * s6 + 0.02);
+  const fineChute = Math.sqrt(s11 * s11 + 0.03);
   const gullies =
-    0.58 +
-    0.26 * Math.pow(mainSpine, 0.75) * smoothstep(0.12, 0.48, r) +
-    0.16 * Math.pow(amphitheaterGully, 0.82) * smoothstep(0.18, 0.62, r);
+    0.44 +
+    0.28 * Math.pow(mainSpine, 0.62) * smoothstep(0.08, 0.44, r) +
+    0.2 * Math.pow(amphitheaterGully, 0.68) * smoothstep(0.14, 0.58, r) +
+    0.1 * Math.pow(fineChute, 0.78) * smoothstep(0.2, 0.68, r);
 
-  const ridgeMacro = ridgedFbm2D(x * 0.0048 + 1.7, z * 0.0048 - 2.3, 4);
-  // Smooth organic fbm crest sculpture (replaces high-freq ridgedFbm cusp -> ZERO spiky triangular ridge warts!)
-  const ridgeDetail = fbm2D(x * 0.0115 - 4.1, z * 0.0115 + 3.7, 3);
-  const rawProfile = Math.pow(envelope, isMonolith ? 0.68 : 0.78);
+  const ridgeMacro = ridgedFbm2D(x * 0.0052 + 1.7, z * 0.0052 - 2.3, 4);
+  // Crisp volcanic cliff-ridge undulation (soft-ridged, ZERO 1-vertex spiky low-poly warts!)
+  const ridgeDetail = fbm2D(x * 0.0135 - 4.1, z * 0.0135 + 3.7, 3);
+  const rawProfile = Math.pow(envelope, isMonolith ? 0.64 : 0.76);
   const shoulder = isMonolith
-    ? rawProfile / (1.0 + 0.62 * rawProfile * rawProfile)
-    : rawProfile / (1.0 + 0.85 * rawProfile * rawProfile);
-  const escBias = 0.84 + 0.24 * smoothstep(-0.6, 0.7, asymX + warp * 0.5);
+    ? rawProfile / (1.0 + 0.55 * rawProfile * rawProfile)
+    : rawProfile / (1.0 + 0.8 * rawProfile * rawProfile);
+  const escBias = 0.82 + 0.28 * smoothstep(-0.6, 0.7, asymX + warp * 0.5);
   const baseH =
     maxHeight *
-    (isMonolith ? 1.26 : 1.32) *
+    (isMonolith ? 1.32 : 1.36) *
     shoulder *
     escBias *
     gullies *
-    (0.46 + 0.42 * ridgeMacro + 0.15 * ridgeDetail);
+    (0.42 + 0.46 * ridgeMacro + 0.16 * ridgeDetail);
   return Math.max(0, baseH);
 }
 

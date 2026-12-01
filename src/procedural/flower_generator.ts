@@ -943,11 +943,17 @@ export function createTropicalFlowersAndFoliage(
         gy - 0.1,
         cz + Math.sin(ba) * 0.05,
       ];
-      const p1: Vec3 = [bx, gy + stemH * 0.55, bz];
+      // Graceful organic outward bow on Bird-of-Paradise stalks (ZERO stiff vertical wires!)
+      const bow = rng.range(0.14, 0.24) * scale;
+      const p1: Vec3 = [
+        bx + Math.cos(ba) * bow * 0.55,
+        gy + stemH * 0.56,
+        bz + Math.sin(ba) * bow * 0.55,
+      ];
       const top: Vec3 = [
-        bx + Math.cos(ba) * 0.08,
+        bx + Math.cos(ba) * (0.08 + bow),
         gy + stemH,
-        bz + Math.sin(ba) * 0.08,
+        bz + Math.sin(ba) * (0.08 + bow),
       ];
 
       // Solid cylindrical green stalk connecting bloom to ground!
@@ -1173,76 +1179,56 @@ export function createTropicalFlowersAndFoliage(
     const phase = rng.range(0, 40);
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
-      // Organic crooked sea-tossed log bend (not a sterile parabolic tube!)
+      // Organic crooked sea-tossed log bend deeply half-buried in coral sand (ZERO floating smooth tube!)
       const bend =
-        Math.sin(t * Math.PI) * length * 0.1 +
-        Math.sin(t * Math.PI * 2.3 + phase) * length * 0.032;
+        Math.sin(t * Math.PI) * length * 0.13 +
+        Math.sin(t * Math.PI * 2.5 + phase) * length * 0.045;
       const wx = cx + dx * (t - 0.5) * length - dz * bend;
       const wz = cz + dz * (t - 0.5) * length + dx * bend;
       const gy = sampleIslandHeight(wx, wz);
-      // Settle ~40% into dry coral sand so log sits heavily grounded!
-      pts.push([wx, gy + radius * 0.24, wz]);
+      // Embed lower ~42% into wind-drifted sand (slight rise at gnarled knot mid-span, buried ends!)
+      const buryLift = Math.sin(t * Math.PI) * radius * 0.28 - radius * 0.18;
+      pts.push([wx, gy + buryLift, wz]);
     }
-    // Sun-bleached weathered silver-ivory top -> damp coastal umber-grey driftwood (ZERO glossy Play-Doh brown!)
-    const bleachedA: Vec3 = [0.5, 0.46, 0.4];
-    const bleachedB: Vec3 = [0.36, 0.32, 0.27];
+    const bleachedA: Vec3 = [0.54, 0.49, 0.41];
+    const bleachedB: Vec3 = [0.38, 0.33, 0.27];
     addWoodyTube(
       pts,
-      radius * 1.12,
-      radius * 0.58,
+      radius * 1.18,
+      radius * 0.52,
       bleachedA,
       bleachedB,
       0.0,
       phase,
-      12,
-      0.95,
-      1.0,
+      14,
+      0.96,
+      1.25,
     );
 
-    // Two gnarled weathered side fork / root prongs breaking silhouette naturally
-    const fork = pts[8];
-    const bYaw = yaw + 0.64;
+    // One gnarled weathered broken branch knot arcing naturally upward (NO awkward straight lower stick!)
+    const fork = pts[9];
+    const bYaw = yaw + 0.58;
     const bMid: Vec3 = [
-      fork[0] + Math.cos(bYaw) * length * 0.16,
-      fork[1] + radius * 0.82,
-      fork[2] + Math.sin(bYaw) * length * 0.16,
+      fork[0] + Math.cos(bYaw) * length * 0.14,
+      fork[1] + radius * 0.65,
+      fork[2] + Math.sin(bYaw) * length * 0.14,
     ];
     const bTip: Vec3 = [
-      fork[0] + Math.cos(bYaw + 0.22) * length * 0.34,
-      fork[1] + radius * 1.32,
-      fork[2] + Math.sin(bYaw + 0.22) * length * 0.34,
+      fork[0] + Math.cos(bYaw + 0.34) * length * 0.26,
+      fork[1] + radius * 1.02,
+      fork[2] + Math.sin(bYaw + 0.34) * length * 0.26,
     ];
     addWoodyTube(
       [fork, bMid, bTip],
-      radius * 0.46,
-      radius * 0.11,
+      radius * 0.44,
+      radius * 0.12,
       bleachedA,
       bleachedB,
       0.0,
       phase + 2.1,
-      7,
-      0.94,
-      0.85,
-    );
-
-    const rootFork = pts[2];
-    const rYaw = yaw - 0.85;
-    const rTip: Vec3 = [
-      rootFork[0] + Math.cos(rYaw) * length * 0.22,
-      rootFork[1] + radius * 0.55,
-      rootFork[2] + Math.sin(rYaw) * length * 0.22,
-    ];
-    addWoodyTube(
-      [rootFork, rTip],
-      radius * 0.52,
-      radius * 0.14,
-      bleachedB,
-      bleachedA,
-      0.0,
-      phase + 4.3,
-      6,
-      0.94,
-      0.75,
+      8,
+      0.95,
+      1.0,
     );
   };
 
@@ -1552,9 +1538,78 @@ export function createTropicalFlowersAndFoliage(
   addCoralDebrisCluster(11.0, 8.0, 10);
   addCoralDebrisCluster(14.0, 9.8, 10);
   addCoralDebrisCluster(15.2, 10.7, 8);
-  // Single hero sun-bleached splintered gnarled driftwood log resting cleanly on rippled sand
-  // (strictly separated >= 1.2m from ALL ferns & grass -> ZERO clipping through driftwood in 07-flowers-closeup!)
-  addDriftwoodLog(13.45, 11.75, -0.18, 1.85, 0.062);
+  // Single hero sun-bleached deeply embedded gnarled driftwood log resting firmly in coral sand!
+  addDriftwoodLog(13.45, 11.75, -0.18, 1.85, 0.068);
+  // Connected creeping tropical beach morning-glory (Ipomoea) runner vines hugging sand around shrub roots
+  // (paired leaves attached directly along real 3D green runner stems — ZERO detached floating leaves on bare sand!)
+  const addBeachVineMat = (
+    cx: number,
+    cz: number,
+    radius: number,
+    runners: number,
+  ) => {
+    const phase = rng.range(0, 50);
+    for (let rIdx = 0; rIdx < runners; rIdx++) {
+      const baseAng = (rIdx / runners) * Math.PI * 2 + rng.range(-0.35, 0.35);
+      const runLen = rng.range(0.75, radius);
+      const pts: Vec3[] = [];
+      const steps = 6;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const a = baseAng + Math.sin(t * Math.PI * 1.4 + rIdx) * 0.35;
+        const vx = cx + Math.cos(a) * (0.25 + t * runLen);
+        const vz = cz + Math.sin(a) * (0.25 + t * runLen);
+        if (Math.hypot(vx - 13.45, vz - 11.75) < 1.35 || vz > 11.45) {
+          break;
+        }
+        const gy = sampleIslandHeight(vx, vz);
+        if (gy < 0.74 || overlapsBoulder(vx, vz, 0.28)) break;
+        pts.push([vx, gy + 0.018, vz]);
+      }
+      if (pts.length < 3) continue;
+      addWoodyTube(
+        pts,
+        0.009,
+        0.004,
+        [0.04, 0.11, 0.025],
+        [0.06, 0.15, 0.03],
+        0.02,
+        phase + rIdx,
+        4,
+        0.6,
+      );
+      for (let s = 1; s < pts.length; s++) {
+        const pt = pts[s];
+        for (const side of [-1, 1]) {
+          const shade = rng.range(0.78, 1.15);
+          addBlade(
+            [pt[0], pt[1] + 0.005, pt[2]],
+            baseAng + side * rng.range(0.75, 1.35),
+            rng.range(0.14, 0.36),
+            rng.range(0.12, 0.19),
+            rng.range(0.1, 0.16),
+            0.28,
+            [0.018 * shade, 0.072 * shade, 0.015 * shade],
+            [0.048 * shade, 0.15 * shade, 0.025 * shade],
+            0.48,
+            0.26,
+            0.01,
+            0.04,
+            phase + rIdx + s * 0.5,
+            0.62,
+            5,
+            0.08,
+            true,
+            false,
+            true,
+          );
+        }
+      }
+    }
+  };
+  addBeachVineMat(12.2, 9.4, 1.55, 7);
+  addBeachVineMat(14.3, 10.4, 1.35, 6);
+  addBeachVineMat(10.4, 8.9, 1.4, 6);
   // Dense basal coastal ferns & arched sea-oats framing cleanly BEHIND/BESIDE the driftwood & cobbles!
   addFernOrGrass(16.1, 10.95, false, 1.04);
   addFernOrGrass(11.5, 11.55, true, 0.98);

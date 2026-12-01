@@ -263,35 +263,50 @@ export function createCoconutPalms(
         continue;
       }
 
-      // Wildly varied heights (6.6m-18.8m) & full 26-31 frond sweeping canopies!
-      const h = rng.range(6.6, 18.8);
+      // Wildly varied heights (5.4m-19.4m), upright elders, counter-leaning trees & S-curves (ZERO parallel rows!)
+      const isRightSunrise = x > 18;
+      const h = rng.range(5.4, 19.4);
       const baseToBay = Math.atan2(-1.0, -x * 0.014);
-      const leanAngle = baseToBay + rng.range(-1.15, 1.15);
-      const leanDist = rng.range(3.0, 5.8);
-      const sCurve = rng.range(0.36, 0.66);
-      addPalm(x, z, h, leanAngle, leanDist, sCurve, rng.int(26, 31), true);
+      const leanAngle = isRightSunrise
+        ? baseToBay +
+          (i % 3 === 0
+            ? rng.range(-1.9, -0.6)
+            : i % 3 === 1
+              ? rng.range(0.5, 1.8)
+              : rng.range(-0.4, 0.4))
+        : baseToBay + rng.range(-1.35, 1.35);
+      const isUprightElder = i % 4 === 0;
+      const leanDist = isUprightElder
+        ? rng.range(1.1, 2.4)
+        : rng.range(2.8, 5.9);
+      const sCurve = rng.range(0.32, 0.68);
+      addPalm(x, z, h, leanAngle, leanDist, sCurve, rng.int(24, 32), true);
     }
   }
 
-  // 3B. Dedicated Silhouette Palms along Sunrise Right Headland (varied opposing leans — ZERO synchronized \ \ \ \ row!)
+  // 3B. Dedicated Silhouette Palms along Sunrise Right Headland (diverse heights, upright & counter-leaning — ZERO clone ribs!)
   for (let i = 0; i < 24; i++) {
     const x = rng.range(48, 134);
     const z = rng.range(-64, -6);
     const gy = sampleIslandHeight(x, z);
     if (gy < 1.8 || gy > 18.0 || hitsBoulder(x, z, 0.9)) continue;
-    const h = rng.range(8.0, 16.5);
-    // Alternate sea-ward & lateral leans so the sunrise spit silhouette feels 100% organic!
+    const h = rng.range(6.4, 18.5);
     const leanAngle =
       -Math.PI * 0.5 +
-      (i % 2 === 0 ? rng.range(-1.3, -0.2) : rng.range(0.15, 1.25));
+      (i % 3 === 0
+        ? rng.range(-1.7, -0.5)
+        : i % 3 === 1
+          ? rng.range(0.45, 1.75)
+          : rng.range(-0.35, 0.35));
+    const leanDist = i % 4 === 0 ? rng.range(1.0, 2.2) : rng.range(2.6, 5.4);
     addPalm(
       x,
       z,
       h,
       leanAngle,
-      rng.range(2.8, 5.4),
-      rng.range(0.38, 0.64),
-      rng.int(26, 30),
+      leanDist,
+      rng.range(0.32, 0.66),
+      rng.int(24, 31),
       true,
     );
   }

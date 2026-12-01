@@ -236,24 +236,18 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-16.2, -4.6, 0.48],
     [-14.5, -5.2, 0.36],
     [-17.4, -5.4, 0.42],
-    // Hero botanical close-up triplanar fractured basalt cobbles + grounded talus scree pebbles!
-    [15.65, 10.62, 0.24],
-    [15.98, 10.22, 0.16],
-    [15.32, 10.78, 0.075],
-    [15.86, 10.48, 0.058],
-    [16.12, 10.35, 0.052],
-    [15.48, 10.42, 0.064],
-    [15.72, 10.92, 0.048],
-    [14.95, 10.85, 0.055],
+    // Hero botanical close-up deeply embedded weathered basalt stone + low water-worn coastal slab (ZERO spiky mini clones!)
+    [15.72, 10.58, 0.22],
+    [16.05, 10.24, 0.14],
   ];
   for (const [cx, cz, cr] of cobbles) {
     addBoulder(
       cx,
       cz,
-      cr * rng.range(0.9, 1.3),
-      cr * rng.range(0.52, 0.8),
+      cr * rng.range(0.95, 1.35),
+      cr * rng.range(0.38, 0.56),
       cr * rng.range(0.85, 1.25),
-      0.58,
+      0.64,
     );
   }
 

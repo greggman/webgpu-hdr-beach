@@ -235,12 +235,13 @@ fn fs_palm_frond(
   let tn = (normSss.xy * 2.0 - 1.0) * 0.36;
   let N = normalize(baseN + vec3<f32>(tn.x, tn.y * 0.35, tn.y));
 
-  // Deep glossy tropical coconut-palm emerald-olive (rich per-tree hue variety — ZERO neon lime!)
-  // + sun-dried golden-ochre lower fronds & vibrant chartreuse central heart spears!
+  // Wide organic botanical crown variety across trees (deep mature emerald, sunlit olive-emerald & fresh chartreuse crowns!)
   let isDry = smoothstep(0.84, 0.90, in.params.w);
   let isSpear = smoothstep(0.70, 0.78, in.params.w) * (1.0 - isDry);
   let treeHue = clamp(in.params.w / 0.70, 0.0, 1.0);
-  let baseGreen = mix(vec3<f32>(0.28, 0.58, 0.25), vec3<f32>(0.58, 0.74, 0.28), treeHue);
+  let deepMature = vec3<f32>(0.22, 0.50, 0.22);
+  let sunlitOlive = vec3<f32>(0.68, 0.82, 0.26);
+  let baseGreen = mix(deepMature, sunlitOlive, treeHue);
   let spearCol = vec3<f32>(0.82, 1.04, 0.30);
   let greenTint = mix(baseGreen, spearCol, isSpear * 0.62);
   let dryCol = vec3<f32>(0.36, 0.28, 0.145) * (0.70 + 0.48 * albedoAlpha.g * 3.0);
@@ -277,8 +278,11 @@ fn fs_palm_frond(
   }
 
   if (moonInt > 0.001) {
-    let wrapNdl = clamp((dot(N, moonDir) + 0.22) / 1.22, 0.0, 1.0);
-    direct += (albedo / PI) * frame.moonColorNight.rgb * moonInt * wrapNdl * 0.65;
+    let rawM = dot(N, moonDir);
+    let wrapNdl = clamp((rawM + 0.26) / 1.26, 0.0, 1.0);
+    let Hm = normalize(V + moonDir);
+    let moonSpec = pow(max(0.0, dot(N, Hm)), 38.0) * (1.0 - roughness) * 0.16 * max(0.0, rawM);
+    direct += ((albedo / PI) * wrapNdl * 0.85 + vec3<f32>(moonSpec)) * frame.moonColorNight.rgb * moonInt;
   }
 
   let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, 2.2);
@@ -287,15 +291,16 @@ fn fs_palm_frond(
   let goldenSil = mix(1.0, 0.32, golden);
   let sandBounce = vec3<f32>(0.24, 0.20, 0.15) * (sunInt * 0.026 + 0.004) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * goldenSil;
   let crownAo = mix(0.28, 1.0, smoothstep(0.0, 0.42, in.params.z));
-  var color = direct + albedo * (skyIrrad * 0.17 * goldenSil + sandBounce) * crownAo;
+  var color = direct + albedo * (skyIrrad * 0.19 * goldenSil + sandBounce) * crownAo;
 
-  // Crisp cool blue-sky waxy cuticle specular on glossy coconut leaflets (separates crowns cleanly by day!)
+  // Crisp cool blue-sky waxy cuticle specular by day + subtle moonlit upper-frond glint at night (no chalky pale undersides!)
   let ndv = max(0.001, dot(N, V));
   let fres = 0.018 + 0.115 * pow(1.0 - ndv, 4.0);
-  color += clampPeak(skyUp, 1.6) * fres * (1.0 - roughness) * 0.28 * crownAo * mix(1.0, 0.45, golden);
+  color += clampPeak(skyUp, 1.6) * fres * (1.0 - roughness) * 0.28 * crownAo * mix(1.0, 0.45, golden) * (1.0 - night * 0.65);
+  color += vec3<f32>(0.42, 0.66, 1.05) * pow(1.0 - ndv, 4.0) * max(0.0, dot(N, moonDir)) * 0.009 * night * crownAo;
 
-  // Apply realistic Purkinje scotopic desaturation at night (kills glowing neon green crowns!)
-  color = applyNightPurkinje(color, night) * mix(1.0, 0.58, night);
+  // Natural Purkinje scotopic night shift keeping deep velvety palm silhouettes with crisp moonlit leaflet edges!
+  color = applyNightPurkinje(color, night) * mix(1.0, 0.56, night);
 
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
   let hazeSky = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
