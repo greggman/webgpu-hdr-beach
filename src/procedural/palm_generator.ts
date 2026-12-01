@@ -270,6 +270,8 @@ export function createCoconutPalms(
       const z = shorelineZ(x) + rng.range(zOffMin, zOffMax);
       const gy = sampleIslandHeight(x, z);
       if (gy < 1.1 || gy > 24.0) continue;
+      // Keep the bare sunrise focal basalt shelf [34..78, z < 4] clear of awkwardly perched miniature palms!
+      if (x > 34 && x < 78 && z < 4) continue;
       if (hitsBoulder(x, z, 0.9) || blocksCamera(x, z)) {
         continue;
       }

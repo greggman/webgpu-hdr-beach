@@ -354,10 +354,11 @@ fn fs_flower(
   let skyFace = smoothstep(0.06, 0.65, R.y) * smoothstep(0.02, 0.58, N.y);
   let coatF = (0.032 + 0.68 * pow(1.0 - ndv, 4.2)) * sheen * (1.0 - roughness * 0.62) * skyFace;
   let dayRim = envRefl * coatF * select(1.32, 0.20, isPetal) * (0.18 + 0.82 * shadow) * (1.0 - night) * mix(1.0, 0.10, max(golden, lowSunBack));
-  // Subtle cool deep-indigo nocturnal sky fill keeps 06-night foreground leaves legible (not black ink!) with crisp silver rims!
-  let moonFacing = smoothstep(0.06, 0.62, dot(N, moonDir));
-  let nightRim = vec3<f32>(0.55, 0.80, 1.24) * pow(1.0 - ndv, 4.8) * sheen * select(0.044, 0.012, isPetal) * night * skyFace * (0.25 + 0.75 * moonFacing);
-  let nightLift = vec3<f32>(0.00055, 0.00125, 0.00215) * (0.35 + 0.65 * skyFace) * night;
+  // Subtle cool deep-indigo nocturnal sky fill + waxy moonlight catchlights keep 06-night foreground hibiscus cleanly legible!
+  let moonFacing = smoothstep(0.02, 0.56, dot(N, moonDir));
+  let nightSkyUp = smoothstep(-0.15, 0.65, N.y);
+  let nightRim = vec3<f32>(0.58, 0.82, 1.26) * pow(1.0 - ndv, 3.8) * sheen * select(0.11, 0.022, isPetal) * night * nightSkyUp * (0.35 + 0.65 * moonFacing);
+  let nightLift = vec3<f32>(0.0014, 0.0028, 0.0048) * (0.38 + 0.62 * nightSkyUp) * night;
   color += (dayRim + nightRim + nightLift) * bushAo;
 
   // Deep velvety moonlit indigo-emerald foliage at night (preserves nocturnal chlorophyll hue instead of chalky grey!)

@@ -89,17 +89,27 @@ export function sampleIslandHeight(x: number, z: number): number {
   // 4. Iconic Moorea / Mount Otemanu / Na Pali Fluted Volcanic Caldera Massif across the bay
   //    + Craggy basalt coastal promontories, layered mid-bay foothills & recessed emerald coves!
   const coveMask = smoothstep(95, 225, Math.hypot(x, z));
-  const coastWarp = fbm2D(x * 0.0085 + 1.3, z * 0.0085 - 2.4, 3) * 3.8;
-  const farHeadlandWave =
-    0.5 + 0.5 * Math.sin(x * 0.0155 + coastWarp) * Math.cos(x * 0.0068 - 0.6);
-  const farSpurNoise = ridgedFbm2D(x * 0.02 + 2.1, z * 0.02 - 1.3, 4);
-  const farSpurCrag = ridgedFbm2D(x * 0.058 - 1.4, z * 0.058 + 2.7, 3);
-  const farSpurs =
-    smoothstep(-142, -258, z - (farHeadlandWave - 0.5) * 96) *
-    (1 - smoothstep(-350, -530, z)) *
-    (0.3 + 0.7 * farHeadlandWave) *
-    40.0 *
-    (0.22 + 0.48 * farSpurNoise + 0.48 * Math.pow(farSpurCrag, 1.35));
+  // 3 asymmetrical, broad-based organic coastal basalt islets & wave-cut rock shelves
+  // (100% replaces repetitive sawtooth row of low-poly cones in 08-overview, 02, 03 & 07!)
+  const islAx = (x + 128) / 36;
+  const islAz = (z + 258) / 24;
+  const islA =
+    Math.exp(-(islAx * islAx + islAz * islAz) * 1.35) *
+    16.5 *
+    (0.62 + 0.52 * ridgedFbm2D(x * 0.022 + 1.1, z * 0.022 - 0.7, 3));
+  const islBx = (x + 48) / 26;
+  const islBz = (z + 235) / 18;
+  const islB =
+    Math.exp(-(islBx * islBx + islBz * islBz) * 1.45) *
+    11.5 *
+    (0.58 + 0.54 * ridgedFbm2D(x * 0.025 - 2.3, z * 0.025 + 1.4, 3));
+  const islCx = (x - 55) / 42;
+  const islCz = (z + 215) / 26;
+  const islC =
+    Math.exp(-(islCx * islCx + islCz * islCz) * 1.25) *
+    20.0 *
+    (0.64 + 0.48 * ridgedFbm2D(x * 0.02 + 3.4, z * 0.02 - 1.9, 3));
+  const farSpurs = Math.max(islA, islB, islC);
   // Staggered foreground foothill ridges (z = -300..-460) giving true layered depth in front of rear massifs
   const foothillZ = (z + 390 - Math.sin(x * 0.0075 + 0.9) * 65) / 105;
   const foothillEnv = Math.exp(-(foothillZ * foothillZ * 1.15));
@@ -180,37 +190,36 @@ function volcanoMassif(
 
   // Bold Na Pali / Moorea cathedral-like radial V-erosion valleys & knife-edge buttress ribs!
   const gWarp = (fbm2D(x * 0.0062 + 2.1, z * 0.0062 - 1.4, 3) - 0.5) * 0.72;
-  const ribPrimary = Math.abs(Math.sin((angle + gWarp) * 5.0 + cx * 0.013));
+  const ribPrimary = Math.abs(Math.sin((angle + gWarp) * 4.5 + cx * 0.013));
   const ribSecondary = Math.abs(
-    Math.sin((angle + gWarp * 1.25) * 10.0 - cx * 0.021),
+    Math.sin((angle + gWarp * 1.25) * 8.5 - cx * 0.021),
   );
-  // Sharp crests with deeply carved V-ravines along upper/mid/lower flanks!
-  const fluteZone = smoothstep(0.06, 0.38, r) * (1 - smoothstep(1.35, 2.2, r));
+  // Sharp crests with deeply carved V-ravines along mid/lower flanks (mesh-safe wavelengths -> ZERO triangular facets!)
+  const fluteZone = smoothstep(0.1, 0.44, r) * (1 - smoothstep(1.35, 2.2, r));
   const valleyCut =
     1.0 -
     fluteZone *
-      (0.38 * Math.pow(1.0 - ribPrimary, 1.48) +
-        0.21 * Math.pow(1.0 - ribSecondary, 1.62));
+      (0.35 * Math.pow(1.0 - ribPrimary, 1.52) +
+        0.17 * Math.pow(1.0 - ribSecondary, 1.68));
 
-  // Multi-octave craggy volcanic basalt arêtes & stepped cliff shoulders (ZERO smooth domes!)
-  const ridgeMacro = ridgedFbm2D(x * 0.0064 + 1.7, z * 0.0064 - 2.3, 4);
-  const ridgeMid = ridgedFbm2D(x * 0.0155 - 3.2, z * 0.0155 + 2.7, 3);
-  const ridgeFine = ridgedFbm2D(x * 0.032 + 5.1, z * 0.032 - 4.3, 3);
+  // Mesh-safe macro/mid volcanic ridges (razor basalt strata & erosion gullies resolved per-pixel in fs_terrain!)
+  const ridgeMacro = ridgedFbm2D(x * 0.0062 + 1.7, z * 0.0062 - 2.3, 4);
+  const ridgeMid = ridgedFbm2D(x * 0.0125 - 3.2, z * 0.0125 + 2.7, 3);
   // Soft-shouldered profile: broad muscular volcanic massif with stepped craggy basalt summit teeth!
   const softEnv = Math.pow(envelope, isMonolith ? 0.72 : 0.84);
   const shoulder = softEnv / (0.68 + 0.62 * softEnv * softEnv);
   // Secondary asymmetric basalt tooth/crag along the ridge crest for authentic Bora Bora / Moorea twin-shoulder silhouette
   const crestUndul =
-    0.82 +
-    0.26 * Math.cos(u * 5.2 + cx * 0.017) +
-    0.13 * Math.sin(u * 10.6 - cz * 0.011);
+    0.84 +
+    0.22 * Math.cos(u * 4.6 + cx * 0.017) +
+    0.1 * Math.sin(u * 8.8 - cz * 0.011);
   const baseH =
     maxHeight *
     (isMonolith ? 1.06 : 1.08) *
     shoulder *
     valleyCut *
     crestUndul *
-    (0.5 + 0.34 * ridgeMacro + 0.14 * ridgeMid + 0.09 * ridgeFine);
+    (0.56 + 0.33 * ridgeMacro + 0.13 * ridgeMid);
   return Math.max(0, baseH);
 }
 

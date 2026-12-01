@@ -183,24 +183,24 @@ fn volcanoMassif(
   let angle = atan2(v, u);
 
   let gWarp = (fbm2D(vec2<f32>(x * 0.0062 + 2.1, z * 0.0062 - 1.4), 3) - 0.5) * 0.72;
-  let ribPrimary = abs(sin((angle + gWarp) * 5.0 + cx * 0.013));
-  let ribSecondary = abs(sin((angle + gWarp * 1.25) * 10.0 - cx * 0.021));
-  let fluteZone = smoothstep(0.06, 0.38, r) * (1.0 - smoothstep(1.35, 2.2, r));
+  let ribPrimary = abs(sin((angle + gWarp) * 4.5 + cx * 0.013));
+  let ribSecondary = abs(sin((angle + gWarp * 1.25) * 8.5 - cx * 0.021));
+  let fluteZone = smoothstep(0.10, 0.44, r) * (1.0 - smoothstep(1.35, 2.2, r));
   let valleyCut =
     1.0 -
     fluteZone *
-      (0.38 * pow(1.0 - ribPrimary, 1.48) +
-        0.21 * pow(1.0 - ribSecondary, 1.62));
+      (0.35 * pow(1.0 - ribPrimary, 1.52) +
+        0.17 * pow(1.0 - ribSecondary, 1.68));
 
-  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0064 + 1.7, z * 0.0064 - 2.3), 4);
-  let ridgeMid = ridgedFbm2D(vec2<f32>(x * 0.0155 - 3.2, z * 0.0155 + 2.7), 3);
-  let ridgeFine = ridgedFbm2D(vec2<f32>(x * 0.032 + 5.1, z * 0.032 - 4.3), 3);
+  // Mesh-safe macro/mid volcanic ridges (ZERO sub-grid triangular faceting; razor basalt strata handled per-pixel in fs_terrain!)
+  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0062 + 1.7, z * 0.0062 - 2.3), 4);
+  let ridgeMid = ridgedFbm2D(vec2<f32>(x * 0.0125 - 3.2, z * 0.0125 + 2.7), 3);
   let softEnv = pow(envelope, select(0.84, 0.72, isMonolith));
   let shoulder = softEnv / (0.68 + 0.62 * softEnv * softEnv);
   let crestUndul =
-    0.82 +
-    0.26 * cos(u * 5.2 + cx * 0.017) +
-    0.13 * sin(u * 10.6 - cz * 0.011);
+    0.84 +
+    0.22 * cos(u * 4.6 + cx * 0.017) +
+    0.10 * sin(u * 8.8 - cz * 0.011);
   let scaleM = select(1.08, 1.06, isMonolith);
   let baseH =
     maxHeight *
@@ -208,7 +208,7 @@ fn volcanoMassif(
     shoulder *
     valleyCut *
     crestUndul *
-    (0.50 + 0.34 * ridgeMacro + 0.14 * ridgeMid + 0.09 * ridgeFine);
+    (0.56 + 0.33 * ridgeMacro + 0.13 * ridgeMid);
 
   return max(0.0, baseH);
 }
@@ -252,16 +252,15 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
   }
 
   let coveMask = smoothstep(95.0, 225.0, length(vec2<f32>(x, z)));
-  let coastWarp = fbm2D(vec2<f32>(x * 0.0085 + 1.3, z * 0.0085 - 2.4), 3) * 3.8;
-  let farHeadlandWave = 0.5 + 0.5 * sin(x * 0.0155 + coastWarp) * cos(x * 0.0068 - 0.6);
-  let farSpurNoise = ridgedFbm2D(vec2<f32>(x * 0.020 + 2.1, z * 0.020 - 1.3), 4);
-  let farSpurCrag = ridgedFbm2D(vec2<f32>(x * 0.058 - 1.4, z * 0.058 + 2.7), 3);
-  let farSpurs =
-    (1.0 - smoothstep(-258.0, -142.0, z - (farHeadlandWave - 0.5) * 96.0)) *
-    smoothstep(-530.0, -350.0, z) *
-    (0.30 + 0.70 * farHeadlandWave) *
-    40.0 *
-    (0.22 + 0.48 * farSpurNoise + 0.48 * pow(farSpurCrag, 1.35));
+  // 3-4 asymmetrical, broad-based organic coastal basalt islets & wave-cut rock shelves
+  // (100% REPLACES repetitive sawtooth row of low-poly pyramidal cones in 08-overview, 02, 03 & 07!)
+  let islA_d = vec2<f32>((x + 128.0) / 36.0, (z + 258.0) / 24.0);
+  let islA = exp(-dot(islA_d, islA_d) * 1.35) * 16.5 * (0.62 + 0.52 * ridgedFbm2D(vec2<f32>(x * 0.022 + 1.1, z * 0.022 - 0.7), 3));
+  let islB_d = vec2<f32>((x + 48.0) / 26.0, (z + 235.0) / 18.0);
+  let islB = exp(-dot(islB_d, islB_d) * 1.45) * 11.5 * (0.58 + 0.54 * ridgedFbm2D(vec2<f32>(x * 0.025 - 2.3, z * 0.025 + 1.4), 3));
+  let islC_d = vec2<f32>((x - 55.0) / 42.0, (z + 215.0) / 26.0);
+  let islC = exp(-dot(islC_d, islC_d) * 1.25) * 20.0 * (0.64 + 0.48 * ridgedFbm2D(vec2<f32>(x * 0.020 + 3.4, z * 0.020 - 1.9), 3));
+  let farSpurs = max(max(islA, islB), islC);
   let foothillZ = (z + 390.0 - sin(x * 0.0075 + 0.9) * 65.0) / 105.0;
   let foothillEnv = exp(-(foothillZ * foothillZ * 1.15));
   var foothillRange = 0.0;

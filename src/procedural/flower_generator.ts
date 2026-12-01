@@ -1241,12 +1241,12 @@ export function createTropicalFlowersAndFoliage(
         const len =
           (isCore ? rng.range(0.26, 0.56) : rng.range(0.42, 0.92)) * scale;
         const width = rng.range(0.01, 0.019) * scale;
-        const dryStraw = rng.next() < 0.34;
+        const dryStraw = rng.next() < 0.44;
         const baseC: Vec3 = dryStraw
-          ? [0.165, 0.122, 0.046]
+          ? [0.22, 0.165, 0.062]
           : [0.036, 0.076, 0.016];
         const tipC: Vec3 = dryStraw
-          ? [0.36, 0.285, 0.115]
+          ? [0.46, 0.355, 0.145]
           : [0.125, 0.182, 0.038];
         addBlade(
           [bx, bgy - 0.04, bz],

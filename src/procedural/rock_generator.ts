@@ -276,28 +276,24 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-33.5, 0.5, 5.2, 2.8, 4.0, 0.42],
     [-42.0, -2.5, 6.8, 3.6, 5.2, 0.42],
     [-51.0, -6.5, 8.0, 4.2, 6.0, 0.42],
-    // Low grounded basalt reef shelves on the distant offshore bay islet (ZERO hooked spike silhouette in 01-sunrise!)
-    [114.0, -242.0, 9.5, 4.4, 8.2, 0.52],
-    [125.0, -247.0, 8.0, 3.8, 7.2, 0.54],
-    [106.0, -251.0, 7.2, 3.2, 6.4, 0.56],
   ];
   for (const [x, z, sx, sy, sz, sink] of leftOutcrop) {
     addBoulder(x, z, sx, sy, sz, sink);
   }
 
-  // 3. Far-right headland boulders (grounded layered coastal basalt shelf for 01-sunrise — ZERO anvil hook silhouette!)
+  // 3. Far-right headland boulders (grounded layered coastal basalt shelf for 01-sunrise — ZERO boxy anvil overhang!)
   const rightOutcrop: Array<[number, number, number, number, number]> = [
-    [35.0, -5.5, 5.4, 2.6, 4.4],
-    [40.5, -11.0, 7.6, 3.2, 5.8],
-    [31.5, -8.5, 2.5, 1.25, 2.2],
-    [47.0, -18.0, 7.4, 3.8, 6.0],
+    [35.0, -5.5, 6.2, 2.2, 4.8],
+    [41.5, -11.5, 8.6, 2.6, 6.4],
+    [31.5, -8.5, 2.8, 1.15, 2.4],
+    [47.5, -18.5, 7.8, 3.4, 6.2],
     [28.5, -12.5, 1.65, 0.88, 1.45],
     [62.0, -24.0, 8.2, 5.4, 6.8],
     [82.0, -32.0, 9.6, 6.2, 7.8],
     [104.0, -38.0, 10.5, 6.8, 8.4],
   ];
   for (const [x, z, sx, sy, sz] of rightOutcrop) {
-    addBoulder(x, z, sx, sy, sz, 0.35);
+    addBoulder(x, z, sx, sy, sz, 0.48);
   }
 
   // 4. Natural scatter of weathered coastal rocks along cove edges

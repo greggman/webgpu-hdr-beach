@@ -463,8 +463,8 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let frothCloud = clamp(f0.g * 0.68 + f1.g * 0.46, 0.0, 1.0);
   let breakup = smoothstep(0.22, 0.72, f0.b * 0.65 + f1.b * 0.35);
 
-  // Crisp scalloped aerated white leading swash meniscus hugging curved shoreline (extra crisp at close range for 07-closeup!)
-  let nearShoreFoamMask = 1.0 - smoothstep(78.0, 145.0, camDist);
+  // Crisp scalloped aerated white leading swash meniscus hugging ENTIRE curved bay shoreline (including 08-overview mid-bay curve!)
+  let nearShoreFoamMask = 1.0 - smoothstep(175.0, 310.0, camDist);
   let closeLapBoost = mix(1.42, 1.0, smoothstep(8.0, 22.0, camDist));
   let swashEdgeDepth = 0.072 + 0.052 * sin(in.restXZ.x * 0.22 + timeSec * 0.92 + f0.b * 3.8);
   let swashLip =
@@ -497,12 +497,12 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let reefDistBand = exp(-pow((in.restXZ.y + 82.0 + sin(in.restXZ.x * 0.025) * 16.0) / 7.5, 2.0));
   let reefBreak = smoothstep(0.48, 0.86, f0.b * 0.62 + f1.r * 0.55) * pow(sin(in.restXZ.x * 0.045 + timeSec * 0.65) * 0.5 + 0.5, 2.0);
   let outerReefFoam = reefDistBand * reefBreak * smoothstep(2.2, 5.5, effectiveDepth) * 0.48 * (1.0 - night * 0.7);
-  // Delicate crisp shoreline froth thread around distant islets (tight <0.18m depth -> ZERO wide domed aqua halo in 08-overview!)
+  // Crisp organic shoreline whitewater collar grounding the 3 asymmetrical offshore basalt bay islets!
   let farIsletCollar =
-    smoothstep(115.0, 185.0, camDist) *
-    exp(-pow((effectiveDepth - 0.12) / 0.13, 2.0)) *
-    smoothstep(0.42, 0.80, f0.b * 0.65 + f1.r * 0.50) *
-    0.34 * (1.0 - night * 0.75);
+    smoothstep(105.0, 175.0, camDist) *
+    exp(-pow((effectiveDepth - 0.14) / 0.15, 2.0)) *
+    smoothstep(0.32, 0.74, f0.b * 0.62 + f1.r * 0.56) *
+    0.72 * (1.0 - night * 0.78);
 
   // Crisp organic wave-broken whitewater splash foam hugging emerging basalt sea boulders
   // (Anisotropic seaward surge + cellular breakup + nocturnal damping -> ZERO glowing white saucers in 06-night!)
@@ -595,8 +595,8 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
     dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.015, viewDir.y * 0.35 + 0.015), viewDir.z))),
     0.0
   ).rgb;
-  let fogDensity = mix(0.00056, 0.00084, frame.exposureParams.y);
-  let horizonFade = smoothstep(1400.0, 3100.0, camDist);
+  let fogDensity = mix(0.00058, 0.00084, frame.exposureParams.y);
+  let horizonFade = smoothstep(850.0, 2200.0, camDist);
   let fogFactor = clamp(max(1.0 - exp(-camDist * fogDensity), horizonFade), 0.0, 0.99);
   waterCol = mix(waterCol, hazeSky, fogFactor);
 
