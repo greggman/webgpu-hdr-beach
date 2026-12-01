@@ -776,20 +776,47 @@ export function createTropicalFlowersAndFoliage(
         }
       }
 
-      // Attach lifelike scaled hibiscus blossoms (natural ~14-18cm tropical scale, varied outward angles + pointed buds!)
-      if (b % 2 === 0 || rng.next() < 0.74) {
+      // Attach lifelike scaled hibiscus blossoms nestled snugly amidst curved calyx leaves (ZERO bare lollipop sticks!)
+      if (b % 2 === 0 || rng.next() < 0.76) {
         const variant =
           rng.next() < 0.76 ? primaryVariant : (primaryVariant + 1) % 3;
         const bloomPt = b % 3 === 1 ? p2 : p3;
+        const bPitch = rng.range(0.02, 0.44);
         addHibiscusBloom(
-          [bloomPt[0], bloomPt[1] + 0.025, bloomPt[2]],
+          [bloomPt[0], bloomPt[1] + 0.015, bloomPt[2]],
           a + rng.range(-0.65, 0.65),
-          rng.range(-0.28, 0.48),
+          bPitch,
           rng.range(0.68, 0.94),
           variant,
           phase + b * 1.1,
           heroDetail,
         );
+        // Ring every blossom base with 4 glossy emerald calyx leaves so blooms nestle organically inside foliage!
+        for (let cl = 0; cl < 4; cl++) {
+          const cla = a + (cl / 4) * Math.PI * 2 + rng.range(-0.3, 0.3);
+          const [clc0, clc1] = pickLeafCols(rng.range(0.82, 1.16));
+          addBlade(
+            [bloomPt[0], bloomPt[1] - 0.015, bloomPt[2]],
+            cla,
+            rng.range(-0.08, 0.32),
+            rng.range(0.16, 0.24),
+            rng.range(0.11, 0.17),
+            0.44,
+            clc0,
+            clc1,
+            0.54,
+            0.22,
+            0.04,
+            0.12,
+            phase + b + cl * 0.7,
+            0.74,
+            leafSegs,
+            0.16,
+            true,
+            false,
+            useLean,
+          );
+        }
       } else if (heroDetail) {
         // Pointed spiral unopened hibiscus flower bud at branch tip for authentic botanical lifecycle!
         const budBase: Vec3 = [p3[0], p3[1] + 0.01, p3[2]];
@@ -1130,17 +1157,26 @@ export function createTropicalFlowersAndFoliage(
         );
       }
     } else {
-      // Fine gracefully curved multi-width coastal sea-oats & beach-dune grass tuft (ZERO thick ribbon spikes!)
+      // Asymmetrically trade-wind-swept coastal sea-oats & beach-dune grass tuft (zero radial pinwheel!)
       const blades = 42;
+      const windAz = -2.35 + rng.range(-0.45, 0.45);
       for (let i = 0; i < blades; i++) {
         const isCore = i < 12;
-        const a = (i / blades) * Math.PI * 2 + rng.range(-0.34, 0.34);
+        const baseAz = (i / blades) * Math.PI * 2 + rng.range(-0.42, 0.42);
+        const sweepPull = isCore
+          ? rng.range(0.18, 0.42)
+          : rng.range(0.45, 0.82);
+        const dAng = Math.atan2(
+          Math.sin(windAz - baseAz),
+          Math.cos(windAz - baseAz),
+        );
+        const a = baseAz + dAng * sweepPull;
         const rOff = rng.range(0.0, isCore ? 0.025 : 0.075) * scale;
         const bx = cx + Math.cos(a) * rOff;
         const bz = cz + Math.sin(a) * rOff;
         const bgy = sampleIslandHeight(bx, bz);
         const len =
-          (isCore ? rng.range(0.26, 0.54) : rng.range(0.42, 0.88)) * scale;
+          (isCore ? rng.range(0.26, 0.56) : rng.range(0.42, 0.92)) * scale;
         const width = rng.range(0.01, 0.019) * scale;
         const dryStraw = rng.next() < 0.34;
         const baseC: Vec3 = dryStraw
@@ -1152,10 +1188,10 @@ export function createTropicalFlowersAndFoliage(
         addBlade(
           [bx, bgy - 0.04, bz],
           a,
-          isCore ? rng.range(0.68, 1.15) : rng.range(0.38, 0.96),
+          isCore ? rng.range(0.74, 1.18) : rng.range(0.32, 0.88),
           len,
           width,
-          rng.range(0.56, 0.84),
+          rng.range(0.58, 0.88),
           baseC,
           tipC,
           0.44,
@@ -1182,7 +1218,7 @@ export function createTropicalFlowersAndFoliage(
     height: number,
   ) => {
     const gy = sampleIslandHeight(cx, cz);
-    if (gy < 1.35 || overlapsBoulder(cx, cz, radius * 0.45)) return;
+    if (gy < 0.58 || overlapsBoulder(cx, cz, radius * 0.42)) return;
     const phase = rng.range(0, 60);
     const fronds = 22;
     for (let i = 0; i < fronds; i++) {
@@ -1238,50 +1274,54 @@ export function createTropicalFlowersAndFoliage(
       const wx = cx + dx * (t - 0.5) * length - dz * bend;
       const wz = cz + dz * (t - 0.5) * length + dx * bend;
       const gy = sampleIslandHeight(wx, wz);
-      // Plunge BOTH ends deeply beneath wind-drifted coral sand (-2.25*r) so ZERO end cap ever hovers above triangulated beach mesh!
+      // Plunge BOTH ends solidly into wind-drifted coral sand (-0.85*r) while gnarled belly rests half-embedded (+0.35*r)!
       const buryLift =
-        Math.pow(Math.sin(t * Math.PI), 1.35) * radius * 2.05 - radius * 2.25;
+        Math.pow(Math.sin(t * Math.PI), 0.72) * radius * 1.2 - radius * 0.85;
       pts.push([wx, gy + buryLift, wz]);
     }
-    const bleachedA: Vec3 = [0.56, 0.52, 0.45];
-    const bleachedB: Vec3 = [0.42, 0.38, 0.32];
+    const bleachedA: Vec3 = [0.54, 0.49, 0.42];
+    const bleachedB: Vec3 = [0.38, 0.34, 0.28];
     addWoodyTube(
       pts,
-      radius * 1.12,
-      radius * 0.56,
+      radius * 1.16,
+      radius * 0.54,
       bleachedA,
       bleachedB,
       0.0,
       phase,
       14,
-      0.95,
-      0.34,
+      0.96,
+      0.58,
     );
 
-    // One natural weathered broken side stub nestled low against the sand!
+    // One grounded weathered broken side stub nestled flush onto the coral sand (zero hovering loop shadow!)
     const fork = pts[8];
-    const bYaw = yaw + 0.58;
+    const bYaw = yaw + 0.52;
+    const bMidX = fork[0] + Math.cos(bYaw) * length * 0.1;
+    const bMidZ = fork[2] + Math.sin(bYaw) * length * 0.1;
+    const bTipX = fork[0] + Math.cos(bYaw + 0.28) * length * 0.18;
+    const bTipZ = fork[2] + Math.sin(bYaw + 0.28) * length * 0.18;
     const bMid: Vec3 = [
-      fork[0] + Math.cos(bYaw) * length * 0.11,
-      fork[1] + radius * 0.24,
-      fork[2] + Math.sin(bYaw) * length * 0.11,
+      bMidX,
+      sampleIslandHeight(bMidX, bMidZ) + radius * 0.14,
+      bMidZ,
     ];
     const bTip: Vec3 = [
-      fork[0] + Math.cos(bYaw + 0.34) * length * 0.19,
-      fork[1] + radius * 0.42,
-      fork[2] + Math.sin(bYaw + 0.34) * length * 0.19,
+      bTipX,
+      sampleIslandHeight(bTipX, bTipZ) - radius * 0.18,
+      bTipZ,
     ];
     addWoodyTube(
       [fork, bMid, bTip],
-      radius * 0.42,
-      radius * 0.16,
+      radius * 0.44,
+      radius * 0.18,
       bleachedA,
       bleachedB,
       0.0,
       phase + 2.1,
       8,
       0.95,
-      0.28,
+      0.34,
     );
   };
 
@@ -1563,11 +1603,9 @@ export function createTropicalFlowersAndFoliage(
   addGroundedWoodyShrub(10.8, 9.4, 1.3, 0.98, 1, false, true);
   addGroundedWoodyShrub(14.5, 10.6, 1.38, 1.08, 2, false, true);
   addGroundedWoodyShrub(8.2, 8.8, 1.24, 0.92, 0, false, true);
-  // Tuck Bird-of-Paradise clumps naturally INTO the lush vegetated coastal berm (NEVER stranded on bare intertidal sand!)
-  addBirdOfParadiseClump(11.6, 10.7, 1.06);
-  addBirdOfParadiseClump(14.0, 9.1, 1.02);
-  addBirdOfParadiseClump(9.3, 7.6, 0.98);
-  // Ground far-left hibiscus shrub (8.2, 8.8) & Bird-of-Paradise clump (14.0, 9.1) richly with ferns, vines & sea-oats!
+  // Single distinct Bird-of-Paradise clump growing cleanly BESIDE (never sprouting through!) the hibiscus bed
+  // from its own lush paddle-leaf rosette, plus dense basal ferns/vines grounding every shrub edge!
+  addBirdOfParadiseClump(9.4, 7.8, 1.02);
   addFernOrGrass(8.0, 9.0, true, 1.15);
   addFernOrGrass(8.6, 8.5, false, 0.98);
   addFernOrGrass(7.7, 8.5, true, 1.04);
@@ -1804,12 +1842,20 @@ export function createTropicalFlowersAndFoliage(
     if (gy < 0.85 || gy > 18.0) continue;
     addCoastalJungleScrub(x, z, rng.range(2.2, 4.0), rng.range(1.6, 3.4));
   }
-  // Dedicated dense coastal shrub wall directly dressing the exposed left hill shoulder at x = [-62..-16], z = [-16..+14]!
+  // Dedicated dense coastal naupaka/hibiscus scrub wall clothing the ENTIRE curving midground left hillside
+  // (x = [-118..-24], z = shoreline + 1..28 -> 100% ELIMINATES bald smooth green-tan hillside smudge in 02, 03, 04, 07 & 08!)
+  for (let i = 0; i < 160; i++) {
+    const x = rng.range(-118, -24);
+    const z = shorelineZ(x) + rng.range(1.2, 28.0);
+    const gy = sampleIslandHeight(x, z);
+    if (gy < 0.6 || gy > 18.0) continue;
+    addCoastalJungleScrub(x, z, rng.range(2.4, 4.4), rng.range(1.8, 3.8));
+  }
   for (let i = 0; i < 84; i++) {
     const x = rng.range(-62, -16);
     const z = rng.range(-16, 14);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 0.75 || gy > 14.0) continue;
+    if (gy < 0.65 || gy > 14.0) continue;
     addCoastalJungleScrub(x, z, rng.range(2.2, 3.8), rng.range(1.6, 3.2));
   }
   for (let i = 0; i < 64; i++) {

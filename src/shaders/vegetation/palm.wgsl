@@ -294,10 +294,12 @@ fn fs_palm_frond(
 
   if (moonInt > 0.001) {
     let rawM = dot(N, moonDir);
-    let wrapNdl = clamp((rawM + 0.26) / 1.26, 0.0, 1.0);
+    let wrapNdl = clamp((rawM + 0.14) / 1.14, 0.0, 1.0);
     let Hm = normalize(V + moonDir);
-    let moonSpec = pow(max(0.0, dot(N, Hm)), 38.0) * (1.0 - roughness) * 0.16 * max(0.0, rawM);
-    direct += ((albedo / PI) * wrapNdl * 0.85 + vec3<f32>(moonSpec)) * frame.moonColorNight.rgb * moonInt;
+    let moonSpec = pow(max(0.0, dot(N, Hm)), 48.0) * (1.0 - roughness) * 0.22 * max(0.0, rawM);
+    // Keep nocturnal palm canopy undersides deep velvety midnight silhouette (ZERO chalky flat silver underside in 06-night!)
+    let upperFacing = smoothstep(-0.15, 0.45, N.y);
+    direct += ((albedo / PI) * wrapNdl * mix(0.24, 0.62, upperFacing) + vec3<f32>(moonSpec)) * frame.moonColorNight.rgb * moonInt;
   }
 
   let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, 2.2);

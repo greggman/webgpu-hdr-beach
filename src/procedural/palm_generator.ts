@@ -248,18 +248,18 @@ export function createCoconutPalms(
   addPalm(-12.2, 15.2, 7.2, -2.28, 2.4, 0.44, 25);
   addPalm(-25.4, 13.0, 12.4, -0.58, 3.8, 0.46, 29);
 
-  // 2. Hero Right-Side & Cove Framing Palms (graceful sweeping coastal curves, asymmetric crowns, ZERO straight central pinwheel!)
+  // 2. Hero Right-Side & Cove Framing Palms (wildly diversified heights, leans & curves -> ZERO parallel comb teeth in 01-sunrise!)
   addPalm(11.4, 19.8, 14.6, -1.62, 5.8, 0.68, 32);
-  addPalm(26.6, 16.4, 16.8, -1.78, 4.6, 0.56, 34);
-  addPalm(30.6, 4.8, 8.6, -1.22, 5.2, 0.6, 27);
-  addPalm(36.4, 12.2, 13.0, -1.32, 4.6, 0.54, 30);
-  addPalm(21.4, 22.8, 7.2, -1.52, 3.8, 0.56, 24);
+  addPalm(26.6, 16.4, 16.8, -1.95, 2.4, 0.34, 34);
+  addPalm(30.6, 4.8, 8.2, -0.95, 5.4, 0.64, 27);
+  addPalm(36.4, 12.2, 13.8, -2.28, 3.4, 0.44, 30);
+  addPalm(21.4, 22.8, 6.8, -1.24, 4.2, 0.58, 24);
   addPalm(6.0, 19.2, 15.6, -2.18, 5.6, 0.64, 32);
   addPalm(1.0, 16.4, 7.6, -1.05, 4.4, 0.56, 26);
 
   // 3. Natural Diverse Backshore Grove & Feathered Ridge Palms (clothing BOTH left & right ridges + curving overview far-left bay!)
   const zones: Array<[number, number, number, number, number]> = [
-    [-112, -34, 4, 54, 52], // Clothes entire curving left hillside & far-left bay transition in 08-overview!
+    [-116, -34, 3, 52, 68], // Clothes entire curving left hillside & far-left bay transition in 02/03/08!
     [-34, -8, 14, 54, 26], // Deep lush multi-tier backshore behind hero grove
     [-8, 18, 18, 50, 16],
     [22, 96, 3, 46, 42], // Clothes right headland ridge in sunrise with real feathery palms!
@@ -325,6 +325,50 @@ export function createCoconutPalms(
       leanDist,
       rng.range(0.32, 0.66),
       rng.int(22, 31),
+      true,
+    );
+  }
+  // Dedicated curving shoreline palm belt bridging left headland grove seamlessly into distant bay foothills
+  // (100% eliminates the bald smooth heightfield hillside gap in 02-morning, 03-noon, 04-golden-hour, 07-closeup & 08-overview!)
+  const midgroundLeftShorePalms: Array<[number, number, number, number]> = [
+    [-44.5, shorelineZ(-44.5) + 5.8, 11.4, -0.78],
+    [-49.5, shorelineZ(-49.5) + 4.4, 7.6, -1.25],
+    [-55.0, shorelineZ(-55.0) + 6.2, 13.8, -0.58],
+    [-61.5, shorelineZ(-61.5) + 5.2, 9.8, -1.48],
+    [-68.0, shorelineZ(-68.0) + 6.8, 14.6, -0.92],
+    [-75.5, shorelineZ(-75.5) + 5.6, 8.4, -1.65],
+    [-83.0, shorelineZ(-83.0) + 7.2, 13.2, -0.72],
+    [-91.5, shorelineZ(-91.5) + 6.4, 10.6, -1.32],
+    [-100.0, shorelineZ(-100.0) + 7.5, 12.4, -0.85],
+  ];
+  for (const [px, pz, ph, pAng] of midgroundLeftShorePalms) {
+    addPalm(
+      px,
+      pz,
+      ph,
+      pAng,
+      rng.range(2.6, 4.8),
+      rng.range(0.38, 0.62),
+      rng.int(24, 29),
+      true,
+    );
+  }
+  for (let i = 0; i < 32; i++) {
+    const x = rng.range(-114, -36);
+    const z = shorelineZ(x) + rng.range(2.2, 20.0);
+    const gy = sampleIslandHeight(x, z);
+    if (gy < 0.72 || gy > 18.0 || hitsBoulder(x, z, 0.85)) continue;
+    const isShort = i % 3 === 0;
+    const h = isShort ? rng.range(4.6, 7.8) : rng.range(8.5, 16.8);
+    const leanAngle = -Math.PI * 0.5 + rng.range(-1.1, 1.1);
+    addPalm(
+      x,
+      z,
+      h,
+      leanAngle,
+      isShort ? rng.range(1.6, 3.0) : rng.range(3.0, 5.6),
+      rng.range(0.34, 0.66),
+      isShort ? rng.int(18, 22) : rng.int(24, 30),
       true,
     );
   }

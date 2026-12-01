@@ -231,15 +231,15 @@ fn fs_flower(
     let hairCheck = pow(max(0.0, sin(fiberCoord * 24.0 + 0.7)), 14.0) * (0.55 + 0.45 * sin(logT * 2.4 + v * 3.0));
     let medCheck = pow(max(0.0, cos(fiberCoord * 52.0 - 1.3)), 10.0) * 0.55;
     let weatherMottle = sin(logT * 3.7 + v * 4.1) * cos(logT * 2.1 - v * 2.7) * 0.5 + 0.5;
-    let barkGrad = (cos(fiberCoord * 42.0 + sin(logT * 1.6) * 0.45) * 0.28 + (fineFiber - 0.5) * 0.34) * tbnWeight;
-    nPerturb = surfB * barkGrad + surfT * ((weatherMottle - 0.5) * 0.14 * tbnWeight);
+    let barkGrad = (cos(fiberCoord * 42.0 + sin(logT * 1.6) * 0.45) * 0.58 + (fineFiber - 0.5) * 0.62) * tbnWeight;
+    nPerturb = surfB * barkGrad + surfT * ((weatherMottle - 0.5) * 0.22 * tbnWeight);
 
     let sunBleach = smoothstep(-0.25, 0.68, baseN.y);
-    let silverAsh = vec3<f32>(0.48, 0.44, 0.38);
-    let warmTaupe = vec3<f32>(0.24, 0.20, 0.16);
-    albedo = mix(warmTaupe, silverAsh, sunBleach) * mix(0.84, 1.12, coarseFiber * 0.50 + fineFiber * 0.30 + weatherMottle * 0.20);
-    albedo = mix(albedo, vec3<f32>(0.11, 0.092, 0.075), clamp(hairCheck * 0.48 + medCheck * 0.26, 0.0, 0.52));
-    roughness = clamp(0.90 + hairCheck * 0.06 - fineFiber * 0.03, 0.86, 0.97);
+    let silverAsh = vec3<f32>(0.48, 0.43, 0.36);
+    let warmTaupe = vec3<f32>(0.21, 0.17, 0.13);
+    albedo = mix(warmTaupe, silverAsh, sunBleach) * mix(0.76, 1.14, coarseFiber * 0.46 + fineFiber * 0.34 + weatherMottle * 0.20);
+    albedo = mix(albedo, vec3<f32>(0.08, 0.065, 0.052), clamp(hairCheck * 0.68 + medCheck * 0.42, 0.0, 0.72));
+    roughness = clamp(0.92 + hairCheck * 0.05 - fineFiber * 0.03, 0.88, 0.98);
   } else {
     let grain = 0.82 + 0.18 * sin(wp.x * 24.0 + wp.y * 40.0 + wp.z * 28.0);
     let micro = 0.90 + 0.10 * cos(wp.x * 74.0 - wp.z * 62.0 + wp.y * 52.0);
@@ -343,10 +343,10 @@ fn fs_flower(
   let skyFace = smoothstep(-0.1, 0.55, R.y);
   let coatF = (0.048 + 0.56 * pow(1.0 - ndv, 3.4)) * sheen * (1.0 - roughness * 0.54) * skyFace;
   let dayRim = envRefl * coatF * select(1.12, 0.20, isPetal) * (1.0 - night) * mix(1.0, 0.10, max(golden, lowSunBack));
-  // Tight grazing silver moon-rim ONLY on thin upward leaf curves (eliminates broad chalky grey sheen on flat leaves in 06-night!)
-  let moonFacing = smoothstep(0.08, 0.65, dot(N, moonDir));
-  let nightRim = vec3<f32>(0.55, 0.80, 1.24) * pow(1.0 - ndv, 5.4) * sheen * select(0.036, 0.010, isPetal) * night * skyFace * (0.20 + 0.80 * moonFacing);
-  let nightLift = vec3<f32>(0.00018, 0.00048, 0.00086) * (0.25 + 0.75 * skyFace) * night;
+  // Subtle cool deep-indigo nocturnal sky fill keeps 06-night foreground leaves legible (not black ink!) with crisp silver rims!
+  let moonFacing = smoothstep(0.06, 0.62, dot(N, moonDir));
+  let nightRim = vec3<f32>(0.55, 0.80, 1.24) * pow(1.0 - ndv, 4.8) * sheen * select(0.044, 0.012, isPetal) * night * skyFace * (0.25 + 0.75 * moonFacing);
+  let nightLift = vec3<f32>(0.00055, 0.00125, 0.00215) * (0.35 + 0.65 * skyFace) * night;
   color += (dayRim + nightRim + nightLift) * bushAo;
 
   // Deep velvety moonlit indigo-emerald foliage at night (preserves nocturnal chlorophyll hue instead of chalky grey!)

@@ -344,11 +344,11 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
     mix(neutralTwilightFill * 0.86, neutralTwilightFill * 1.12, clamp(N.y * 0.5 + 0.5, 0.0, 1.0)),
     lowSunTwilight * (1.0 - smoothstep(0.30, 0.62, geomSunNdl) * shadow)
   );
-  let sunsetFill = mix(mix(0.28, 0.44, lowSunTwilight), 0.105, night);
+  let sunsetFill = mix(mix(0.28, 0.58, lowSunTwilight), 0.115, night);
   // Warm upward coral-sand & golden-water bounce grounds coastal boulders harmoniously into the warm beach at 01, 04 & 05!
-  let warmSandCol = mix(vec3<f32>(0.42, 0.36, 0.28), vec3<f32>(0.58, 0.36, 0.22), lowSunTwilight);
-  let sandBounce = warmSandCol * (sunInt * mix(0.045, 0.036, lowSunTwilight) + 0.006) * (0.35 + 0.65 * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0)) * (1.0 - night);
-  let diffIbl = albedo * (skyIrrad * sunsetFill + sandBounce) * (0.42 + 0.58 * creviceAo) * contactAo;
+  let warmSandCol = mix(vec3<f32>(0.42, 0.36, 0.28), vec3<f32>(0.62, 0.40, 0.24), lowSunTwilight);
+  let sandBounce = warmSandCol * (sunInt * mix(0.048, 0.044, lowSunTwilight) + 0.007) * (0.38 + 0.62 * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0)) * (1.0 - night);
+  let diffIbl = albedo * (skyIrrad * sunsetFill + sandBounce) * (0.45 + 0.55 * creviceAo) * contactAo;
 
   let R = reflect(-V, N);
   let reflDir = normalize(vec3<f32>(R.x, max(0.04, R.y), R.z));
@@ -357,13 +357,13 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let envSpecRaw = select(envRaw, envRaw * (1.6 / envPeak), envPeak > 1.6);
   // Prevent grazing shadowed facets from reflecting either blazing orange sun OR saturated cobalt zenith!
   let envSpec = mix(envSpecRaw, neutralTwilightFill, backlitView * (1.0 - wetBand * 0.55));
-  let backlitRockDamp = mix(1.0, mix(0.04, 0.48, wetBand), backlitView);
-  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.2) * mix(0.06, 1.38, wetBand) * contactAo * grazingSafe * backlitRockDamp * mix(1.0, 0.44, night);
+  let backlitRockDamp = mix(1.0, mix(0.04, 0.52, wetBand), backlitView);
+  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.2) * mix(0.06, 1.42, wetBand) * contactAo * grazingSafe * backlitRockDamp * mix(1.0, 0.44, night);
   // Crisp cool-silver moonlight edge sheen sculptures coastal boulders cleanly at night without frosting!
   let nightRim = frame.moonColorNight.rgb * pow(1.0 - ndv, 3.2) * mix(0.012, 0.042, wetBand) * night * contactAo;
-  let nightFloor = vec3<f32>(0.0009, 0.0017, 0.0032) * (0.45 + 0.55 * creviceAo) * night * contactAo;
-  // Subtle neutral warm volcanic charcoal lift preserves strata in backlit 04 & 05 with ZERO blue/indigo cast!
-  let twilightSlateLift = vec3<f32>(0.0046, 0.0040, 0.0037) * (0.35 + 0.65 * creviceAo) * lowSunTwilight * contactAo;
+  let nightFloor = vec3<f32>(0.0010, 0.0018, 0.0034) * (0.45 + 0.55 * creviceAo) * night * contactAo;
+  // Subtle neutral warm volcanic charcoal lift preserves strata in backlit 04 & 05 (ZERO pitch-black silhouette crush or blue cast!)
+  let twilightSlateLift = vec3<f32>(0.0072, 0.0062, 0.0056) * (0.38 + 0.62 * creviceAo) * lowSunTwilight * contactAo;
 
   var color = direct + diffIbl + specIbl + nightRim + nightFloor + twilightSlateLift;
   color = applyNightPurkinje(color, night) * mix(1.0, 0.58, night);

@@ -200,7 +200,11 @@ fn sampleShadowCascade(
   let ang = ign(pixelPos) * 6.2831853;
   let ca = cos(ang);
   let sa = sin(ang);
-  let spread = select(1.85, 2.4, cascade == 1) / 4096.0;
+  // Distance- & solar-elevation-adaptive penumbra softening: crisp close botanical contact shadows,
+  // silky natural dappled palm shade on elevated 08-overview beach (ZERO dark stipple noise or waffle grids!)
+  let shadowCamDist = length(frame.cameraPosTime.xyz - worldPos);
+  let penumbraScale = mix(1.0, 2.35, smoothstep(14.0, 48.0, shadowCamDist)) * mix(1.55, 1.0, smoothstep(0.14, 0.45, lightDir.y));
+  let spread = select(1.85 * penumbraScale, 2.6, cascade == 1) / 4096.0;
   let bias = select((0.00054 + slopeFactor * 0.00088) * lowSunBoost, (0.0018 + slopeFactor * 0.0022) * lowSunBoost, cascade == 1);
 
   let disk = array<vec2<f32>, 12>(
@@ -443,60 +447,56 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let rippleAa = 1.0 - smoothstep(0.05, 0.32, sandFootprint);
   let microAa = 1.0 - smoothstep(0.012, 0.095, sandFootprint);
 
-  // Fine combed shore-drainage streaks + spatial tide-runup roughness breakup (0.13..0.24 -> ZERO varnished resin in 05-sunset!)
-  let drainStreak = fbm2(vec2<f32>(wp.x * 3.2 + macroN0 * 1.8, wp.z * 1.15 - macroN1 * 1.1));
-  let wetFilmVar = fbm2(wp.xz * 2.2 + vec2<f32>(macroN0 * 2.2, -macroN1 * 1.6));
-  let wetRough = clamp(0.13 + (1.0 - wetFilmVar) * 0.068 + (1.0 - drainStreak) * 0.052 + (1.0 - s0.b) * 0.045, 0.13, 0.26);
+  // Fine sand-grain wet swash roughness (0.16..0.28 -> shimmering damp tidal sand in 05-sunset, NOT polished linoleum,
+  // and silky continuous water-to-sand gradient in 02-morning & 04-golden-hour with ZERO angular sky-reflection puddles!)
+  let drainStreak = fbm2(vec2<f32>(wp.x * 3.8 + macroN0 * 1.6, wp.z * 1.45 - macroN1 * 1.0));
+  let wetFilmVar = fbm2(wp.xz * 2.8 + vec2<f32>(macroN0 * 2.0, -macroN1 * 1.5));
+  let wetRough = clamp(0.165 + (1.0 - wetFilmVar) * 0.068 + (1.0 - drainStreak) * 0.052 + (1.0 - s0.b) * 0.045, 0.165, 0.30);
   var sandRoughness = mix(0.92, 0.62, dampZone);
   sandRoughness = mix(sandRoughness, wetRough, wetMirror);
-  sandRoughness = clamp(sandRoughness + (1.0 - rippleAa) * 0.07 * wetMirror + leafLitter * 0.05, 0.13, 0.96);
+  sandRoughness = clamp(sandRoughness + (1.0 - rippleAa) * 0.06 * wetMirror + leafLitter * 0.05, 0.165, 0.96);
 
   let closeMask = (1.0 - smoothstep(28.0, 125.0, camDist)) * rippleAa;
   let microMask = (1.0 - smoothstep(5.0, 32.0, camDist)) * microAa;
   let highSunRipple = smoothstep(0.04, 0.30, frame.sunDirElev.y);
   // 2-tier Nyquist-safe wind-blown beach ripples (0.48m primary + 0.24m secondary) clearly readable across 03-noon,
-  // 05-sunset, 01-sunrise & 07-closeup dry sand (KILLS smooth matte plaster beach!)
+  // 05-sunset, 01-sunrise & 07-closeup dry sand!
   let windDirS = vec2<f32>(0.76, 0.65);
   let windWarp = fbm2(wp.xz * 0.62 + vec2<f32>(1.7, -2.3)) * 3.6;
   let windPhaseA = dot(wp.xz, windDirS) * 12.8 + windWarp;
   let windPhaseB = dot(wp.xz, vec2<f32>(0.58, 0.81)) * 23.0 - windWarp * 0.7;
   let windVisA = (1.0 - smoothstep(0.06, 0.28, sandFootprint)) * (1.0 - smoothstep(20.0, 58.0, camDist));
   let windVisB = (1.0 - smoothstep(0.02, 0.11, sandFootprint)) * (1.0 - smoothstep(8.0, 30.0, camDist));
-  let windSlopeA = cos(windPhaseA) * mix(0.20, 0.26, highSunRipple) * windVisA;
-  let windSlopeB = cos(windPhaseB) * 0.14 * windVisB;
+  let windSlopeA = cos(windPhaseA) * mix(0.16, 0.22, highSunRipple) * windVisA;
+  let windSlopeB = cos(windPhaseB) * 0.11 * windVisB;
   let windRippleTn = windDirS * windSlopeA + vec2<f32>(0.58, 0.81) * windSlopeB;
-  // Subtle organic wind-ripple crest-vs-trough micro-AO so wind ripples read clearly EVEN under high tropical noon sun!
-  let windCrestAo = mix(0.935, 1.045, (sin(windPhaseA) * 0.5 + 0.5) * 0.72 + (sin(windPhaseB) * 0.5 + 0.5) * 0.28);
+  let windCrestAo = mix(0.945, 1.04, (sin(windPhaseA) * 0.5 + 0.5) * 0.72 + (sin(windPhaseB) * 0.5 + 0.5) * 0.28);
   sandAlbedo *= mix(1.0, windCrestAo, windVisA * (1.0 - wetMirror) * (1.0 - leafLitter * 0.7));
-  // Soft low-frequency natural beach berm / footprint-scale depressions across foreground dry sand!
   let softBermN = vec2<f32>(
     fbm2(wp.xz * 0.52 + vec2<f32>(2.4, -1.1)) - 0.5,
     fbm2(wp.xz * 0.52 + vec2<f32>(-1.7, 3.3)) - 0.5
-  ) * 0.19 * closeMask;
+  ) * 0.15 * closeMask;
   let sUltra = textureSample(sandPbrTex, repeatSampler, wp.xz * 4.4);
-  let macroRippleTn = vec2<f32>(s1.r * 2.0 - 1.0, s1.g * 2.0 - 1.0) * 0.18 * closeMask;
+  let macroRippleTn = vec2<f32>(s1.r * 2.0 - 1.0, s1.g * 2.0 - 1.0) * 0.14 * closeMask;
   let dryRippleTn = macroRippleTn
                   + softBermN
                   + windRippleTn
-                  + vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * mix(0.18, 0.34, highSunRipple) * closeMask
-                  + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * mix(0.16, 0.38, highSunRipple) * microMask
-                  + vec2<f32>(sUltra.r * 2.0 - 1.0, sUltra.g * 2.0 - 1.0) * 0.22 * microMask;
-  // Grazing-safe silky combed wet-sand grain (smoothly damps high-freq sMicro at oblique camera angles ->
-  // 100% ELIMINATES grey-blue stippled noise on 02-morning & 04-golden-hour shallow swash!)
-  let wetGrazingCalm = smoothstep(0.12, 0.42, max(0.0, dot(baseN, V)));
-  let drainA = fbm2(vec2<f32>(wp.x * 2.0 + macroN0 * 3.0, wp.z * 0.90 - macroN1 * 1.9));
-  let drainB = fbm2(vec2<f32>(wp.x * 4.2 - macroN1 * 2.2, wp.z * 1.9 + macroN0 * 1.7));
-  let drainTn = vec2<f32>((drainStreak - 0.5) * 0.048 + (drainA - 0.5) * 0.036, (wetFilmVar - 0.5) * 0.038 + (drainB - 0.5) * 0.028) * closeMask;
+                  + vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * mix(0.15, 0.28, highSunRipple) * closeMask
+                  + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * mix(0.16, 0.36, highSunRipple) * microMask
+                  + vec2<f32>(sUltra.r * 2.0 - 1.0, sUltra.g * 2.0 - 1.0) * 0.20 * microMask;
+  // Silky fine granular wet-sand micro-normals (gentle low-amplitude drainage avoids sky-vs-mountain puddle blotches
+  // in 02-morning & 04-golden-hour while breaking up mirror-flat linoleum reflections in 05-sunset!)
+  let wetGrazingCalm = smoothstep(0.14, 0.46, max(0.0, dot(baseN, V)));
+  let drainTn = vec2<f32>((drainStreak - 0.5) * 0.022, (wetFilmVar - 0.5) * 0.018) * closeMask;
   let wetGrain = drainTn
-               + vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * 0.048 * closeMask * (0.35 + 0.65 * wetGrazingCalm)
-               + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * 0.032 * microMask * wetGrazingCalm;
+               + vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * 0.028 * closeMask * (0.40 + 0.60 * wetGrazingCalm)
+               + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * 0.048 * microMask * (0.45 + 0.55 * wetGrazingCalm);
   let sandTn = mix(dryRippleTn, wetGrain, wetMirror);
   let sandN = normalize(vec3<f32>(baseN.x + sandTn.x, baseN.y, baseN.z + sandTn.y));
-  // Toksvig specular anti-aliasing folds sub-pixel sand normal variance cleanly into roughness (ZERO specular stippling!)
   let dSandX = dpdx(sandN);
   let dSandY = dpdy(sandN);
   let sandNormVar = clamp(dot(dSandX, dSandX) + dot(dSandY, dSandY), 0.0, 0.35);
-  sandRoughness = clamp(sqrt(sandRoughness * sandRoughness + sandNormVar * 1.85), 0.13, 0.96);
+  sandRoughness = clamp(sqrt(sandRoughness * sandRoughness + sandNormVar * 1.85), 0.165, 0.96);
 
   // -------------------------------------------------------------------------
   // 2. Razor-Fluted Eroded Volcanic Basalt Cliffs & Columnar Mountain Ribs

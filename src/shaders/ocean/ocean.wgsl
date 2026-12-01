@@ -241,8 +241,10 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
      sin(in.restXZ.x * 4.2 + in.restXZ.y * 1.9 + timeSec * 2.2) * 0.034) * capFade * nightChopCalm;
 
   let steepCalm = mix(1.0, 0.72, smoothstep(0.22, 0.48, V.y));
-  let slopeX = (n0.x * 0.78 * macroFade + s1x * 0.56 * detailFade * nightCoveSmooth + (nCap0.x + nCap1.x) * 0.30 * capFade * nightChopCalm + microChopX) * (0.44 + 0.56 * shallowCalm) * (0.20 + 0.80 * distFilter) * steepCalm;
-  let slopeZ = (n0.y * 0.78 * macroFade + s1z * 0.56 * detailFade * nightCoveSmooth + (nCap0.y + nCap1.y) * 0.30 * capFade * nightChopCalm + microChopZ) * (0.44 + 0.56 * shallowCalm) * (0.20 + 0.80 * distFilter) * steepCalm;
+  // Patchy trade-wind gust variation breaks stretched parallel mid-bay wave stripes in 08-overview into organic lagoon ripples!
+  let windGust = 0.72 + 0.48 * (sin(in.restXZ.x * 0.042 + cos(in.restXZ.y * 0.036) * 2.1) * 0.5 + 0.5);
+  let slopeX = (n0.x * 0.78 * macroFade + s1x * 0.58 * detailFade * nightCoveSmooth + (nCap0.x + nCap1.x) * 0.32 * capFade * nightChopCalm + microChopX) * (0.44 + 0.56 * shallowCalm) * (0.22 + 0.78 * distFilter) * steepCalm * windGust;
+  let slopeZ = (n0.y * 0.78 * macroFade + s1z * 0.58 * detailFade * nightCoveSmooth + (nCap0.y + nCap1.y) * 0.32 * capFade * nightChopCalm + microChopZ) * (0.44 + 0.56 * shallowCalm) * (0.22 + 0.78 * distFilter) * steepCalm * windGust;
 
   // Organic curved cross-swell shore ripples (breaks rigid parallel dark purple wave bar in 01-sunrise!)
   let nearBeachShore = 1.0 - smoothstep(55.0, 145.0, camDist);
@@ -501,32 +503,31 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
     0.34 * (1.0 - night * 0.75);
 
   // Crisp organic whitewater lapping foam & concentric ripple collar hugging EVERY emerging basalt sea boulder!
-  // Combines exact 2D world-space rings around the emergent cove boulders + depth-buffer obstacle mask so vertical
-  // rock walls get an authentic 15-45cm lacy aerated surf collar in 02-morning, 03-noon, 07-closeup & 08-overview!
-  let rockWarp = (f0.b - 0.5) * 0.36 + sin(timeSec * 1.25 + in.restXZ.x * 0.8) * 0.09;
-  let dRockA = length(in.restXZ - vec2<f32>(-12.8, -11.5)) - 2.05 + rockWarp;
-  let dRockB = length(in.restXZ - vec2<f32>(-8.5, -13.8)) - 1.48 + rockWarp * 0.85;
-  let dRockC = length(in.restXZ - vec2<f32>(-15.2, -5.8)) - 1.55 + rockWarp * 0.9;
-  let dRockD = length(in.restXZ - vec2<f32>(-18.0, -7.2)) - 2.65 + rockWarp;
-  let dRockE = length(in.restXZ - vec2<f32>(-22.5, -14.2)) - 2.95 + rockWarp;
+  // Sized to the EXACT physical waterline radius of each boulder + grazing-safe vertical effectiveDepth obstacle collar!
+  let rockWarp = (f0.b - 0.5) * 0.34 + sin(timeSec * 1.25 + in.restXZ.x * 0.8) * 0.08;
+  let dRockA = length(in.restXZ - vec2<f32>(-12.8, -11.5)) - 1.82 + rockWarp;
+  let dRockB = length(in.restXZ - vec2<f32>(-8.5, -13.8)) - 1.32 + rockWarp * 0.85;
+  let dRockC = length(in.restXZ - vec2<f32>(-15.2, -5.8)) - 1.48 + rockWarp * 0.9;
+  let dRockD = length(in.restXZ - vec2<f32>(-18.0, -7.2)) - 2.35 + rockWarp;
+  let dRockE = length(in.restXZ - vec2<f32>(-22.5, -14.2)) - 2.65 + rockWarp;
   let minRockRing = min(min(dRockA, dRockB), min(min(dRockC, dRockD), dRockE));
   let worldRockCollar =
-    (exp(-pow((minRockRing - 0.16) / 0.26, 2.0)) * 0.96 +
-     exp(-pow((minRockRing - 0.62) / 0.18, 2.0)) * 0.34 * (0.5 + 0.5 * sin(minRockRing * 9.0 - timeSec * 2.2))) *
-    smoothstep(-0.35, 0.02, minRockRing) *
-    smoothstep(0.18, 0.62, microLace * 0.85 + frothCloud * 0.55) *
-    (0.42 + 0.58 * breakup);
+    (exp(-pow((minRockRing - 0.10) / 0.28, 2.0)) * 1.45 +
+     exp(-pow((minRockRing - 0.62) / 0.18, 2.0)) * 0.52 * (0.5 + 0.5 * sin(minRockRing * 9.0 - timeSec * 2.2))) *
+    smoothstep(-0.35, 0.0, minRockRing) *
+    (0.45 + 0.55 * smoothstep(0.10, 0.52, microLace * 0.88 + frothCloud * 0.65)) *
+    (0.62 + 0.38 * breakup);
   let terrainDepth = max(0.0, -in.seabedY);
-  let isRockObstacle = smoothstep(0.10, 0.34, terrainDepth - effectiveDepth) * smoothstep(0.04, 0.35, terrainDepth);
+  let isRockObstacle = smoothstep(0.10, 0.32, terrainDepth - effectiveDepth) * smoothstep(0.04, 0.32, terrainDepth);
   let rockRimBand =
-    exp(-pow((effectiveRayDist - 0.14) / 0.32, 2.0)) *
-    smoothstep(0.0, 0.04, effectiveRayDist) *
-    (1.0 - smoothstep(0.55, 1.15, effectiveDepth));
+    exp(-pow((effectiveDepth - 0.08) / 0.16, 2.0)) *
+    smoothstep(0.0, 0.02, effectiveDepth) *
+    (1.0 - smoothstep(0.35, 0.85, effectiveDepth));
   let rockCollar =
     max(
       worldRockCollar,
       max(
-        isRockObstacle * rockRimBand * (0.48 + 0.52 * smoothstep(0.18, 0.68, microLace * 0.82 + frothCloud * 0.48)),
+        isRockObstacle * rockRimBand * 1.35 * (0.52 + 0.48 * smoothstep(0.14, 0.62, microLace * 0.84 + frothCloud * 0.54)),
         smoothstep(0.006, 0.045, effectiveDepth) *
           exp(-pow((effectiveDepth - 0.09) / 0.08, 2.0)) *
           smoothstep(0.24, 0.66, microLace * 0.80 + frothCloud * 0.48) *
@@ -551,7 +552,7 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
 
   let nightFoamScale = mix(1.0, 0.52, night);
   let totalFoam = clamp(
-    (swashLip * 1.14 + meniscusRim * 0.90 + swashTrail + breakerFoam * 1.06 + breakerTrail + rockCollar * 0.82 + whitecap + outerReefFoam + farIsletCollar) * nightFoamScale,
+    (swashLip * 1.14 + meniscusRim * 0.90 + swashTrail + breakerFoam * 1.06 + breakerTrail + rockCollar * 1.12 + whitecap + outerReefFoam + farIsletCollar) * nightFoamScale,
     0.0,
     0.97
   );

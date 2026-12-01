@@ -218,19 +218,19 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     footprints.push({x, z, radius: Math.max(sx, sz) * 1.15});
   };
 
-  // 1. Foreground-right fractured basalt boulders + deeply embedded coastal cobbles framing the botanical bed
-  //    (Shifted cleanly clear of 03-noon bottom border & opening turquoise lagoon behind Bird-of-Paradise in 02 & 04!)
-  addBoulder(8.6, 5.2, 1.65, 1.0, 1.32, 0.56);
-  addBoulder(10.6, 6.0, 0.88, 0.48, 0.8, 0.62);
-  addBoulder(7.9, 6.2, 0.72, 0.38, 0.65, 0.68);
-  addBoulder(26.8, 7.6, 2.45, 1.52, 1.95, 0.56);
+  // 1. Foreground-right fractured basalt boulders + deeply embedded coastal cobbles
+  //    (Shifted cleanly away from behind foreground hibiscus in 02 & 04 AND clear of 03-noon bottom border!)
+  addBoulder(7.4, 5.2, 1.55, 0.92, 1.25, 0.58);
+  addBoulder(6.2, 5.8, 0.88, 0.48, 0.78, 0.64);
+  addBoulder(26.8, 7.6, 2.45, 1.52, 1.95, 0.58);
   // Natural deeply buried basalt cobbles tucked tightly against hero headland boulders (ZERO orphan black dots on open wet sand!)
   const cobbles: Array<[number, number, number]> = [
-    [8.2, 5.5, 0.32],
-    [9.4, 5.6, 0.26],
-    [10.1, 6.2, 0.24],
-    [10.8, 6.3, 0.28],
-    [9.8, 5.2, 0.22],
+    [6.8, 5.5, 0.3],
+    [7.9, 5.6, 0.25],
+    [5.8, 6.0, 0.24],
+    [25.6, 7.9, 0.42],
+    [27.8, 8.2, 0.38],
+    [26.2, 6.8, 0.34],
     [-16.2, -4.6, 0.48],
     [-14.5, -5.2, 0.36],
     [-17.4, -5.4, 0.42],
@@ -243,6 +243,11 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-19.6, -4.8, 0.32],
     [-23.5, -3.2, 0.44],
     [-16.6, -6.5, 0.28],
+    // Coastal basalt rock outcrops grounding the curving midground left shoreline berm (02/03/08!)
+    [-46.0, -9.5, 1.85],
+    [-56.0, -14.0, 2.2],
+    [-68.0, -21.0, 2.5],
+    [-82.0, -29.0, 2.8],
   ];
   for (const [cx, cz, cr] of cobbles) {
     addBoulder(

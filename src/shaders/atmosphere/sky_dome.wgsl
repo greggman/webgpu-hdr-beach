@@ -228,14 +228,16 @@ fn sampleCloudDensity(pos: vec3<f32>, heightFrac: f32, cheap: bool) -> f32 {
   let wind = frame.windParams.xy * frame.cameraPosTime.w * 14.0;
   let p = vec3<f32>(pos.x + wind.x, pos.y, pos.z + wind.y);
 
-  // Majestic asymmetric trade-wind cumulus banks (~30 km tile) with mesoscale sky-break modulation
-  // (breaks up uniform edge-to-edge horizon cloud walls into towering clusters & open cobalt breaks!)
+  // Multi-corridor asymmetric trade-wind cumulus banks: breaks up uniform horizon walls AND sunrise diagonal cloud rolls
+  // into distinct towering sculptural clusters separated by open cobalt/twilight sky corridors!
   let weatherUv = fract(p.xz * 0.000028 + vec2<f32>(0.50, 0.50));
   let weather = textureSampleLevel(weatherTex, repeatSampler, weatherUv, 0.0);
-  let asymBank = 0.5 + 0.5 * sin(p.x * 0.000062 - p.z * 0.000028 + 0.45);
+  let corridorWave =
+    0.5 + 0.5 * sin(p.x * 0.000072 - p.z * 0.000038 + 0.55) * cos(p.x * 0.000034 + p.z * 0.000055 - 0.40);
+  let skyBreak = smoothstep(0.12, 0.78, corridorWave);
   let rawCov = smoothstep(0.08, 0.86, weather.r);
-  let coverage = clamp(rawCov * mix(0.68, 1.18, asymBank), 0.0, 1.0);
-  let cloudType = clamp(weather.g * mix(0.62, 1.24, asymBank), 0.0, 1.0);
+  let coverage = clamp(rawCov * mix(0.42, 1.24, skyBreak), 0.0, 1.0);
+  let cloudType = clamp(weather.g * mix(0.45, 1.28, skyBreak), 0.0, 1.0);
   if (coverage < 0.02) {
     return 0.0;
   }
@@ -516,8 +518,12 @@ fn fs_sky_dome(in: VsOut) -> @location(0) vec4<f32> {
     exp(-sunAng * 12.0) * mix(1.8, 2.2, golden) +
     exp(-sunAng * 5.0) * mix(0.18, 0.34, golden);
   let sunTint = mix(vec3<f32>(1.0, 0.94, 0.84), vec3<f32>(1.0, 0.80, 0.52), golden);
-  let sunDiscGain = mix(240.0, 74.0, golden * smoothstep(0.09, 0.25, sunDir.y));
-  let sunRadiance = sunTrans * sunTint * (sunDiscGain * sunDisc + mieCorona) * sunVis;
+  let sunDiscGain = mix(240.0, 62.0, golden * smoothstep(0.08, 0.24, sunDir.y));
+  let rawSunRad = sunTrans * sunTint * (sunDiscGain * sunDisc + mieCorona) * sunVis;
+  // Soft physical HDR shoulder harmonizes 04-golden-hour peak (~18-24) so backlit palm crowns stay fiery gold-emerald!
+  let sunPeak = max(rawSunRad.r, max(rawSunRad.g, rawSunRad.b));
+  let sunCap = mix(90.0, 44.0, golden);
+  let sunRadiance = select(rawSunRad, rawSunRad * (sunCap / (1.0 + sunCap / max(0.001, sunPeak)) / max(0.001, sunPeak)), sunPeak > 0.01 && golden > 0.05);
   sky += sunRadiance;
 
   // 4. Organic Curl-Warped High-Altitude Cirrus Veil (zero zenith pinch, zero straight laser lines!)

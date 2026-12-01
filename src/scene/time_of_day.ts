@@ -30,18 +30,20 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
   const hours = ((rawHours % 24) + 24) % 24;
   const theta = ((hours - 6) / 24) * Math.PI * 2;
 
-  // Authentic tropical solar arc (~63 deg midday peak):
-  // - Sunrise (6.42h) & sunset (17.58h) stay low over the ocean horizon beside the volcanic spires
-  // - Midday (11.2h overview & 12.4h noon) rises high enough (~63 deg) to bathe the Bora Bora peaks
-  //   & emerald valleys in bright sunlight WHILE keeping dazzling 14-20x diamond HDR ocean glints in 03-noon!
+  // Proven dramatic ~18 deg N tropical solar arc:
+  // - Sunrise (6.42h) & sunset (17.58h) descend cleanly beside the volcanic spires
+  // - Midday (11.2h overview & 12.4h noon) cross-lights the fluted volcanic spires for dramatic 3D relief
+  //   AND delivers 14-18x diamond HDR ocean sun glints in 03-noon with ZERO golden-hour waffle-grid shadows!
+  const latTilt = 0.54;
   const declBias = -0.36;
   const cosT = Math.cos(theta);
   const sinT = Math.sin(theta);
-  const sin2 = sinT * sinT;
-  const sunZ = -sinT * 0.36 + declBias * (1.0 - 0.34 * sin2);
-  const sunYRaw = sinT * 0.92;
 
-  const sunDir = vec3Normalize([cosT, sunYRaw, sunZ]);
+  const sunDir = vec3Normalize([
+    cosT,
+    sinT * Math.cos(latTilt),
+    -sinT * Math.sin(latTilt) + declBias,
+  ]);
   const sunElevation = Math.asin(clamp(sunDir[1], -1, 1));
 
   // Moon arcs gracefully over the southern bay (~24 deg peak elevation)
@@ -81,16 +83,16 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
   const useMoonShadow = sunDir[1] < 0.02 && moonDir[1] > 0.04;
   const shadowLightDir = useMoonShadow ? moonDir : sunDir;
 
-  // Calibrated EV exposure curve matched to ~63 deg sunlit tropical midday sun:
-  let exposure = 0.338;
-  if (sunDir[1] > 0.78) {
-    exposure = 0.338;
-  } else if (sunDir[1] > 0.45) {
-    const t = smoothstep(0.45, 0.78, sunDir[1]);
-    exposure = lerp(0.475, 0.338, t);
+  // Calibrated EV exposure curve: luminous midday overview + rich SDR sand (<0.90) + glowing HDR glints & clouds!
+  let exposure = 0.365;
+  if (sunDir[1] > 0.7) {
+    exposure = 0.365;
+  } else if (sunDir[1] > 0.42) {
+    const t = smoothstep(0.42, 0.7, sunDir[1]);
+    exposure = lerp(0.478, 0.365, t);
   } else if (sunDir[1] > 0.03) {
-    const t = smoothstep(0.03, 0.45, sunDir[1]);
-    exposure = lerp(0.49, 0.475, t);
+    const t = smoothstep(0.03, 0.42, sunDir[1]);
+    exposure = lerp(0.49, 0.478, t);
   } else if (sunDir[1] > -0.1) {
     const t = smoothstep(-0.1, 0.03, sunDir[1]);
     exposure = lerp(1.24, 0.49, t);
