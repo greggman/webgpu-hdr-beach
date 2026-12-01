@@ -38,7 +38,7 @@ function warpCoord(
 
 export function createTerrainMesh(
   device: GPUDevice,
-  gridRes = 288,
+  gridRes = 512,
 ): TerrainMeshGpu {
   const vertsPerSide = gridRes + 1;
   const vertexCount = vertsPerSide * vertsPerSide;
@@ -48,10 +48,10 @@ export function createTerrainMesh(
   let vIdx = 0;
   for (let iz = 0; iz < vertsPerSide; iz++) {
     const tz = iz / gridRes;
-    const wz = warpCoord(tz, 0.0, TERRAIN_MIN_Z, TERRAIN_MAX_Z, 2.35);
+    const wz = warpCoord(tz, 0.0, TERRAIN_MIN_Z, TERRAIN_MAX_Z, 1.85);
     for (let ix = 0; ix < vertsPerSide; ix++) {
       const tx = ix / gridRes;
-      const wx = warpCoord(tx, 5.0, TERRAIN_MIN_X, TERRAIN_MAX_X, 2.25);
+      const wx = warpCoord(tx, 5.0, TERRAIN_MIN_X, TERRAIN_MAX_X, 1.8);
       positions[vIdx++] = wx;
       positions[vIdx++] = wz;
     }
@@ -66,13 +66,22 @@ export function createTerrainMesh(
       const b = a + 1;
       const c = a + vertsPerSide;
       const d = c + 1;
-      // Counter-clockwise when viewed from +Y
-      indices[iIdx++] = a;
-      indices[iIdx++] = c;
-      indices[iIdx++] = b;
-      indices[iIdx++] = b;
-      indices[iIdx++] = c;
-      indices[iIdx++] = d;
+      // Alternating checkerboard diagonals eliminate directional diagonal sawtooth stair-stepping on steep mountain cliffs!
+      if (((ix + iz) & 1) === 0) {
+        indices[iIdx++] = a;
+        indices[iIdx++] = c;
+        indices[iIdx++] = b;
+        indices[iIdx++] = b;
+        indices[iIdx++] = c;
+        indices[iIdx++] = d;
+      } else {
+        indices[iIdx++] = a;
+        indices[iIdx++] = c;
+        indices[iIdx++] = d;
+        indices[iIdx++] = a;
+        indices[iIdx++] = d;
+        indices[iIdx++] = b;
+      }
     }
   }
 

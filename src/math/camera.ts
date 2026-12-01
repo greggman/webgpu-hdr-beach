@@ -61,7 +61,7 @@ const STATIC_PRESETS: Record<
   // Distinct midday turquoise-lagoon vista: stepped closer to the sunlit coral cove
   // to showcase crystal shallow caustics, lacy surf, fractured basalt & volcanic peaks
   noon: {
-    eye: [14.8, 3.85, 11.0],
+    eye: [14.8, 4.0, 9.6],
     target: [-19.5, 3.6, -34.0],
     fovDeg: 49,
   },

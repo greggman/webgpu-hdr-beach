@@ -120,32 +120,38 @@ function volcanoPeak(
   const angle = Math.atan2(asymZ, asymX);
   const r = Math.sqrt(r2);
 
-  // Deeply carved radial Na Pali / Mount Otemanu cathedral arêtes & terraced basalt cliff ribs
-  const warp = (fbm2D(x * 0.0062 + 2.1, z * 0.0062 - 1.4, 3) - 0.5) * 0.68;
+  // Deeply carved radial Na Pali / Mount Otemanu basalt buttress arêtes & jagged craggy ridges!
+  const warp = (fbm2D(x * 0.0062 + 2.1, z * 0.0062 - 1.4, 3) - 0.5) * 0.72;
   const primaryArete = Math.abs(Math.sin((angle + warp) * 3.0 + cx * 0.013));
   const secondaryRills = Math.abs(
-    Math.sin((angle + warp * 1.35) * 8.0 + cx * 0.023),
+    Math.sin((angle + warp * 1.3) * 8.0 + cx * 0.023),
   );
-  const tertiaryFlutes = Math.abs(
-    Math.sin((angle + warp * 1.7) * 19.0 - r * 0.48),
+  const tertiaryRills = Math.abs(
+    Math.sin((angle + warp * 1.55) * 14.0 - r * 0.38),
   );
   const gullies =
-    0.66 +
-    0.2 * Math.pow(primaryArete, 0.72) * smoothstep(0.12, 0.52, r) +
-    0.11 * Math.pow(secondaryRills, 0.72) * smoothstep(0.14, 0.58, r) +
-    0.07 * Math.pow(tertiaryFlutes, 0.78) * smoothstep(0.18, 0.72, r);
+    0.6 +
+    0.25 * Math.pow(primaryArete, 0.68) * smoothstep(0.1, 0.48, r) +
+    0.13 * Math.pow(secondaryRills, 0.72) * smoothstep(0.14, 0.54, r) +
+    0.07 * Math.pow(tertiaryRills, 0.78) * smoothstep(0.2, 0.68, r);
 
-  const ridgeMacro = ridgedFbm2D(x * 0.0055 + 1.7, z * 0.0055 - 2.3, 5);
-  const ridgeDetail = ridgedFbm2D(x * 0.017 - 4.1, z * 0.017 + 3.7, 3);
-  // Broaden & carve volcanic basalt spires into jagged Na Pali / Mount Otemanu cathedral shoulders
-  // (smooth sub-Nyquist heightfield avoids triangle stair-stepping; fine basalt strata live in fragment shader!)
-  const rawProfile = Math.pow(envelope, 0.85);
-  const craggyCrown = rawProfile / (1.0 + 0.36 * rawProfile * rawProfile);
+  const ridgeMacro = ridgedFbm2D(x * 0.006 + 1.7, z * 0.006 - 2.3, 5);
+  const ridgeDetail = ridgedFbm2D(x * 0.0175 - 4.1, z * 0.0175 + 3.7, 3);
+  // Jagged craggy Mount Otemanu volcanic cathedral shoulders (neither smooth domes NOR pinched needles!)
+  const rawProfile = Math.pow(envelope, 0.82);
+  const craggyCrown = rawProfile / (1.0 + 0.42 * rawProfile * rawProfile);
+  const summitCarve =
+    1.0 -
+    0.16 *
+      smoothstep(0.55, 0.9, rawProfile) *
+      (0.35 + 0.65 * Math.sin(angle * 2.0 + warp * 2.0));
   const baseH =
     maxHeight *
+    1.08 *
     craggyCrown *
+    summitCarve *
     gullies *
-    (0.52 + 0.44 * ridgeMacro + 0.14 * ridgeDetail);
+    (0.46 + 0.46 * ridgeMacro + 0.2 * ridgeDetail);
   return Math.max(0, baseH);
 }
 

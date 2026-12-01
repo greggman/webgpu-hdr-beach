@@ -81,9 +81,10 @@ export function packFrameUniforms(
   out.set(cam.reflViewProj, 64);
 
   // Compute 2-cascade shadow matrices centered over the beach cove & distant mountains
+  // Allow true low-angle sunrise/golden-hour/sunset shadows (down to 0.10 elev) stretching cleanly across the sand!
   const safeLightDir: Vec3 = [
     tod.shadowLightDir[0],
-    Math.max(0.16, tod.shadowLightDir[1]),
+    Math.max(0.1, tod.shadowLightDir[1]),
     tod.shadowLightDir[2],
   ];
   // Cascade 0: razor-sharp 4096x4096 beach cove covering ALL palms, flowers, rocks & dry sand
@@ -92,7 +93,7 @@ export function packFrameUniforms(
     [-6.0, 2.0, 12.0],
     safeLightDir,
     84.0,
-    210.0,
+    260.0,
     shadowMapRes,
     tmpShadow0,
   );

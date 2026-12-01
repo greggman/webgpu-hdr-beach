@@ -139,30 +139,31 @@ fn cs_bake_weather(@builtin(global_invocation_id) id: vec3<u32>) {
   }
   let uv = (vec2<f32>(id.xy) + 0.5) / vec2<f32>(dims);
 
-  // Sweeping macro trade-wind cumulus banks & towering cauliflower shelves
+  // Multi-scale dramatic tropical sky hierarchy: hero towering cumulus congestus banks
+  // separated by sweeping open cobalt/violet sky corridors (period >= 2.0 so tileableNoise2D varies!)
   let warp = vec2<f32>(
     tileableNoise2D(uv + vec2<f32>(0.13, 0.41), 2.0),
     tileableNoise2D(uv + vec2<f32>(0.73, 0.19), 2.0)
-  ) * 0.24;
+  ) * 0.28;
 
-  let macroBank =
-    tileableNoise2D(uv + warp, 2.0) * 0.52 +
-    tileableNoise2D(uv + warp * 0.6, 4.0) * 0.30 +
-    tileableNoise2D(uv + warp * 0.3, 8.0) * 0.18;
+  let continentBank = tileableNoise2D(uv + warp * 0.8 + vec2<f32>(0.17, 0.31), 2.0);
+  let mediumBank = tileableNoise2D(uv + warp, 3.0);
+  let fineCell = tileableNoise2D(uv + warp * 0.5, 6.0);
+  let macroBank = continentBank * 0.50 + mediumBank * 0.32 + fineCell * 0.18;
 
-  // Substantial cohesive cloud formations (~46% sky coverage) with clear cerulean windows
-  let coverage = smoothstep(0.33, 0.70, macroBank);
-  // Taller billowing cumulus turrets in the heart of cloud banks
-  let cloudType = smoothstep(0.24, 0.76, tileableNoise2D(uv + vec2<f32>(0.42, 0.25), 3.0) * 0.58 + macroBank * 0.42);
-  // Smooth wind-sheared anisotropic fibrous cirrus wisps (ZERO closed contour rings / loops!)
-  let shearU = uv.x + 0.08 * tileableNoise2D(uv, 2.0);
+  // Cohesive dramatic cumulus banks (~42% sky coverage) with sweeping clear azure/starry sky corridors!
+  let coverage = smoothstep(0.35, 0.70, macroBank);
+  // Towering cauliflower cumulus congestus turrets inside big banks + wispy humilis fringes
+  let cloudType = smoothstep(0.20, 0.78, tileableNoise2D(uv + vec2<f32>(0.42, 0.25), 2.0) * 0.55 + continentBank * 0.45);
+  // Elongated wind-sheared high-altitude cirrus streaks (~9 km deck)
+  let shearU = uv.x + 0.10 * tileableNoise2D(uv, 2.0);
   let shearV = uv.y + 0.04 * tileableNoise2D(uv + vec2<f32>(0.37, 0.71), 2.0);
   let fbmStreak =
-    tileableNoise2D(vec2<f32>(shearU, shearV), 2.0) * 0.50 +
-    tileableNoise2D(vec2<f32>(shearU * 1.0, shearV * 4.0), 4.0) * 0.32 +
-    tileableNoise2D(vec2<f32>(shearU * 2.0, shearV * 8.0), 8.0) * 0.18;
-  let cirrusPatch = smoothstep(0.35, 0.78, tileableNoise2D(uv + vec2<f32>(0.15, 0.62), 2.0));
-  let cirrus = pow(clamp((fbmStreak - 0.44) / 0.44, 0.0, 1.0), 1.6) * cirrusPatch;
+    tileableNoise2D(vec2<f32>(shearU, shearV), 2.0) * 0.46 +
+    tileableNoise2D(vec2<f32>(shearU * 1.0, shearV * 4.0), 4.0) * 0.34 +
+    tileableNoise2D(vec2<f32>(shearU * 2.0, shearV * 8.0), 8.0) * 0.20;
+  let cirrusPatch = smoothstep(0.30, 0.74, tileableNoise2D(uv + vec2<f32>(0.15, 0.62), 2.0));
+  let cirrus = pow(clamp((fbmStreak - 0.40) / 0.46, 0.0, 1.0), 1.45) * cirrusPatch;
 
   textureStore(outWeather, vec2<i32>(id.xy), vec4<f32>(coverage, cloudType, cirrus, 1.0));
 }

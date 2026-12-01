@@ -235,10 +235,13 @@ fn fs_palm_frond(
   let tn = (normSss.xy * 2.0 - 1.0) * 0.36;
   let N = normalize(baseN + vec3<f32>(tn.x, tn.y * 0.35, tn.y));
 
-  // Natural tropical coconut-palm olive-emerald (NEVER artificial neon lime-green at sunset!)
-  let isDry = smoothstep(0.84, 0.92, in.params.w);
-  let greenTint = mix(vec3<f32>(0.58, 0.80, 0.46), vec3<f32>(0.88, 0.90, 0.48), clamp(in.params.w / 0.82, 0.0, 1.0));
-  let dryCol = vec3<f32>(0.20, 0.135, 0.055) * (0.75 + 0.5 * albedoAlpha.g * 3.0);
+  // Natural tropical coconut-palm emerald-olive + distinct sun-dried golden-ochre lower fronds & bright young heart spears!
+  let isDry = smoothstep(0.84, 0.90, in.params.w);
+  let isSpear = smoothstep(0.70, 0.78, in.params.w) * (1.0 - isDry);
+  let baseGreen = mix(vec3<f32>(0.54, 0.78, 0.44), vec3<f32>(0.86, 0.92, 0.48), clamp(in.params.w / 0.70, 0.0, 1.0));
+  let spearCol = vec3<f32>(1.15, 1.38, 0.42);
+  let greenTint = mix(baseGreen, spearCol, isSpear * 0.65);
+  let dryCol = vec3<f32>(0.34, 0.23, 0.085) * (0.72 + 0.52 * albedoAlpha.g * 3.0);
   let albedo = mix(albedoAlpha.rgb * greenTint, dryCol, isDry);
   let sssThickness = normSss.b * (1.0 - isDry * 0.65);
   let roughness = mix(normSss.a, 0.82, isDry);

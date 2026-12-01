@@ -115,19 +115,34 @@ export function createTropicalFlowersAndFoliage(
         const a = (s / radialSegs) * Math.PI * 2;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
-        // Longitudinal twisted bark fluting on driftwood logs (kills smooth rubber-hose look!)
+        // Longitudinal twisted bark fluting & ragged splintered ends on weathered driftwood!
         const flute =
           gnarl > 0
             ? 1.0 +
               gnarl *
-                (0.15 * Math.sin(a * 4.0 + t * 3.8 + phase) +
-                  0.08 * Math.cos(a * 7.0 - t * 2.6 + phase * 0.7))
+                (0.22 * Math.sin(a * 5.0 + t * 3.4 + phase) +
+                  0.12 * Math.cos(a * 9.0 - t * 2.2 + phase * 0.7) +
+                  0.07 * Math.sin(a * 14.0 + t * 6.0))
             : 1.0;
         const rHere = rad * flute;
         const nx = sideA[0] * ca + sideB[0] * sa;
         const ny = sideA[1] * ca + sideB[1] * sa;
         const nz = sideA[2] * ca + sideB[2] * sa;
-        ringPts.push([p[0] + nx * rHere, p[1] + ny * rHere, p[2] + nz * rHere]);
+        // Ragged broken wood splinter lengths at driftwood log ends (kills smooth cylinder cut caps!)
+        const isEnd = gnarl > 0 && (i === 0 || i === rings - 1);
+        const endSign = i === 0 ? -1 : 1;
+        const splinter = isEnd
+          ? endSign *
+            rad *
+            (0.45 +
+              0.75 * Math.pow(0.5 + 0.5 * Math.sin(a * 3.0 + phase + i), 1.6) +
+              0.35 * Math.cos(a * 7.0 - phase))
+          : 0.0;
+        ringPts.push([
+          p[0] + nx * rHere + tang[0] * splinter,
+          p[1] + ny * rHere + tang[1] * splinter,
+          p[2] + nz * rHere + tang[2] * splinter,
+        ]);
       }
       gridPos.push(ringPts);
     }
@@ -166,15 +181,29 @@ export function createTropicalFlowersAndFoliage(
         const n = vec3Normalize(vec3Cross(dS, dT));
         const bottomAo =
           gnarl > 0
-            ? lerp(0.42, 1.04, Math.max(0, n[1] * 0.5 + 0.5)) *
-              (0.86 + 0.14 * Math.sin(s * 2.3 + t * 5.0))
+            ? lerp(0.32, 1.08, Math.max(0, n[1] * 0.5 + 0.5)) *
+              (0.84 + 0.16 * Math.sin(s * 2.3 + t * 5.0))
             : ao;
         const cAo: Vec3 = [
           col[0] * bottomAo,
           col[1] * bottomAo,
           col[2] * bottomAo,
         ];
-        pushVert(curr, n, cAo, 0.0, rough, windTip * t * t, phase, 0.08);
+        // Encode real longitudinal driftwood UVs (u <= -2.0 triggers fibrous bark cracks & normal bump in flowers.wgsl!)
+        const uvU = gnarl > 0 ? -2.0 - t * 3.5 : -1.0;
+        const uvV = gnarl > 0 ? (s / radialSegs) * 2.0 - 1.0 : 0.0;
+        pushVert(
+          curr,
+          n,
+          cAo,
+          0.0,
+          gnarl > 0 ? 0.94 : rough,
+          windTip * t * t,
+          phase,
+          gnarl > 0 ? 0.02 : 0.08,
+          uvU,
+          uvV,
+        );
       }
     }
     const stride = radialSegs + 1;
@@ -782,6 +811,36 @@ export function createTropicalFlowersAndFoliage(
     }
     const phase = rng.range(0, 50);
 
+    // Organic ground-rooting leaf-litter & dried coastal grass mulch skirt hiding all sand-stalk junctions!
+    for (let m = 0; m < 16; m++) {
+      const ma = (m / 16) * Math.PI * 2 + rng.range(-0.25, 0.25);
+      const mr = rng.range(0.06, 0.36) * scale;
+      const mx = cx + Math.cos(ma) * mr;
+      const mz = cz + Math.sin(ma) * mr;
+      const mgy = sampleIslandHeight(mx, mz);
+      addBlade(
+        [mx, mgy - 0.015, mz],
+        ma + rng.range(-0.4, 0.4),
+        rng.range(0.06, 0.24),
+        rng.range(0.28, 0.56) * scale,
+        rng.range(0.045, 0.095) * scale,
+        0.58,
+        [0.14, 0.095, 0.045],
+        [0.24, 0.175, 0.085],
+        0.22,
+        0.84,
+        0.0,
+        0.05,
+        phase + m,
+        0.12,
+        4,
+        0.08,
+        false,
+        false,
+        true,
+      );
+    }
+
     // Lush spreading basal rosette hugging the sand around the clump roots
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2 + rng.range(-0.25, 0.25);
@@ -1105,19 +1164,19 @@ export function createTropicalFlowersAndFoliage(
       // Settle ~40% into dry coral sand so log sits heavily grounded!
       pts.push([wx, gy + radius * 0.24, wz]);
     }
-    // Sun-bleached weathered silver-tan coastal driftwood (distinct from dark basalt rocks!)
-    const bleachedA: Vec3 = [0.42, 0.37, 0.3];
-    const bleachedB: Vec3 = [0.3, 0.26, 0.21];
+    // Sun-bleached weathered silver-ivory top -> damp coastal umber-grey driftwood (ZERO glossy Play-Doh brown!)
+    const bleachedA: Vec3 = [0.5, 0.46, 0.4];
+    const bleachedB: Vec3 = [0.36, 0.32, 0.27];
     addWoodyTube(
       pts,
-      radius * 1.08,
-      radius * 0.42,
+      radius * 1.12,
+      radius * 0.58,
       bleachedA,
       bleachedB,
       0.0,
       phase,
-      10,
-      0.94,
+      12,
+      0.95,
       1.0,
     );
 
@@ -1473,15 +1532,17 @@ export function createTropicalFlowersAndFoliage(
   addCoralDebrisCluster(12.8, 9.2, 22);
   addCoralDebrisCluster(11.0, 8.0, 18);
   addCoralDebrisCluster(14.0, 9.8, 18);
-  addCoralDebrisCluster(15.2, 10.7, 14);
-  // Hero sun-bleached gnarled driftwood limbs angled cleanly across foreground hibiscus garden
-  // (pairs with full triplanar PBR fractured basalt cobbles in rock_generator.ts!)
-  addDriftwoodLog(12.9, 11.2, -0.34, 1.85, 0.068);
-  addDriftwoodLog(15.3, 11.4, -0.82, 1.55, 0.058);
-  // Extra lush coastal sea-oats & pinnate ferns weaving around the driftwood & triplanar basalt cobbles
+  addCoralDebrisCluster(15.2, 10.7, 16);
+  // Hero sun-bleached splintered gnarled driftwood limbs positioned cleanly clear of all basalt cobbles!
+  addDriftwoodLog(12.35, 10.85, -0.22, 1.75, 0.066);
+  addDriftwoodLog(14.95, 11.45, -0.58, 1.48, 0.056);
+  // Dense basal coastal ferns & arched sea-oats weaving organically around roots, driftwood & basalt cobbles
   addFernOrGrass(15.85, 10.95, false, 1.08);
   addFernOrGrass(13.45, 11.65, true, 1.06);
   addFernOrGrass(14.8, 11.75, false, 1.02);
+  addFernOrGrass(11.9, 9.5, true, 0.96);
+  addFernOrGrass(14.55, 8.15, true, 0.92);
+  addFernOrGrass(9.35, 7.75, false, 0.96);
   addGroundedWoodyShrub(23.2, 10.8, 1.5, 1.15, 0, false);
   addGroundedWoodyShrub(25.2, 8.8, 1.32, 1.02, 2, false);
 
@@ -1502,10 +1563,10 @@ export function createTropicalFlowersAndFoliage(
   addGroundedWoodyShrub(6.8, 10.6, 1.42, 1.1, 2, false);
   addFernOrGrass(-1.0, 8.2, true, 1.12);
 
-  // 4. Gnarled Weathered Bleached Driftwood Logs on Upper Coral Sand Berm (clear of sunset lens!)
-  addDriftwoodLog(12.8, 7.4, 0.36, 2.5, 0.125);
-  addDriftwoodLog(-6.8, 5.6, -0.35, 3.2, 0.145);
-  addDriftwoodLog(-12.2, 8.4, 0.65, 2.4, 0.12);
+  // 4. Gnarled Weathered Bleached Driftwood Logs on Upper Coral Sand Berm (clear of sunset & noon edges!)
+  addDriftwoodLog(12.8, 7.4, 0.36, 2.3, 0.115);
+  addDriftwoodLog(-9.6, 10.4, -0.35, 3.0, 0.135);
+  addDriftwoodLog(-13.8, 9.8, 0.65, 2.4, 0.115);
 
   // 5. Scattered Fallen Waxy Plumerias Resting Flush Beside Shrub Roots (never isolated on bare sand!)
   for (let i = 0; i < 16; i++) {
@@ -1543,29 +1604,30 @@ export function createTropicalFlowersAndFoliage(
   }
 
   // 7. Dense Coastal Scrub & Sea-Grape Mantle Clothing BOTH Headlands & Backshore!
-  // 7A. Dedicated dense left-hillside & left-headland mantle behind left boulders
-  for (let i = 0; i < 82; i++) {
-    const x = rng.range(-88, -16);
-    const z = shorelineZ(x) + rng.range(3.5, 26.0);
+  // 7A. Dedicated dense left-hillside & left-headland mantle behind left boulders (kills bare green slope in 02/03!)
+  for (let i = 0; i < 120; i++) {
+    const x = rng.range(-88, -15);
+    const z = shorelineZ(x) + rng.range(3.0, 28.0);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 1.15 || gy > 16.0) continue;
-    addCoastalJungleScrub(x, z, rng.range(1.7, 3.2), rng.range(1.4, 2.6));
+    if (gy < 1.1 || gy > 17.0) continue;
+    addCoastalJungleScrub(x, z, rng.range(1.8, 3.4), rng.range(1.5, 2.8));
   }
-  for (let i = 0; i < 54; i++) {
-    const x = rng.range(-125, -42);
-    const z = rng.range(-36, 14);
+  for (let i = 0; i < 64; i++) {
+    const x = rng.range(-125, -36);
+    const z = rng.range(-36, 18);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 1.25 || gy > 18.0) continue;
+    if (gy < 1.2 || gy > 19.0) continue;
     addCoastalJungleScrub(x, z, rng.range(2.2, 3.8), rng.range(1.6, 3.0));
   }
-  // 7B. Dedicated sunrise right-headland coastal scrub & rugged treeline (clothes bald ridge under sun!)
-  for (let i = 0; i < 62; i++) {
-    const x = rng.range(34, 136);
-    const z = rng.range(-64, 18);
+  // 7B. Dedicated sunrise right-headland lush coastal jungle understory (clothes slope beneath sunrise palms!)
+  for (let i = 0; i < 105; i++) {
+    const x = rng.range(24, 136);
+    const z = rng.range(-64, 24);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 1.5 || gy > 17.0) continue;
+    if (gy < 1.25 || gy > 18.0) continue;
     if (Math.hypot(x - 36.0, z - 28.0) < 16.0) continue;
-    addCoastalJungleScrub(x, z, rng.range(1.8, 3.4), rng.range(1.4, 2.6));
+    if (Math.hypot(x - 22.5, z - 8.2) < 5.5) continue;
+    addCoastalJungleScrub(x, z, rng.range(1.8, 3.4), rng.range(1.4, 2.7));
   }
   // 7C. Deep behind-beach feathered jungle ferns & scrub
   for (let i = 0; i < 140; i++) {

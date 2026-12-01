@@ -193,21 +193,22 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let barnacleSpeck = exp(-pow((wp.y - 0.36) / 0.16, 2.0)) * smoothstep(0.72, 0.90, rMicro.r);
   albedo = mix(albedo, vec3<f32>(0.36, 0.35, 0.31), barnacleSpeck * 0.42);
 
-  // Zone 1: Glossy jet-black wet volcanic intertidal collar (0.0..0.64m above sea level!)
-  let wetBand = 1.0 - smoothstep(0.08, 0.64 + rMacro.r * 0.22, wp.y);
-  albedo *= mix(1.0, 0.30, wetBand);
+  // Zone 1: Glossy jet-black wet volcanic intertidal collar (0.0..0.85m above sea level — unmistakable ocean spray sheen!)
+  let wetBand = 1.0 - smoothstep(0.14, 0.86 + rMacro.r * 0.26, wp.y);
+  albedo *= mix(1.0, 0.24, wetBand);
 
-  // Soft coral-sand drift apron blending dry boulder skirts seamlessly into beach sand (ZERO hard seams!)
+  // Tight coral-sand drift micro-skirt strictly along bottom 0..4cm contact seam
+  // (NEVER paints over the tops of small 15-25cm foreground basalt cobbles in 07-flowers-closeup!)
   let terrainUv = clamp((wp.xz - frame.terrainBounds.xy) * frame.terrainBounds.z, vec2<f32>(0.001), vec2<f32>(0.999));
   let groundY = textureSampleLevel(heightfieldTex, clampSampler, terrainUv, 0.0).r;
   let heightAboveSand = max(0.0, wp.y - groundY);
-  let sandApron = (1.0 - smoothstep(0.01, 0.18 + rMed.r * 0.08, heightAboveSand)) * smoothstep(0.06, 0.45, baseN.y) * (1.0 - wetBand * 0.85);
-  albedo = mix(albedo, vec3<f32>(0.48, 0.43, 0.36), sandApron * 0.78);
-  let contactAo = mix(0.42, 1.0, smoothstep(0.0, 0.28, heightAboveSand));
+  let sandApron = (1.0 - smoothstep(0.0, 0.036 + rMicro.r * 0.022, heightAboveSand)) * smoothstep(0.0, 0.55, 1.0 - baseN.y) * (1.0 - wetBand * 0.85);
+  albedo = mix(albedo, vec3<f32>(0.42, 0.37, 0.31), sandApron * 0.62);
+  let contactAo = mix(0.34, 1.0, smoothstep(0.0, 0.22, heightAboveSand));
 
-  // Crisp dry volcanic basalt (0.76-0.96) vs mirror-wet tidal black rock (0.09)
-  let dryRough = clamp(0.78 + (rMed.b - 0.5) * 0.26 + lichenMask * 0.10 + sandApron * 0.14, 0.68, 0.96);
-  let roughness = mix(dryRough, 0.09, wetBand);
+  // Crisp dry volcanic basalt (0.74-0.95) vs mirror-wet glossy black intertidal rock (0.075)
+  let dryRough = clamp(0.76 + (rMed.b - 0.5) * 0.26 + lichenMask * 0.10, 0.68, 0.96);
+  let roughness = mix(dryRough, 0.075, wetBand);
   let ndv = max(0.001, dot(N, V));
   let f0 = vec3<f32>(0.038);
 
@@ -257,11 +258,12 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let envRaw = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb;
   let envPeak = max(envRaw.r, max(envRaw.g, envRaw.b));
   let envSpec = select(envRaw, envRaw * (3.0 / envPeak), envPeak > 3.0);
-  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.2) * mix(0.16, 0.86, wetBand) * contactAo * grazingSafe;
-  // Crisp cool silver-blue moonlight rim on wet/damp coastal rocks at night (sculpts dark silhouettes!)
-  let nightRim = frame.moonColorNight.rgb * pow(1.0 - ndv, 3.6) * mix(0.006, 0.038, wetBand) * night * contactAo;
+  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.0) * mix(0.18, 1.25, wetBand) * contactAo * grazingSafe;
+  // Crisp cool silver-blue moonlight rim & subtle ambient lift on night coastal rocks (sculpts silhouettes cleanly!)
+  let nightRim = frame.moonColorNight.rgb * pow(1.0 - ndv, 3.2) * mix(0.014, 0.055, wetBand) * night * contactAo;
+  let nightFloor = vec3<f32>(0.0022, 0.0036, 0.0062) * (0.45 + 0.55 * creviceAo) * night * contactAo;
 
-  var color = direct + diffIbl + specIbl + nightRim;
+  var color = direct + diffIbl + specIbl + nightRim + nightFloor;
   color = applyNightPurkinje(color, night);
 
   // Atmospheric aerial perspective

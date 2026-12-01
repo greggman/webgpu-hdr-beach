@@ -167,25 +167,25 @@ fn volcanoPeak(
   let angle = atan2(asymZ, asymX);
   let r = sqrt(r2);
 
-  let warp = (fbm2D(vec2<f32>(x * 0.0062 + 2.1, z * 0.0062 - 1.4), 3) - 0.5) * 0.68;
+  let warp = (fbm2D(vec2<f32>(x * 0.0062 + 2.1, z * 0.0062 - 1.4), 3) - 0.5) * 0.72;
   let primaryArete = abs(sin((angle + warp) * 3.0 + cx * 0.013));
-  let secondaryRills = abs(sin((angle + warp * 1.35) * 8.0 + cx * 0.023));
-  let tertiaryFlutes = abs(sin((angle + warp * 1.7) * 19.0 - r * 0.48));
+  let secondaryRills = abs(sin((angle + warp * 1.30) * 8.0 + cx * 0.023));
+  let tertiaryRills = abs(sin((angle + warp * 1.55) * 14.0 - r * 0.38));
   let gullies =
-    0.66 +
-    0.20 * pow(primaryArete, 0.72) * smoothstep(0.12, 0.52, r) +
-    0.11 * pow(secondaryRills, 0.72) * smoothstep(0.14, 0.58, r) +
-    0.07 * pow(tertiaryFlutes, 0.78) * smoothstep(0.18, 0.72, r);
+    0.60 +
+    0.25 * pow(primaryArete, 0.68) * smoothstep(0.10, 0.48, r) +
+    0.13 * pow(secondaryRills, 0.72) * smoothstep(0.14, 0.54, r) +
+    0.07 * pow(tertiaryRills, 0.78) * smoothstep(0.20, 0.68, r);
 
-  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0055 + 1.7, z * 0.0055 - 2.3), 5);
-  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.022 - 4.1, z * 0.022 + 3.7), 3);
-  let ridgeCrag = ridgedFbm2D(vec2<f32>(x * 0.045 + 6.2, z * 0.045 - 5.1), 3);
-  let rawProfile = pow(envelope, 0.85);
-  let craggyCrown = rawProfile / (1.0 + 0.36 * rawProfile * rawProfile);
-  let baseH = maxHeight * craggyCrown * gullies * (0.50 + 0.44 * ridgeMacro + 0.16 * ridgeDetail + 0.08 * ridgeCrag);
-  let cliffStep = sin(baseH * 0.075 + ridgeMacro * 3.6) * 4.2 * smoothstep(24.0, 140.0, baseH);
+  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0060 + 1.7, z * 0.0060 - 2.3), 5);
+  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.0175 - 4.1, z * 0.0175 + 3.7), 3);
+  // Jagged craggy Mount Otemanu volcanic cathedral shoulders (ZERO smooth domes AND ZERO heightfield stair-steps!)
+  let rawProfile = pow(envelope, 0.82);
+  let craggyCrown = rawProfile / (1.0 + 0.42 * rawProfile * rawProfile);
+  let summitCarve = 1.0 - 0.16 * smoothstep(0.55, 0.90, rawProfile) * (0.35 + 0.65 * sin(angle * 2.0 + warp * 2.0));
+  let baseH = maxHeight * 1.08 * craggyCrown * summitCarve * gullies * (0.46 + 0.46 * ridgeMacro + 0.20 * ridgeDetail);
 
-  return max(0.0, baseH + cliffStep);
+  return max(0.0, baseH);
 }
 
 fn evalIslandHeight(x: f32, z: f32) -> f32 {
@@ -266,14 +266,15 @@ fn sandHeight(uv: vec2<f32>) -> f32 {
   let warp = vec2<f32>(
     tileFbm2D(uv + vec2<f32>(0.21, 0.67), 4.0, 3),
     tileFbm2D(uv + vec2<f32>(0.63, 0.14), 4.0, 3)
-  ) * 0.18;
-  // Cross-warped oblique wind-blown beach ripples (ZERO shoreline-parallel contour striping in sunset!)
-  let phase1 = fract(uv.y * 5.0 + uv.x * 2.0 + warp.x * 4.8 + warp.y * 2.2);
-  let r1 = pow(sin(phase1 * 3.14159265), 1.45) * (0.65 + 0.35 * smoothstep(0.0, 0.72, phase1));
-  let r2 = sin((uv.x * 4.0 - uv.y * 3.0 + warp.y * 5.2) * 6.2831853) * 0.5 + 0.5;
-  let grainMed = tileFbm2D(uv, 28.0, 4);
-  let grainFine = tileNoise2D(uv, 96.0) * 0.6 + tileNoise2D(uv + vec2<f32>(0.13, 0.41), 160.0) * 0.4;
-  return r1 * 0.42 + r2 * 0.12 + grainMed * 0.22 + grainFine * 0.24;
+  ) * 0.24;
+  // Subtle organic multi-angle wind-blown sand undulations + crisp granular coral sand micro-relief
+  // (ZERO stretched corduroy stripes in 05-sunset, rich tactile sand grain in 03-noon & 07-closeup!)
+  let r1 = sin((uv.y * 3.0 + uv.x * 2.0 + warp.x * 4.5) * 6.2831853) * 0.5 + 0.5;
+  let r2 = sin((uv.x * 3.0 - uv.y * 2.0 + warp.y * 4.2) * 6.2831853) * 0.5 + 0.5;
+  let mound = tileFbm2D(uv + warp * 0.6, 8.0, 4);
+  let grainMed = tileFbm2D(uv, 32.0, 4);
+  let grainFine = tileNoise2D(uv, 112.0) * 0.55 + tileNoise2D(uv + vec2<f32>(0.13, 0.41), 192.0) * 0.45;
+  return r1 * 0.14 + r2 * 0.10 + mound * 0.24 + grainMed * 0.24 + grainFine * 0.28;
 }
 
 @compute @workgroup_size(8, 8, 1)
@@ -342,17 +343,19 @@ fn cs_bake_foam(@builtin(global_invocation_id) id: vec3<u32>) {
     tileFbm2D(uv + vec2<f32>(0.8, 0.6), 5.0, 4)
   ) * 0.16;
 
-  // Fine turbulent aerated foam clusters & crisp multi-scale micro-bubble lace
-  let vMacro = tileVoronoi2D(uv + warp, 9.0);
-  let vMid = tileVoronoi2D(uv + warp * 0.75 + vec2<f32>(0.37, 0.19), 18.0);
+  // Fine turbulent aerated foam clusters & crisp multi-scale cellular bubble webbing (reticulated lace!)
+  let vMacro = tileVoronoi2D(uv + warp, 10.0);
+  let vMid = tileVoronoi2D(uv + warp * 0.75 + vec2<f32>(0.37, 0.19), 22.0);
+  let vMicro = tileVoronoi2D(uv - warp * 0.4 + vec2<f32>(0.19, 0.71), 40.0);
 
-  let laceMacro = 1.0 - smoothstep(0.03, 0.20, vMacro.y);
-  let laceMid = 1.0 - smoothstep(0.025, 0.18, vMid.y);
+  let laceMacro = 1.0 - smoothstep(0.015, 0.13, vMacro.y);
+  let laceMid = 1.0 - smoothstep(0.015, 0.14, vMid.y);
+  let laceMicro = 1.0 - smoothstep(0.02, 0.18, vMicro.y);
   let smoothCloud = tileFbm2D(uv + warp * 1.2, 7.0, 4);
-  let fineBubbles = tileFbm2D(uv - warp * 0.5, 22.0, 3);
+  let fineBubbles = tileFbm2D(uv - warp * 0.5, 28.0, 3);
 
-  let lacy = clamp((laceMacro * 0.60 + laceMid * 0.60) * smoothstep(0.16, 0.70, smoothCloud), 0.0, 1.0);
-  let froth = smoothstep(0.20, 0.72, smoothCloud * 0.55 + fineBubbles * 0.30 + lacy * 0.52);
+  let lacy = clamp((laceMacro * 0.52 + laceMid * 0.54 + laceMicro * 0.38) * smoothstep(0.14, 0.66, smoothCloud), 0.0, 1.0);
+  let froth = smoothstep(0.18, 0.68, smoothCloud * 0.46 + fineBubbles * 0.30 + lacy * 0.68);
   textureStore(outU8A, vec2<i32>(id.xy), vec4<f32>(lacy, froth, smoothCloud, 1.0));
 }
 
