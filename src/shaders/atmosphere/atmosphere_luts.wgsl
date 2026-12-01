@@ -28,13 +28,13 @@ const EARTH_RADIUS_KM: f32 = 6360.0;
 const ATMOS_RADIUS_KM: f32 = 6460.0;
 const CAMERA_ALT_KM: f32 = 0.15;
 
-// Rich South Pacific marine atmosphere: crisp deep Caribbean cerulean Rayleigh zenith,
-// clean clear tropical air (low Mie dust haze at noon), and strong Ozone Chappuis band
-// for vibrant cobalt-violet / crimson-coral / fiery tangerine twilight skies.
-const RAYLEIGH_SCAT: vec3<f32> = vec3<f32>(4.45e-3, 12.2e-3, 38.5e-3);
-const MIE_SCAT: f32 = 1.65e-3;
-const MIE_ABS: f32 = 1.85e-3;
-const OZONE_ABS: vec3<f32> = vec3<f32>(1.45e-3, 3.05e-3, 0.080e-3);
+// Vibrant South Pacific marine atmosphere: dazzling tropical azure Rayleigh sky,
+// crystal-clean marine air at noon, and rich Ozone Chappuis band for dramatic
+// violet-cobalt / crimson-coral / fiery tangerine sunsets & sunrises.
+const RAYLEIGH_SCAT: vec3<f32> = vec3<f32>(3.95e-3, 12.6e-3, 42.0e-3);
+const MIE_SCAT: f32 = 1.45e-3;
+const MIE_ABS: f32 = 1.65e-3;
+const OZONE_ABS: vec3<f32> = vec3<f32>(1.50e-3, 3.10e-3, 0.075e-3);
 
 const RAYLEIGH_H: f32 = 8.0;
 const MIE_H: f32 = 1.25;
@@ -247,8 +247,8 @@ fn cs_sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
   var T = vec3<f32>(1.0);
   var L = vec3<f32>(0.0);
 
-  // Calibrated solar irradiance for dazzling Bora Bora cerulean noon & rich golden sunset
-  let solarIrradiance = vec3<f32>(19.5, 19.2, 19.6);
+  // Calibrated solar irradiance for dazzling tropical azure noon & luminous golden sunset
+  let solarIrradiance = vec3<f32>(21.5, 21.8, 22.8);
 
   for (var i = 0; i < steps; i++) {
     let t0 = f32(i) / f32(steps);

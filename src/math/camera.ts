@@ -58,12 +58,12 @@ const STATIC_PRESETS: Record<
     target: [32.0, 5.2, -26.0],
     fovDeg: 50,
   },
-  // Midday postcard vista: slightly higher along the dune for maximum turquoise
-  // lagoon depth, crisp dappled palm shadows, and lush foreground framing
+  // Midday postcard vista: elevated along the dune so lush hibiscus shrubs artfully
+  // frame the lower-left third while opening up the turquoise lagoon & white swash surf!
   noon: {
-    eye: [16.8, 2.95, 12.6],
-    target: [-13.5, 4.4, -36.0],
-    fovDeg: 50,
+    eye: [18.8, 3.55, 12.2],
+    target: [-14.5, 4.4, -36.0],
+    fovDeg: 49,
   },
   // Sunset vista positioned further toward the water edge so the blazing HDR sun
   // streams golden light directly over the waves, scalloped wet sand & volcanic spire

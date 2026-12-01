@@ -184,21 +184,23 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
     smoothstep(0.50, 0.82, rMed.a);
   albedo = mix(albedo, vec3<f32>(0.10, 0.125, 0.068), lichenMask * 0.48);
 
-  // Clean glossy wet intertidal splash band near sea level (albedo x0.45, smooth rough 0.22)
-  let wetBand = 1.0 - smoothstep(0.12, 0.72 + rMacro.r * 0.25, wp.y);
-  albedo *= mix(1.0, 0.45, wetBand);
+  // Pronounced dark glossy wet intertidal splash band + subtle sea-algae crevices near sea level
+  let wetBand = 1.0 - smoothstep(0.08, 0.62 + rMacro.r * 0.24, wp.y);
+  let algaeMask = wetBand * (1.0 - rMed.g) * 0.45;
+  albedo = mix(albedo, vec3<f32>(0.022, 0.048, 0.030), algaeMask);
+  albedo *= mix(1.0, 0.40, wetBand);
 
   // Fine coral-sand drift nestled organically at rock base & upward crevices + dark contact AO
   let terrainUv = clamp((wp.xz - frame.terrainBounds.xy) * frame.terrainBounds.z, vec2<f32>(0.001), vec2<f32>(0.999));
   let groundY = textureSampleLevel(heightfieldTex, clampSampler, terrainUv, 0.0).r;
   let heightAboveSand = max(0.0, wp.y - groundY);
-  let sandGroundMask = (1.0 - smoothstep(0.02, 0.24, heightAboveSand)) * smoothstep(0.28, 0.72, baseN.y) * (1.0 - wetBand);
-  albedo = mix(albedo, vec3<f32>(0.48, 0.43, 0.36), sandGroundMask * 0.58);
-  let contactAo = mix(0.45, 1.0, smoothstep(0.0, 0.32, heightAboveSand));
+  let sandGroundMask = (1.0 - smoothstep(0.02, 0.22, heightAboveSand)) * smoothstep(0.28, 0.72, baseN.y) * (1.0 - wetBand);
+  albedo = mix(albedo, vec3<f32>(0.54, 0.49, 0.42), sandGroundMask * 0.55);
+  let contactAo = mix(0.45, 1.0, smoothstep(0.0, 0.30, heightAboveSand));
 
-  // Matte weathered dry basalt (0.78-0.96) vs clean wet tidal rock (0.22)
+  // Matte weathered dry basalt (0.78-0.96) vs glossy wet tidal splash zone (0.18)
   let dryRough = clamp(0.80 + (rMed.b - 0.5) * 0.24 + lichenMask * 0.10, 0.72, 0.96);
-  let roughness = mix(dryRough, 0.22, wetBand);
+  let roughness = mix(dryRough, 0.18, wetBand);
   let ndv = max(0.001, dot(N, V));
   let f0 = vec3<f32>(0.036);
 
@@ -233,8 +235,11 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let skyUp = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, vec3<f32>(2.4));
   let skyH = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb, vec3<f32>(2.4));
   let skyIrrad = mix(skyH, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let sandBounce = vec3<f32>(0.26, 0.23, 0.18) * (sunInt * 0.032 + 0.005) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
-  let diffIbl = albedo * (skyIrrad * 0.22 + sandBounce) * creviceAo * contactAo;
+  // Subtle warm ocean/sky fill during golden hour/sunset preserves sculptural basalt facet relief
+  // instead of crushing foreground rocks into featureless black!
+  let sunsetFill = mix(0.22, 0.38, frame.exposureParams.y);
+  let sandBounce = vec3<f32>(0.30, 0.24, 0.18) * (sunInt * 0.036 + 0.008) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
+  let diffIbl = albedo * (skyIrrad * sunsetFill + sandBounce) * creviceAo * contactAo;
 
   let R = reflect(-V, N);
   let reflDir = normalize(vec3<f32>(R.x, max(0.04, R.y), R.z));

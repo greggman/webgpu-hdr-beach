@@ -259,8 +259,8 @@ export class TerrainPass {
         format: 'depth32float',
         depthWriteEnabled: true,
         depthCompare: 'less',
-        depthBias: 2,
-        depthBiasSlopeScale: 1.5,
+        depthBias: 4,
+        depthBiasSlopeScale: 3.0,
       },
     });
 
@@ -277,8 +277,8 @@ export class TerrainPass {
         format: 'depth32float',
         depthWriteEnabled: true,
         depthCompare: 'less',
-        depthBias: 2,
-        depthBiasSlopeScale: 1.5,
+        depthBias: 4,
+        depthBiasSlopeScale: 3.0,
       },
     });
 

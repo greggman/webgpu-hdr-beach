@@ -69,10 +69,10 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
     lerp(0.06, 0.92, Math.pow(airMass, 1.12)),
   ];
 
-  // Strong physical direct solar illuminance gives crisp 6:1 sunlit-to-cool-shadow
-  // tropical contrast and genuine >2.0..25+ HDR ocean glints even at morning & noon!
+  // Strong physical direct solar illuminance gives crisp 7:1 sunlit-to-cool-shadow
+  // tropical contrast and genuine >2.0..35+ HDR ocean glints even at morning & noon!
   const sunIntensity =
-    dayFactor * lerp(5.4, 12.2, smoothstep(0.015, 0.42, sunDir[1]));
+    dayFactor * lerp(6.2, 14.5, smoothstep(0.015, 0.42, sunDir[1]));
 
   // Cool silvery moonlight
   const moonUp = smoothstep(-0.02, 0.12, moonDir[1]);
@@ -83,22 +83,22 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
   const shadowLightDir = useMoonShadow ? moonDir : sunDir;
 
   // Calibrated EV exposure curve:
-  // Noon/Morning ~0.48 keeps sunlit coral sand luminous (~0.62-0.88) while unlocking
-  // genuine >1.5-20+ HDR headroom in cumulus crests, surf highlights & ocean glints;
-  // Golden hour & sunset sit at ~0.62 for fiery tangerine-coral drama & rich dark silhouettes;
-  // Night stays at ~1.92 for deep sapphire starry skies and crisp moonlit ocean glitter.
-  let exposure = 0.48;
+  // Noon/Morning ~0.55 keeps sunlit white coral sand radiant (~0.78-0.96 SDR!) while
+  // sunlit cumulus tops (1.3-2.6) and ocean sun glints (3-45+) own 100% of HDR headroom!
+  // Golden hour & sunset sit at ~0.58 for fiery copper-gold drama & rich dark silhouettes;
+  // Night stays at ~1.92 for velvety midnight indigo and sparkling moonlit surf.
+  let exposure = 0.55;
   if (sunDir[1] > 0.3) {
-    exposure = 0.48;
+    exposure = 0.55;
   } else if (sunDir[1] > 0.03) {
     const t = smoothstep(0.03, 0.3, sunDir[1]);
-    exposure = lerp(0.62, 0.48, t);
+    exposure = lerp(0.58, 0.55, t);
   } else if (sunDir[1] > -0.1) {
     const t = smoothstep(-0.1, 0.03, sunDir[1]);
-    exposure = lerp(1.32, 0.62, t);
+    exposure = lerp(1.3, 0.58, t);
   } else {
     const t = smoothstep(-0.26, -0.1, sunDir[1]);
-    exposure = lerp(1.92, 1.32, t);
+    exposure = lerp(1.92, 1.3, t);
   }
 
   const starAngle = (hours / 24) * Math.PI * 2 * 0.5;

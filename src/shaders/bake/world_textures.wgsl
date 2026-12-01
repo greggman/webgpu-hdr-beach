@@ -332,35 +332,34 @@ fn cs_bake_foam(@builtin(global_invocation_id) id: vec3<u32>) {
   }
   let uv = (vec2<f32>(id.xy) + 0.5) / vec2<f32>(dims);
   let warp = vec2<f32>(
-    tileFbm2D(uv + vec2<f32>(0.3, 0.1), 4.0, 3),
-    tileFbm2D(uv + vec2<f32>(0.8, 0.6), 4.0, 3)
-  ) * 0.09;
+    tileFbm2D(uv + vec2<f32>(0.3, 0.1), 5.0, 4),
+    tileFbm2D(uv + vec2<f32>(0.8, 0.6), 5.0, 4)
+  ) * 0.16;
 
-  // Two clean organic cellular lace scales (never high-frequency salt-and-pepper)
-  let vMacro = tileVoronoi2D(uv + warp, 5.0);
-  let vMid = tileVoronoi2D(uv + warp * 0.65 + vec2<f32>(0.37, 0.19), 11.0);
+  // Fine turbulent aerated foam clusters & micro-bubble lace (NO giant tiled spiderwebs!)
+  let vMacro = tileVoronoi2D(uv + warp, 9.0);
+  let vMid = tileVoronoi2D(uv + warp * 0.75 + vec2<f32>(0.37, 0.19), 18.0);
 
-  let laceMacro = 1.0 - smoothstep(0.04, 0.19, vMacro.y);
-  let laceMid = 1.0 - smoothstep(0.03, 0.17, vMid.y);
-  let smoothCloud = tileFbm2D(uv + warp, 6.0, 4);
+  let laceMacro = 1.0 - smoothstep(0.03, 0.16, vMacro.y);
+  let laceMid = 1.0 - smoothstep(0.025, 0.15, vMid.y);
+  let smoothCloud = tileFbm2D(uv + warp * 1.2, 7.0, 4);
+  let fineBubbles = tileFbm2D(uv - warp * 0.5, 22.0, 3);
 
-  // Clean webbed bubble strands with smooth clear-water holes in cell interiors
-  let lacy = clamp(laceMacro * 0.72 + laceMid * 0.45 * smoothstep(0.25, 0.75, smoothCloud), 0.0, 1.0);
-  let froth = smoothstep(0.32, 0.78, smoothCloud * 0.65 + lacy * 0.55);
+  let lacy = clamp((laceMacro * 0.55 + laceMid * 0.55) * smoothstep(0.22, 0.76, smoothCloud), 0.0, 1.0);
+  let froth = smoothstep(0.28, 0.78, smoothCloud * 0.55 + fineBubbles * 0.30 + lacy * 0.45);
   textureStore(outU8A, vec2<i32>(id.xy), vec4<f32>(lacy, froth, smoothCloud, 1.0));
 }
 
 // ---------------------------------------------------------------------------
-// 5. Refined Weathered Coconut Palm Bark (smooth ring scars, zero sawtooth)
+// 5. Weathered Sun-Bleached Coconut Palm Bark (crisp annular leaf-scar rings)
 // ---------------------------------------------------------------------------
 fn barkHeight(uv: vec2<f32>) -> f32 {
-  let warp = tileFbm2D(uv, 4.0, 3) * 0.065;
-  // Subtle organic weathered silvery-brown coconut leaf-scars (ZERO stark zebra stripes!)
-  let ringPhase = fract(uv.y * 14.0 + warp * 3.8);
-  let ringScar = smoothstep(0.0, 0.32, ringPhase) * smoothstep(1.0, 0.40, ringPhase);
+  let warp = tileFbm2D(uv, 4.0, 3) * 0.055;
+  let ringPhase = fract(uv.y * 16.0 + warp * 3.2);
+  let ringScar = smoothstep(0.0, 0.24, ringPhase) * smoothstep(1.0, 0.34, ringPhase);
   let fibers = tileFbm2D(vec2<f32>(uv.x * 3.0, uv.y * 0.35), 16.0, 4);
   let fine = tileFbm2D(uv, 36.0, 3);
-  return clamp(ringScar * 0.24 + fibers * 0.50 + fine * 0.26, 0.0, 1.0);
+  return clamp(ringScar * 0.36 + fibers * 0.42 + fine * 0.22, 0.0, 1.0);
 }
 
 @compute @workgroup_size(8, 8, 1)

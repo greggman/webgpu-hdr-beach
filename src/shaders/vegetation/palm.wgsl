@@ -145,11 +145,11 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
   let matType = in.params.z;
   let cVar = in.params.w;
 
-  // Weathered coastal driftwood silvery-tan coconut bark + darker rooted base collar!
-  let barkDark = vec3<f32>(0.075, 0.065, 0.056);
-  let barkLight = mix(vec3<f32>(0.21, 0.185, 0.155), vec3<f32>(0.27, 0.235, 0.20), cVar);
-  var albedo = mix(barkDark, barkLight, barkSample.b * 0.55 + barkSample.a * 0.45);
-  var roughness = 0.90 - barkSample.b * 0.08;
+  // Sun-bleached pale warm-grey/tan weathered coconut bark with crisp annular leaf-scar rings!
+  let barkDark = vec3<f32>(0.115, 0.102, 0.088);
+  let barkLight = mix(vec3<f32>(0.29, 0.26, 0.225), vec3<f32>(0.36, 0.325, 0.285), cVar);
+  var albedo = mix(barkDark, barkLight, barkSample.b * 0.62 + barkSample.a * 0.38);
+  var roughness = 0.86 - barkSample.b * 0.08;
   var rootAo = 1.0;
 
   if (matType > 1.5) {
@@ -228,10 +228,10 @@ fn fs_palm_frond(
   let tn = (normSss.xy * 2.0 - 1.0) * 0.36;
   let N = normalize(baseN + vec3<f32>(tn.x, tn.y * 0.35, tn.y));
 
-  // Rich natural emerald-olive variety + dried golden-brown lower fronds (params.w > 0.86)
+  // Natural tropical coconut-palm olive-emerald (NEVER artificial neon lime-green at sunset!)
   let isDry = smoothstep(0.84, 0.92, in.params.w);
-  let greenTint = mix(vec3<f32>(0.62, 0.88, 0.56), vec3<f32>(0.96, 1.02, 0.62), clamp(in.params.w / 0.82, 0.0, 1.0));
-  let dryCol = vec3<f32>(0.21, 0.135, 0.052) * (0.75 + 0.5 * albedoAlpha.g * 3.0);
+  let greenTint = mix(vec3<f32>(0.58, 0.80, 0.46), vec3<f32>(0.88, 0.90, 0.48), clamp(in.params.w / 0.82, 0.0, 1.0));
+  let dryCol = vec3<f32>(0.20, 0.135, 0.055) * (0.75 + 0.5 * albedoAlpha.g * 3.0);
   let albedo = mix(albedoAlpha.rgb * greenTint, dryCol, isDry);
   let sssThickness = normSss.b * (1.0 - isDry * 0.65);
   let roughness = mix(normSss.a, 0.82, isDry);
@@ -241,23 +241,25 @@ fn fs_palm_frond(
   let sunInt = frame.sunColorInt.w;
   let moonInt = frame.moonDirInt.w;
   let night = frame.moonColorNight.w;
+  let golden = frame.exposureParams.y;
   let shadow = sampleShadow(wp, baseN);
 
   var direct = vec3<f32>(0.0);
   if (sunInt > 0.001) {
     let rawNdl = dot(N, sunDir);
-    let wrapNdl = clamp((rawNdl + 0.20) / 1.20, 0.0, 1.0);
+    let wrapNdl = clamp((rawNdl + 0.18) / 1.18, 0.0, 1.0);
     let H = normalize(V + sunDir);
-    let spec = pow(max(0.0, dot(N, H)), 56.0) * (1.0 - roughness) * 0.11 * max(0.0, rawNdl);
+    let spec = pow(max(0.0, dot(N, H)), 56.0) * (1.0 - roughness) * 0.09 * max(0.0, rawNdl);
 
-    // Radiant golden-amber backlit leaflet translucency (glows magically at sunrise/sunset!)
-    let backAlign = pow(clamp(dot(V, -normalize(sunDir + N * 0.22)), 0.0, 1.0), 3.0);
-    let sssCol = albedo * vec3<f32>(2.15, 2.30, 0.42);
-    let sssBoost = mix(1.5, 2.8, frame.exposureParams.y);
-    let sss = sssCol * (backAlign * sssBoost + max(0.0, -rawNdl) * 0.20) * sssThickness;
+    // Warm golden-amber backlit olive translucency at sunrise/sunset (kills midday neon lime-green!)
+    let backAlign = pow(clamp(dot(V, -normalize(sunDir + N * 0.22)), 0.0, 1.0), 3.4);
+    let sssWarmTint = mix(vec3<f32>(1.25, 1.48, 0.30), vec3<f32>(2.40, 0.92, 0.14), golden);
+    let sssCol = albedo * sssWarmTint;
+    let sss = sssCol * (backAlign * 1.15 + max(0.0, -rawNdl) * 0.14) * sssThickness;
 
-    let effShadow = mix(0.14, 1.0, shadow);
-    direct += ((albedo / PI) * wrapNdl + vec3<f32>(spec) + sss) * frame.sunColorInt.rgb * sunInt * effShadow;
+    let effShadow = mix(0.10, 1.0, shadow);
+    direct += ((albedo / PI) * wrapNdl + vec3<f32>(spec)) * frame.sunColorInt.rgb * sunInt * effShadow;
+    direct += sss * frame.sunColorInt.rgb * sunInt * shadow;
   }
 
   if (moonInt > 0.001) {

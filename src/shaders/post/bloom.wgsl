@@ -73,8 +73,9 @@ fn fs_bloom_prefilter(in: VsOut) -> @location(0) vec4<f32> {
   // Apply physical camera exposure BEFORE bloom thresholding so bloom &
   // postBloomHdrTex operate in consistent display-referred linear HDR units (1.0 = SDR white)
   let expVal = frame.exposureParams.x;
-  let thresh = mix(1.05, 0.85, frame.moonColorNight.w);
-  let knee = 0.42;
+  // Tighter optical threshold (~1.45 day / 1.05 night) prevents milky wash over clouds/palms!
+  let thresh = mix(1.45, 1.05, frame.moonColorNight.w);
+  let knee = 0.45;
 
   let a = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-2.0, 2.0) * ts, 0.0).rgb * expVal, thresh, knee);
   let b = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(0.0, 2.0) * ts, 0.0).rgb * expVal, thresh, knee);
@@ -180,8 +181,8 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
   let scene = textureSampleLevel(srcTex, linearSampler, in.uv, 0.0).rgb * frame.exposureParams.x;
   let bloom = textureSampleLevel(bloomTex, linearSampler, in.uv, 0.0).rgb;
 
-  // Crisp refined optical bloom wrapping softly over backlit palms & glittering HDR wave peaks
-  let bloomStrength = mix(0.052, 0.088, frame.exposureParams.y);
+  // Crisp refined optical bloom wrapping cleanly over sun, moon & glittering HDR wave peaks
+  let bloomStrength = mix(0.044, 0.068, frame.exposureParams.y);
   var color = scene + bloom * bloomStrength;
 
   // Delicate screen-space volumetric crepuscular sun shafts during golden hour / sunrise / sunset
