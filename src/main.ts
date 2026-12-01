@@ -10,6 +10,9 @@ import {ResourceAuditStats} from './core/resource_utils';
 import {BeachCamera, CameraPresetId} from './math/camera';
 import {AtmospherePass} from './passes/atmosphere_pass';
 import {PresentPass} from './passes/present_pass';
+import {ShadowMapResources} from './passes/shadow_pass';
+import {TerrainPass} from './passes/terrain_pass';
+import {ProceduralWorldTextures} from './procedural/textures_gpu';
 import {
   FRAME_UNIFORM_BYTES,
   FRAME_UNIFORM_FLOATS,
@@ -159,6 +162,17 @@ async function bootstrap(): Promise<void> {
     4,
     'depth32float',
   );
+  const worldTextures = new ProceduralWorldTextures(device, pipelineCache);
+  const shadows = new ShadowMapResources(device);
+  const terrainPass = new TerrainPass(
+    device,
+    pipelineCache,
+    frameUniformBuffer,
+    worldTextures,
+    atmospherePass,
+    shadows,
+    4,
+  );
 
   let msaaColorTex: GPUTexture | null = null;
   let msaaColorView: GPUTextureView | null = null;
@@ -248,12 +262,14 @@ async function bootstrap(): Promise<void> {
   // Wait for all async pipelines to finish compiling before startup bakes
   await pipelineCache.waitAll();
 
-  // Execute one-time startup GPU procedural bakes (cloud 3D noise + Hillaire LUTs)
+  // Execute one-time startup GPU procedural bakes (cloud 3D noise, Hillaire LUTs,
+  // island heightfield, sand/rock/foam/palm PBR textures)
   {
     const bakeEncoder = device.createCommandEncoder({
       label: 'startup-procedural-bake-encoder',
     });
     atmospherePass.encodeStartupBakes(bakeEncoder, pipelineCache);
+    worldTextures.encodeStartupBakes(bakeEncoder, pipelineCache);
     device.queue.submit([bakeEncoder.finish()]);
   }
 
@@ -318,6 +334,22 @@ async function bootstrap(): Promise<void> {
     // Update dynamic Hillaire Sky-View & Sky+Cloud Reflection LUTs on GPU
     atmospherePass.encodePerFrameLuts(encoder, pipelineCache);
 
+    // 2-Cascade Directional Shadow Map passes
+    for (let c = 0; c < 2; c++) {
+      const shadowPass = encoder.beginRenderPass({
+        label: `csm-shadow-cascade-${c}-render-pass`,
+        colorAttachments: [],
+        depthStencilAttachment: {
+          view: shadows.layerViews[c],
+          depthLoadOp: 'clear',
+          depthStoreOp: 'store',
+          depthClearValue: 1.0,
+        },
+      });
+      terrainPass.encodeShadowCascade(shadowPass, pipelineCache, c as 0 | 1);
+      shadowPass.end();
+    }
+
     const scenePass = encoder.beginRenderPass({
       label: 'main-scene-msaa-render-pass',
       colorAttachments: [
@@ -336,6 +368,7 @@ async function bootstrap(): Promise<void> {
         depthClearValue: 1.0,
       },
     });
+    terrainPass.encodeMainInPass(scenePass, pipelineCache, false);
     atmospherePass.encodeSkyDomeInPass(scenePass, pipelineCache);
     scenePass.end();
 

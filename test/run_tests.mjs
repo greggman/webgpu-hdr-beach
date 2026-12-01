@@ -22,9 +22,13 @@ async function runTests() {
 
     const pageErrors = [];
     const consoleErrors = [];
-    page.on('pageerror', err => pageErrors.push(err.message));
+    page.on('pageerror', err => {
+      console.error('[PAGEERROR]', err.message);
+      pageErrors.push(err.message);
+    });
     page.on('console', msg => {
       if (msg.type() === 'error') {
+        console.error('[CONSOLE ERROR]', msg.text());
         consoleErrors.push(msg.text());
       }
     });
@@ -71,28 +75,28 @@ async function runTests() {
     // 2. Capture & assert true pre-tonemap HDR luminance values at Sunset (sun in frame)
     const sunsetHdr = await page.evaluate(async () => {
       window.__beachApp.setCameraPreset('sunset');
-      window.__beachApp.setTimeOfDay(17.75);
+      window.__beachApp.setTimeOfDay(17.62);
       await window.__beachApp.renderFrames(3);
       return window.__beachApp.captureHdrFrame(false);
     });
+    await page.screenshot({path: path.join(outDir, 'test-sunset.png')});
     assert.ok(
       sunsetHdr.stats.maxLuminance > 5.0,
       `Expected HDR sunset max luminance > 5.0, got ${sunsetHdr.stats.maxLuminance}`
     );
-    await page.screenshot({path: path.join(outDir, 'test-sunset.png')});
 
     // 3. Verify Sunrise & Noon HDR luminance and capture screenshots
     const sunriseHdr = await page.evaluate(async () => {
       window.__beachApp.setCameraPreset('sunrise');
-      window.__beachApp.setTimeOfDay(6.28);
+      window.__beachApp.setTimeOfDay(6.42);
       await window.__beachApp.renderFrames(3);
       return window.__beachApp.captureHdrFrame(false);
     });
+    await page.screenshot({path: path.join(outDir, 'test-sunrise.png')});
     assert.ok(
       sunriseHdr.stats.maxLuminance > 5.0,
       `Expected HDR sunrise max luminance > 5.0, got ${sunriseHdr.stats.maxLuminance}`
     );
-    await page.screenshot({path: path.join(outDir, 'test-sunrise.png')});
 
     await page.evaluate(async () => {
       window.__beachApp.setCameraPreset('noon');

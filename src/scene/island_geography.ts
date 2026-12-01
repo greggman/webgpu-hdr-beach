@@ -67,34 +67,31 @@ export function sampleIslandHeight(x: number, z: number): number {
   }
 
   // 2. Framing rocky headlands on left (-X) and far right (+X) sides of cove
+  //    (smoothly blended with zero hard threshold discontinuities)
   const leftHeadland =
-    Math.exp(-((x + 68) * (x + 68)) / 1800 - ((z + 32) * (z + 32)) / 1500) *
-    18.5;
+    Math.exp(-((x + 92) * (x + 92)) / 2200 - ((z + 18) * (z + 18)) / 1800) *
+    11.5;
   const rightHeadland =
-    Math.exp(-((x - 95) * (x - 95)) / 2400 - ((z + 44) * (z + 44)) / 1800) *
-    15.0;
-
-  if (leftHeadland > 0.05 || rightHeadland > 0.05) {
-    const rockyNoise = 0.68 + 0.52 * ridgedFbm2D(x * 0.045, z * 0.045, 4);
-    h = Math.max(h, (leftHeadland + rightHeadland) * rockyNoise - 2.2);
+    Math.exp(-((x - 108) * (x - 108)) / 2600 - ((z + 36) * (z + 36)) / 2000) *
+    10.0;
+  const headlandTotal = leftHeadland + rightHeadland;
+  if (headlandTotal > 0.001) {
+    const rockyNoise = 0.72 + 0.48 * ridgedFbm2D(x * 0.045, z * 0.045, 4);
+    h += headlandTotal * rockyNoise;
   }
 
   // 3. Dramatic background volcanic peaks across the bay (Bora Bora / Kauai feel)
-  // Peak A: Hero spire on the West-Southwest left-center third
-  const p1 = volcanoPeak(x, z, -360, -540, 225, 200, 325);
-  // Peak B: Serrated twin ridge further West
-  const p2 = volcanoPeak(x, z, -590, -470, 240, 210, 245);
-  // Peak C: Dramatic mid-distance sea ridge across the bay (keeps center-right open for sun!)
-  const p3 = volcanoPeak(x, z, -125, -780, 210, 175, 205);
-  // Peak D: Distant misty eastern volcanic headland (leaves wide sunrise ocean gap!)
-  const p4 = volcanoPeak(x, z, 430, -820, 250, 205, 195);
-  // Peak E: Low green tropical volcanic ridge behind the inland beach
-  const p5 = volcanoPeak(x, z, -240, 170, 240, 140, 95);
+  //    Smoothly masked away from the foreground beach cove (r < 120m) so the
+  //    white coral sand beach stays cleanly sculpted.
+  const coveMask = smoothstep(95, 220, Math.hypot(x, z));
+  const p1 = volcanoPeak(x, z, -340, -560, 215, 195, 345);
+  const p2 = volcanoPeak(x, z, -595, -490, 235, 205, 255);
+  const p3 = volcanoPeak(x, z, -110, -790, 205, 175, 215);
+  const p4 = volcanoPeak(x, z, 445, -830, 240, 195, 200);
+  const p5 = volcanoPeak(x, z, -240, 220, 180, 90, 82);
 
-  const peaks = Math.max(p1, p2, p3, p4, p5);
-  if (peaks > 0.1) {
-    h = Math.max(h, peaks - 6.0);
-  }
+  const peaks = Math.max(p1, p2, p3, p4, p5) * coveMask;
+  h += peaks;
 
   return h;
 }
@@ -111,10 +108,10 @@ function volcanoPeak(
   const dx = (x - cx) / rx;
   const dz = (z - cz) / rz;
   const r2 = dx * dx + dz * dz;
-  if (r2 > 4.2) {
+  if (r2 > 7.5) {
     return 0;
   }
-  const envelope = Math.exp(-r2 * 1.15);
+  const envelope = Math.exp(-r2 * 1.12) * smoothstep(7.5, 4.5, r2);
   // Radial volcanic fluted ridges (Na Pali / Bora Bora eroded buttresses)
   const angle = Math.atan2(dz, dx);
   const r = Math.sqrt(r2);
@@ -124,7 +121,7 @@ function volcanoPeak(
       Math.sin(angle * 7.0 + r * 3.8 + cx * 0.01) *
       smoothstep(0.08, 0.55, r);
   const ridge = ridgedFbm2D(x * 0.0058 + 1.7, z * 0.0058 - 2.3, 5);
-  const sharpProfile = Math.pow(envelope, 0.82);
+  const sharpProfile = Math.pow(envelope, 0.85);
   return maxHeight * sharpProfile * flute * (0.58 + 0.62 * ridge);
 }
 

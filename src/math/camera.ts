@@ -251,10 +251,17 @@ export class BeachCamera {
   update(hours: number, elapsedSec: number, aspect: number): CameraMatrices {
     const pose = this.evaluatePose(hours, elapsedSec);
 
+    const groundY = sampleIslandHeight(pose.eye[0], pose.eye[2]);
+    const position: Vec3 = [
+      pose.eye[0],
+      Math.max(pose.eye[1], groundY + 1.35),
+      pose.eye[2],
+    ];
+
     // Apply optional interactive user orbit offsets around view direction
-    const dx = pose.target[0] - pose.eye[0];
-    const dy = pose.target[1] - pose.eye[1];
-    const dz = pose.target[2] - pose.eye[2];
+    const dx = pose.target[0] - position[0];
+    const dy = pose.target[1] - position[1];
+    const dz = pose.target[2] - position[2];
     const horiz = Math.hypot(dx, dz) || 1;
     const baseYaw = Math.atan2(dx, dz);
     const basePitch = Math.atan2(dy, horiz);
@@ -264,11 +271,10 @@ export class BeachCamera {
     const dist = Math.hypot(dx, dy, dz) * this.userDistanceScale;
 
     const target: Vec3 = [
-      pose.eye[0] + Math.sin(yaw) * Math.cos(pitch) * dist,
-      pose.eye[1] + Math.sin(pitch) * dist,
-      pose.eye[2] + Math.cos(yaw) * Math.cos(pitch) * dist,
+      position[0] + Math.sin(yaw) * Math.cos(pitch) * dist,
+      position[1] + Math.sin(pitch) * dist,
+      position[2] + Math.cos(yaw) * Math.cos(pitch) * dist,
     ];
-    const position: Vec3 = [...pose.eye];
 
     const fovYRad = (pose.fovDeg * Math.PI) / 180;
     const near = 0.2;
