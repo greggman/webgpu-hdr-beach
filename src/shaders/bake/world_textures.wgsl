@@ -178,11 +178,14 @@ fn volcanoPeak(
     0.07 * pow(tertiaryFlutes, 0.78) * smoothstep(0.18, 0.72, r);
 
   let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0055 + 1.7, z * 0.0055 - 2.3), 5);
-  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.021 - 4.1, z * 0.021 + 3.7), 3);
-  let rawProfile = pow(envelope, 0.86);
-  let craggyCrown = rawProfile / (1.0 + 0.34 * rawProfile * rawProfile);
+  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.022 - 4.1, z * 0.022 + 3.7), 3);
+  let ridgeCrag = ridgedFbm2D(vec2<f32>(x * 0.045 + 6.2, z * 0.045 - 5.1), 3);
+  let rawProfile = pow(envelope, 0.85);
+  let craggyCrown = rawProfile / (1.0 + 0.36 * rawProfile * rawProfile);
+  let baseH = maxHeight * craggyCrown * gullies * (0.50 + 0.44 * ridgeMacro + 0.16 * ridgeDetail + 0.08 * ridgeCrag);
+  let cliffStep = sin(baseH * 0.075 + ridgeMacro * 3.6) * 4.2 * smoothstep(24.0, 140.0, baseH);
 
-  return maxHeight * craggyCrown * gullies * (0.52 + 0.48 * ridgeMacro + 0.18 * ridgeDetail);
+  return max(0.0, baseH + cliffStep);
 }
 
 fn evalIslandHeight(x: f32, z: f32) -> f32 {
@@ -264,13 +267,13 @@ fn sandHeight(uv: vec2<f32>) -> f32 {
     tileFbm2D(uv + vec2<f32>(0.21, 0.67), 4.0, 3),
     tileFbm2D(uv + vec2<f32>(0.63, 0.14), 4.0, 3)
   ) * 0.18;
-  // Crisp asymmetric wind-blown beach ripples + tangible fine coral/quartz sand grain!
-  let phase1 = fract(uv.y * 7.0 + warp.x * 5.0);
+  // Cross-warped oblique wind-blown beach ripples (ZERO shoreline-parallel contour striping in sunset!)
+  let phase1 = fract(uv.y * 5.0 + uv.x * 2.0 + warp.x * 4.8 + warp.y * 2.2);
   let r1 = pow(sin(phase1 * 3.14159265), 1.45) * (0.65 + 0.35 * smoothstep(0.0, 0.72, phase1));
-  let r2 = sin((uv.x * 4.0 + uv.y * 5.0 + warp.y * 5.0) * 6.2831853) * 0.5 + 0.5;
+  let r2 = sin((uv.x * 4.0 - uv.y * 3.0 + warp.y * 5.2) * 6.2831853) * 0.5 + 0.5;
   let grainMed = tileFbm2D(uv, 28.0, 4);
   let grainFine = tileNoise2D(uv, 96.0) * 0.6 + tileNoise2D(uv + vec2<f32>(0.13, 0.41), 160.0) * 0.4;
-  return r1 * 0.38 + r2 * 0.12 + grainMed * 0.24 + grainFine * 0.26;
+  return r1 * 0.42 + r2 * 0.12 + grainMed * 0.22 + grainFine * 0.24;
 }
 
 @compute @workgroup_size(8, 8, 1)
@@ -409,22 +412,22 @@ fn cs_bake_palm_frond(@builtin(global_invocation_id) id: vec3<u32>) {
     smoothstep(0.03, 0.20, u) *
     pow(clamp(1.0 - max(0.0, (u - 0.28) / 0.72), 0.0, 1.0), 0.50);
 
-  // Organic wind-tousled palm leaflets (34 fuller pairs with varied sweep angles & natural tips -> ZERO rigid comb look!)
-  let baseSweep = absV * mix(0.11, 0.26, u) + absV * absV * 0.11;
-  let approxIdx = floor((u - baseSweep) * 34.0);
+  // Organic fuller wind-swept coconut leaflets (28 wider lush pairs with curled natural tips -> ZERO thin stiff comb look!)
+  let baseSweep = absV * mix(0.14, 0.30, u) + absV * absV * 0.14;
+  let approxIdx = floor((u - baseSweep) * 28.0);
   let rndPre = hash22(vec2<f32>(approxIdx, side * 7.3 + 3.1));
-  let sweep = baseSweep + (rndPre.x - 0.5) * 0.035 * absV;
-  let leafCoord = (u - sweep) * 34.0 + select(0.0, 0.42, side < 0.0);
+  let sweep = baseSweep + (rndPre.x - 0.5) * 0.048 * absV;
+  let leafCoord = (u - sweep) * 28.0 + select(0.0, 0.42, side < 0.0);
   let leafIdx = floor(leafCoord);
   let leafLocal = fract(leafCoord) - 0.5;
 
   let rnd = hash22(vec2<f32>(leafIdx, side * 7.3 + 3.1));
   let leafMaxV = envelope * (0.76 + 0.30 * rnd.x);
   // Occasional natural wind-split gaps break mechanical regularity
-  let missingGap = smoothstep(0.04, 0.08, rnd.y);
+  let missingGap = smoothstep(0.045, 0.09, rnd.y);
 
   let alongLeaf = clamp((absV - rachisHalfW * 0.45) / max(0.02, leafMaxV - rachisHalfW * 0.45), 0.0, 1.2);
-  let halfLeafWidth = mix(0.44, 0.035, pow(clamp(alongLeaf, 0.0, 1.0), 1.25)) * smoothstep(0.0, 0.04, alongLeaf);
+  let halfLeafWidth = mix(0.47, 0.04, pow(clamp(alongLeaf, 0.0, 1.0), 1.32)) * smoothstep(0.0, 0.04, alongLeaf);
   let leafEdgeDist = abs(leafLocal) - halfLeafWidth;
   let leafAlpha =
     smoothstep(0.09, -0.07, leafEdgeDist) *

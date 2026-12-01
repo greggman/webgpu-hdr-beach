@@ -184,40 +184,41 @@ fn fs_flower(
   let tbnWeight = select(0.0, detailFade, validTbn && tLen > 1e-5 && bLen > 1e-5);
 
   if (isLeaf || isFern) {
-    // Bold, unmistakable tropical leaf venation: recessed central midrib + quilted pinnate lateral veins!
-    let midrib = exp(-absV * 18.0) * smoothstep(1.0, 0.06, u);
-    let veinPhase = (u * 1.15 - absV * 0.50) * 38.0;
-    let latVein = pow(max(0.0, sin(veinPhase)), 5.0) * smoothstep(0.04, 0.18, absV) * smoothstep(0.98, 0.15, absV);
-    let fineNet = sin(u * 95.0) * sin(absV * 55.0) * 0.5 + 0.5;
-    // Strong quilted lamina pillow normal relief between lateral veins!
-    let midSlope = sign(v) * exp(-absV * 13.0) * 0.48;
-    let veinSlope = cos(veinPhase) * 0.34 * smoothstep(0.04, 0.22, absV);
-    nPerturb = (surfT * veinSlope * 0.72 + surfB * (midSlope + veinSlope * 0.92)) * tbnWeight;
+    // Organic curving pinnate tropical leaf venation (smooth curved lateral veins, NOT harsh straight V-stripes!)
+    let midrib = exp(-absV * 19.0) * smoothstep(1.0, 0.06, u);
+    let curvedArc = u * 1.15 - pow(absV, 1.38) * 0.54;
+    let veinPhase = curvedArc * 30.0 + sin(u * 6.0) * 0.6;
+    let latVein = pow(max(0.0, sin(veinPhase)), 4.0) * smoothstep(0.05, 0.22, absV) * smoothstep(0.96, 0.16, absV);
+    let fineNet = sin(u * 85.0) * sin(absV * 48.0) * 0.5 + 0.5;
+    // Soft natural quilted lamina pillow relief between curving veins!
+    let midSlope = sign(v) * exp(-absV * 14.0) * 0.34;
+    let veinSlope = cos(veinPhase) * 0.20 * smoothstep(0.05, 0.24, absV);
+    nPerturb = (surfT * veinSlope * 0.65 + surfB * (midSlope + veinSlope * 0.85)) * tbnWeight;
 
-    // Vivid botanical chlorophyll contrast: bright sunlit chartreuse veins vs rich dark waxy lamina pillows!
-    let macroVar = 0.86 + 0.16 * sin(wp.x * 2.7 - wp.z * 3.1 + wp.y * 4.3);
-    let veinCol = albedo * vec3<f32>(1.75, 2.20, 0.85) + vec3<f32>(0.014, 0.038, 0.005);
-    albedo = albedo * macroVar * mix(0.80, 1.06, fineNet * 0.35 + (1.0 - absV) * 0.35);
-    albedo = mix(albedo, veinCol, clamp(midrib * 0.72 + latVein * 0.58, 0.0, 0.82));
-    // Slick glossy waxy hibiscus cuticle (0.18-0.28) on curved lamina, slightly satin along veins!
-    roughness = clamp(roughness - (1.0 - latVein) * 0.08 + midrib * 0.10, 0.17, 0.52);
+    // Rich botanical chlorophyll modulation: warm sunlit chartreuse veins & lush waxy emerald lamina!
+    let macroVar = 0.85 + 0.18 * sin(wp.x * 2.7 - wp.z * 3.1 + wp.y * 4.3);
+    let veinCol = albedo * vec3<f32>(1.55, 1.85, 0.82) + vec3<f32>(0.010, 0.028, 0.004);
+    albedo = albedo * macroVar * mix(0.84, 1.06, fineNet * 0.30 + (1.0 - absV) * 0.30);
+    albedo = mix(albedo, veinCol, clamp(midrib * 0.55 + latVein * 0.38, 0.0, 0.68));
+    // Slick glossy waxy hibiscus cuticle (0.18-0.30) on curved lamina
+    roughness = clamp(roughness - (1.0 - latVein) * 0.08 + midrib * 0.08, 0.18, 0.52);
   } else if (isPetal) {
-    // True radial silk pleats fanning out from deep velvet hibiscus throat (u=0, v=0)!
+    // Delicate tissue-silk radial hibiscus striations (soft ruffled silk, NOT rigid pleated cones!)
     let fanAng = atan2(v * 0.85, u + 0.22);
-    let radRib = sin(fanAng * 30.0 + u * 2.2);
-    let silkMicro = sin(fanAng * 76.0 - u * 5.0);
-    let ribGrad = (cos(fanAng * 30.0 + u * 2.2) * 0.32 + silkMicro * 0.08) * tbnWeight;
-    nPerturb = surfB * ribGrad + surfT * (ribGrad * 0.28);
-    // Deep velvety ruby/plum throat -> vivid saturated silky mid-petal -> luminous thin ruffled outer edge!
-    let throatVelvet = smoothstep(0.0, 0.38, u);
-    let rimLighten = smoothstep(0.60, 1.0, u);
-    albedo = albedo * mix(0.28, 1.08, throatVelvet) * (0.91 + 0.10 * radRib);
-    albedo = mix(albedo, min(albedo * 1.18 + vec3<f32>(0.02), vec3<f32>(0.78)), rimLighten * 0.30);
-    roughness = clamp(roughness + (1.0 - throatVelvet) * 0.22, 0.30, 0.72);
+    let radRib = sin(fanAng * 26.0 + u * 2.0);
+    let silkMicro = sin(fanAng * 72.0 - u * 4.5);
+    let ribGrad = (cos(fanAng * 26.0 + u * 2.0) * 0.15 + silkMicro * 0.04) * tbnWeight;
+    nPerturb = surfB * ribGrad + surfT * (ribGrad * 0.22);
+    // Deep velvety dark ruby/burgundy throat -> lush translucent ruffled silk margin!
+    let throatVelvet = smoothstep(0.0, 0.40, u);
+    let rimLighten = smoothstep(0.58, 1.0, u);
+    albedo = albedo * mix(0.24, 1.08, throatVelvet) * (0.94 + 0.06 * radRib);
+    albedo = mix(albedo, min(albedo * 1.22 + vec3<f32>(0.024), vec3<f32>(0.80)), rimLighten * 0.34);
+    roughness = clamp(roughness + (1.0 - throatVelvet) * 0.24, 0.32, 0.74);
   } else {
-    // Organic gnarled driftwood bark grain & craggy volcanic/coral micro-pitting
-    let grain = 0.80 + 0.20 * sin(wp.x * 26.0 + wp.y * 42.0 + wp.z * 31.0);
-    let micro = 0.90 + 0.10 * cos(wp.x * 78.0 - wp.z * 64.0 + wp.y * 55.0);
+    // Organic weathered driftwood bark cracks & fractured basalt micro-pitting
+    let grain = 0.76 + 0.24 * sin(wp.x * 24.0 + wp.y * 40.0 + wp.z * 28.0);
+    let micro = 0.88 + 0.12 * cos(wp.x * 74.0 - wp.z * 62.0 + wp.y * 52.0);
     albedo *= grain * micro;
   }
 
@@ -235,33 +236,35 @@ fn fs_flower(
   var direct = vec3<f32>(0.0);
   if (sunInt > 0.001) {
     let rawNdl = dot(N, sunDir);
-    let wrapNdl = clamp((rawNdl + 0.14) / 1.14, 0.0, 1.0);
+    // In backlit golden hour / sunset, remove artificial wrap front-lighting so shadow-facing
+    // blooms drop naturally into deep twilight silhouette matching the volcanic rocks beside them!
+    let wrapAmt = mix(0.14, 0.015, golden);
+    let wrapNdl = clamp((rawNdl + wrapAmt) / (1.0 + wrapAmt), 0.0, 1.0);
     let H = normalize(V + sunDir);
     let ndh = max(0.0, dot(N, H));
     // Crisp saturated waxy tropical leaf cuticle specular (gleaming sunlit glints, NEVER dusty grey wash!)
-    let coatRough = select(max(0.16, roughness), max(0.30, roughness), isPetal);
+    let coatRough = select(max(0.18, roughness), max(0.32, roughness), isPetal);
     let a = coatRough * coatRough;
     let a2 = a * a;
     let dDenom = ndh * ndh * (a2 - 1.0) + 1.0;
     let ggxD = a2 / max(1e-5, PI * dDenom * dDenom);
     let fresH = 0.045 + 0.955 * pow(1.0 - max(0.0, dot(V, H)), 5.0);
-    let coatScale = select(0.42, 0.11, isPetal);
+    let coatScale = select(0.45, 0.12, isPetal);
     let spec = min(ggxD * fresH * sheen * coatScale, 3.2) * max(0.0, rawNdl);
 
-    // Vivid, energy-conserving backlit translucent SSS (stained-glass emerald leaves & ruby/gold petals!)
+    // Energy-conserving backlit translucent SSS strictly on thin sun-grazing edges & outer petal rims!
     let sunAbove = smoothstep(0.015, 0.14, sunDir.y);
     let backDir = normalize(sunDir + N * 0.24);
-    let backGlow = pow(clamp(dot(V, -backDir), 0.0, 1.0), 2.8);
-    let sssWarm = mix(vec3<f32>(1.25, 1.55, 0.55), vec3<f32>(2.15, 1.18, 0.28), golden);
-    // Thin outer petal & leaf margins transmit more sunlit glow than thick basal midribs!
-    let thinEdge = select(0.55 + 0.45 * absV, 0.45 + 0.55 * smoothstep(0.2, 1.0, u), isPetal);
-    let sss = (albedo / PI) * sssWarm * (backGlow * 1.15 + max(0.0, -rawNdl) * 0.28) * sssWeight * thinEdge * sunAbove;
+    let backGlow = pow(clamp(dot(V, -backDir), 0.0, 1.0), 3.4);
+    let sssWarm = mix(vec3<f32>(1.28, 1.60, 0.52), vec3<f32>(1.95, 0.98, 0.22), golden);
+    let thinEdge = select(0.42 + 0.58 * absV, smoothstep(0.32, 1.0, u), isPetal);
+    let sss = (albedo / PI) * sssWarm * (backGlow * 0.88 + max(0.0, -rawNdl) * 0.16) * sssWeight * thinEdge * sunAbove;
 
-    // Deep golden-hour backlighting cohesion: front-facing shadowed leaves drop cleanly into shadow!
-    let effShadow = mix(0.03, 1.0, shadow);
+    // Backlit twilight attenuation on foreground flowers harmonizes exposure seamlessly with dark rocks!
+    let goldenBackDim = mix(1.0, 0.38, golden * smoothstep(0.05, 0.72, dot(V, -sunDir)));
+    let effShadow = mix(0.025, 1.0, shadow) * goldenBackDim;
     direct += ((albedo / PI) * wrapNdl + vec3<f32>(spec)) * frame.sunColorInt.rgb * sunInt * effShadow;
-    // Allow backlit golden rim light on exposed sun-kissed canopy tops & edges (shadow-gated against dark hollows!)
-    let sssGate = smoothstep(0.18, 0.72, shadow);
+    let sssGate = smoothstep(0.24, 0.78, shadow) * mix(1.0, 0.72, golden);
     direct += sss * frame.sunColorInt.rgb * sunInt * sssGate;
   }
 

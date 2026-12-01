@@ -251,21 +251,24 @@ fn sampleCloudDensity(pos: vec3<f32>, heightFrac: f32, cheap: bool) -> f32 {
   let fbm = baseNoise.g * 0.625 + baseNoise.b * 0.25 + baseNoise.a * 0.125;
   var d = baseNoise.r * 0.66 + fbm * 0.40;
 
-  // Remap by weather coverage for cohesive billowing cumulus shelves with crisp sculpted edges
-  let threshold = mix(0.68, 0.24, coverage);
+  // Remap by weather coverage for cohesive ~42% sculpted trade-wind cumulus islands floating in dazzling azure sky!
+  let threshold = mix(0.77, 0.38, coverage);
   d = clamp((d - threshold) / max(0.15, 1.0 - threshold), 0.0, 1.0) * heightGrad;
 
   if (!cheap && d > 0.00001) {
-    let detailUvw = fract(p * 0.00128 + vec3<f32>(0.0, -frame.cameraPosTime.w * 0.0014, 0.0));
+    let detailUvw = fract(p * 0.00118 + vec3<f32>(0.0, -frame.cameraPosTime.w * 0.0014, 0.0));
     let detail = textureSampleLevel(cloudDetailTex, repeatSampler, detailUvw, 0.0);
-    let detailFbm = detail.r * 0.64 + detail.g * 0.26 + detail.b * 0.10;
-    // Crisp cauliflower Worley sculpting along towering upper cloud turrets & rims!
-    let detailMod = mix(detailFbm, 1.0 - detailFbm, clamp(heightFrac * 3.5, 0.0, 1.0));
-    d = max(0.0, d - (1.0 - detailMod) * 0.52 * (1.0 - d * 0.45));
+    // Band-limited smooth Worley billowing (emphasizes broad cauliflower lobes, zero jagged micro-chips!)
+    let detailFbm = detail.r * 0.74 + detail.g * 0.22 + detail.b * 0.04;
+    let detailMod = mix(detailFbm, 1.0 - detailFbm, clamp(heightFrac * 3.2, 0.0, 1.0));
+    // Progressive soft-knee edge erosion: fades to 0 near cloud rim so thin wisps feather silky-smooth!
+    let erodeStrength = smoothstep(0.0, 0.36, d) * 0.38;
+    d = max(0.0, d - (1.0 - detailMod) * erodeStrength);
   }
 
-  // Feathered soft outer vapor edges + dense sculpted cumulus cores (ZERO paper-cutout wisps!)
-  return pow(d, 1.46) * 0.056;
+  // Smooth quadratic feathering at low density (0..0.14) eliminates 100% of shredded-paper cutout edges!
+  let softFeather = d * smoothstep(0.0, 0.14, d);
+  return pow(softFeather, 1.28) * 0.052;
 }
 
 fn intersectCloudShell(roY: f32, rd: vec3<f32>, alt: f32) -> f32 {
@@ -297,13 +300,11 @@ fn raymarchClouds(
     return vec4<f32>(0.0, 0.0, 0.0, 1.0);
   }
 
-  // 2-tier adaptive volumetric raymarcher:
-  // Coarse scan through empty air -> automatic 4x ultra-fine sub-step inside EVERY cloud puff!
-  // Eliminates 100% of horizontal zebra slice stepping AND 100% of halftone pixel stippling!
+  // Smooth adaptive volumetric march with full coarse-step backtrack (ZERO jagged entry jumps, ZERO zebra slices!)
   let maxMarch = min(tEnd, tStart + 24000.0);
-  let coarseStep = (maxMarch - tStart) / 72.0;
-  let fineStep = coarseStep * 0.25;
-  let subJitter = ign(pixelPos) * 0.45;
+  let coarseStep = (maxMarch - tStart) / 96.0;
+  let fineStep = coarseStep * 0.33;
+  let subJitter = ign(pixelPos) * 0.30;
 
   let night = frame.moonColorNight.w;
   let golden = frame.exposureParams.y;
@@ -313,10 +314,11 @@ fn raymarchClouds(
 
   let sunTrans = sampleTransmittance(2.2, max(-0.025, sunDir.y));
   // Rich multi-band twilight cloud palette + blazing snowy white daytime HDR cumulus tops (1.8-4.4 HDR!)
-  let warmBoost = mix(vec3<f32>(1.0), vec3<f32>(2.45, 0.64, 0.34), golden);
+  // Slightly tighter golden-hour cloud brilliance prevents flat over-bright peach blob around sun in 04!
+  let warmBoost = mix(vec3<f32>(1.0), vec3<f32>(1.82, 0.54, 0.28), golden);
   let directLight = select(
-    sunTrans * warmBoost * vec3<f32>(24.5, 24.3, 24.0) * lightUp,
-    vec3<f32>(0.55, 0.72, 1.0) * 0.14 * lightUp,
+    sunTrans * warmBoost * vec3<f32>(21.2, 21.0, 20.8) * lightUp,
+    vec3<f32>(0.55, 0.72, 1.0) * 0.16 * lightUp,
     useMoon
   );
 
@@ -334,23 +336,23 @@ fn raymarchClouds(
   ).rgb;
   // Clean airy cerulean-blue shadowed flat cumulus bases by day, violet-plum at twilight!
   let baseShadowTint = select(
-    mix(vec3<f32>(0.52, 0.70, 0.96), vec3<f32>(0.34, 0.24, 0.58), golden),
+    mix(vec3<f32>(0.50, 0.68, 0.96), vec3<f32>(0.32, 0.22, 0.56), golden),
     vec3<f32>(0.34, 0.50, 0.86),
     useMoon
   );
 
   let cosLight = dot(rd, lightDir);
-  // Dual-lobe Henyey-Greenstein: crisp blazing HDR silver linings near sun/moon + airy shadowed bases!
-  let silverLining = hgPhase(cosLight, select(0.78, 0.82, useMoon));
+  // Dual-lobe Henyey-Greenstein: crisp blazing HDR silver linings near sun/moon + sculpted cloud contrast!
+  let silverLining = hgPhase(cosLight, select(0.76, 0.82, useMoon));
   let backPhase = hgPhase(cosLight, -0.22);
-  let phaseTerm = 0.76 + 3.0 * mix(silverLining, backPhase, 0.22);
+  let phaseTerm = 0.76 + mix(2.8, 1.85, golden) * mix(silverLining, backPhase, 0.24);
 
   var transmittance = 1.0;
   var scattered = vec3<f32>(0.0);
   var t = tStart + subJitter * fineStep;
   var zeroStreak = 0;
 
-  for (var iter = 0; iter < 240; iter++) {
+  for (var iter = 0; iter < 260; iter++) {
     if (t >= maxMarch || transmittance < 0.015) {
       break;
     }
@@ -359,20 +361,20 @@ fn raymarchClouds(
     let hFrac = clamp((alt - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM), 0.0, 1.0);
 
     // Quick cheap check when cruising through clear air
-    if (zeroStreak >= 4) {
+    if (zeroStreak >= 5) {
       let cheapD = sampleCloudDensity(pos, hFrac, true);
-      if (cheapD <= 0.00003) {
+      if (cheapD <= 0.00001) {
         t += coarseStep;
         continue;
       }
-      // Hit a cloud boundary: step back cleanly to enter at 4x ultra-fine resolution!
-      t = max(tStart, t - coarseStep * 0.75);
+      // Step back a full coarseStep so we NEVER clip or jump across a thin cloud boundary!
+      t = max(tStart, t - coarseStep);
       zeroStreak = 0;
       continue;
     }
 
     let density = sampleCloudDensity(pos, hFrac, false);
-    if (density > 0.00003) {
+    if (density > 0.00001) {
       zeroStreak = 0;
       var lightOptDepth = 0.0;
       let lStep = 200.0;
@@ -389,8 +391,8 @@ fn raymarchClouds(
       let beer0 = exp(-lightOptDepth * 1.45);
       let beer1 = exp(-lightOptDepth * 0.36) * 0.64;
       let beer2 = exp(-lightOptDepth * 0.10) * 0.36;
-      let powder = 1.0 - exp(-density * fineStep * 4.2);
-      let baseDarken = mix(0.64, 1.12, smoothstep(0.02, 0.36, hFrac));
+      let powder = 1.0 - exp(-density * fineStep * 4.0);
+      let baseDarken = mix(0.62, 1.12, smoothstep(0.02, 0.36, hFrac));
       let lightEnergy = (beer0 + beer1 + beer2) * 0.66 * mix(1.0, 0.78 + powder * 0.60, 0.36) * baseDarken;
 
       let ambient = mix(skyAmbientHoriz * baseShadowTint * 0.62, skyAmbientTop * 0.98, pow(hFrac, 0.68));
@@ -416,8 +418,9 @@ fn raymarchClouds(
 }
 
 // ---------------------------------------------------------------------------
-// Layer 2: High-Altitude Fibrous Cirrus Veil (9.2 km)
-// Catches vivid rose-crimson / magenta / gold rays high above the cumulus deck!
+// Layer 2: Delicate Wind-Sheared High-Altitude Cirrus Veil (9.2 km)
+// Clearly legible silk wisps in azure midday sky, glowing rose-coral at twilight,
+// and delicate lunar aureole corona around the moon at night!
 // ---------------------------------------------------------------------------
 fn evalHighCirrus(rd: vec3<f32>, sunDir: vec3<f32>, moonDir: vec3<f32>) -> vec4<f32> {
   if (rd.y < 0.04) {
@@ -429,28 +432,30 @@ fn evalHighCirrus(rd: vec3<f32>, sunDir: vec3<f32>, moonDir: vec3<f32>) -> vec4<
   }
   let pos = frame.cameraPosTime.xyz + rd * tCirrus;
   let wind = frame.windParams.xy * frame.cameraPosTime.w * 28.0;
-  let cUv = fract((pos.xz + wind) * 0.000018 + 0.31);
-  let cUv2 = fract((pos.xz * 1.65 - wind * 0.5) * 0.000018 + 0.72);
+  // Wind-sheared elongated silk cirrus bands (distinct high-altitude upper deck!)
+  let shearXZ = vec2<f32>(pos.x * 0.72 + pos.z * 0.68, -pos.x * 0.68 + pos.z * 0.72);
+  let cUv = fract((shearXZ * vec2<f32>(0.45, 1.55) + wind) * 0.000024 + 0.21);
+  let cUv2 = fract((shearXZ * vec2<f32>(0.85, 2.8) - wind * 0.4) * 0.000024 + 0.63);
   let w0 = textureSampleLevel(weatherTex, repeatSampler, cUv, 0.0).b;
   let w1 = textureSampleLevel(weatherTex, repeatSampler, cUv2, 0.0).b;
-  let streak = smoothstep(0.22, 0.82, w0 * 0.65 + w1 * 0.45);
-  let distFade = exp(-tCirrus * 0.000011) * smoothstep(0.04, 0.14, rd.y);
-  let alpha = streak * distFade * 0.46;
+  let streak = smoothstep(0.14, 0.70, w0 * 0.62 + w1 * 0.48);
+  let distFade = exp(-tCirrus * 0.000010) * smoothstep(0.04, 0.15, rd.y);
+  let alpha = streak * distFade * 0.42;
 
   let night = frame.moonColorNight.w;
   let golden = frame.exposureParams.y;
   let highSunUp = smoothstep(-0.08, 0.04, sunDir.y) * (1.0 - night);
   let sunTrans = sampleTransmittance(9.2, max(-0.04, sunDir.y));
-  // Crisp silky white cirrus streaks by day, glowing rose-crimson/magenta/coral streaks at twilight!
   let twilightHue = mix(
-    vec3<f32>(1.04, 1.02, 1.00),
-    vec3<f32>(2.40, 0.48, 0.52),
+    vec3<f32>(1.05, 1.04, 1.04),
+    vec3<f32>(2.45, 0.48, 0.56),
     golden
   );
   let cosSun = dot(rd, sunDir);
-  let phase = 0.62 + 1.8 * hgPhase(cosSun, 0.64);
-  let dayCol = sunTrans * twilightHue * vec3<f32>(6.8, 6.4, 6.2) * phase * highSunUp;
-  let nightCol = vec3<f32>(0.38, 0.56, 0.88) * 0.022 * night * smoothstep(-0.02, 0.15, moonDir.y);
+  let phase = 0.72 + 1.4 * hgPhase(cosSun, 0.60);
+  let dayCol = sunTrans * twilightHue * vec3<f32>(7.2, 6.9, 6.8) * phase * highSunUp;
+  let moonGlow = 0.022 + 0.085 * pow(max(0.0, dot(rd, moonDir)), 12.0);
+  let nightCol = vec3<f32>(0.44, 0.62, 0.94) * moonGlow * night * smoothstep(-0.02, 0.15, moonDir.y);
   return vec4<f32>((dayCol + nightCol) * alpha, alpha);
 }
 

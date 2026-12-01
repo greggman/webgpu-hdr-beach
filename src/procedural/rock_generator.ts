@@ -229,6 +229,10 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-16.2, -4.6, 0.48],
     [-14.5, -5.2, 0.36],
     [-17.4, -5.4, 0.42],
+    // Hero botanical close-up triplanar fractured basalt cobbles (full PBR fissure/moss shader!)
+    [15.65, 10.62, 0.25],
+    [15.98, 10.22, 0.16],
+    [13.12, 11.58, 0.22],
   ];
   for (const [cx, cz, cr] of cobbles) {
     addBoulder(

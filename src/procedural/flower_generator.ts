@@ -286,17 +286,18 @@ export function createTropicalFlowersAndFoliage(
       const sinT = Math.sin(t * Math.PI);
       let baseEnv: number;
       if (petalMode) {
-        // Broad rounded obovate hibiscus fan (maximum fullness around t=0.62..0.82, soft rounded rim!)
-        const tipRound = Math.pow(Math.max(0.0, 1.0 - Math.pow(t, 3.6)), 0.44);
+        // Broad rounded ruffled obovate hibiscus fan (soft rounded silky bell margin!)
+        const tipRound = Math.pow(Math.max(0.0, 1.0 - Math.pow(t, 3.8)), 0.42);
         const clawExpand =
-          0.2 +
+          0.22 +
           0.84 *
-            Math.pow(Math.sin(Math.min(1, t * 1.18) * Math.PI * 0.5), 0.72);
+            Math.pow(Math.sin(Math.min(1, t * 1.18) * Math.PI * 0.5), 0.68);
         baseEnv = Math.max(0.015, clawExpand * tipRound);
       } else if (ovate) {
+        // Plump rounded tropical heart-ovate hibiscus leaf (full curved shoulders, NEVER angular diamonds!)
         baseEnv =
-          Math.pow(sinT, 0.54) *
-          (0.84 + 0.24 * Math.sin(Math.pow(t, 0.74) * Math.PI));
+          Math.pow(sinT, 0.42) *
+          (0.72 + 0.36 * Math.sin(Math.pow(t, 0.64) * Math.PI));
       } else {
         baseEnv = Math.pow(sinT, 0.72);
       }
@@ -591,8 +592,9 @@ export function createTropicalFlowersAndFoliage(
       return;
     }
     const phase = rng.range(0, 60);
-    const barkDark: Vec3 = [0.05, 0.034, 0.02];
-    const barkTwig: Vec3 = [0.065, 0.052, 0.028];
+    // Natural weathered warm grey-brown hibiscus bark & olive-brown young twigs (NEVER near-black sticks!)
+    const barkDark: Vec3 = [0.16, 0.125, 0.092];
+    const barkTwig: Vec3 = [0.13, 0.145, 0.078];
     const leafSegs = heroDetail ? 10 : 6;
     const useLean = !heroDetail;
 
@@ -668,13 +670,13 @@ export function createTropicalFlowersAndFoliage(
       const sz = Math.cos(a);
 
       const p0: Vec3 = [
-        cx + Math.cos(a) * rng.range(0.02, 0.1),
+        cx + Math.cos(a) * rng.range(0.02, 0.08),
         gy - 0.1,
-        cz + Math.sin(a) * rng.range(0.02, 0.1),
+        cz + Math.sin(a) * rng.range(0.02, 0.08),
       ];
       const p1: Vec3 = [
         cx + Math.cos(a) * bReach * 0.34 + sx * curveSide * 0.5,
-        gy + bHeight * 0.42,
+        gy + bHeight * 0.5,
         cz + Math.sin(a) * bReach * 0.34 + sz * curveSide * 0.5,
       ];
       const p2: Vec3 = [
@@ -690,8 +692,8 @@ export function createTropicalFlowersAndFoliage(
 
       addWoodyTube(
         [p0, p1, p2, p3],
-        0.018,
-        0.0055,
+        0.0115,
+        0.0038,
         barkDark,
         barkTwig,
         0.1,
@@ -1103,8 +1105,9 @@ export function createTropicalFlowersAndFoliage(
       // Settle ~40% into dry coral sand so log sits heavily grounded!
       pts.push([wx, gy + radius * 0.24, wz]);
     }
-    const bleachedA: Vec3 = [0.27, 0.24, 0.2];
-    const bleachedB: Vec3 = [0.19, 0.17, 0.14];
+    // Sun-bleached weathered silver-tan coastal driftwood (distinct from dark basalt rocks!)
+    const bleachedA: Vec3 = [0.42, 0.37, 0.3];
+    const bleachedB: Vec3 = [0.3, 0.26, 0.21];
     addWoodyTube(
       pts,
       radius * 1.08,
@@ -1332,22 +1335,19 @@ export function createTropicalFlowersAndFoliage(
 
   const addCoralDebrisCluster = (cx: number, cz: number, count: number) => {
     for (let i = 0; i < count; i++) {
-      // Cluster tightly near shrub roots & rocks (organic geological talus, not uniform confetti)
+      // Cluster tightly inside shrub roots & driftwood (organic coral shell/gravel talus, ZERO isolated black ovals!)
       const ang = rng.range(0, Math.PI * 2);
-      const dist = Math.pow(rng.next(), 1.35) * 1.95;
+      const dist = Math.pow(rng.next(), 1.55) * 1.45;
       const px = cx + Math.cos(ang) * dist;
       const pz = cz + Math.sin(ang) * dist;
       const gy = sampleIslandHeight(px, pz);
       if (gy < 0.78 || overlapsBoulder(px, pz, 0.25)) continue;
-      // Rich dark volcanic charcoal-basalt cobbles + porous sun-bleached tan coral rubble!
-      const isDarkBasalt = rng.next() < 0.74;
-      const tone = isDarkBasalt
-        ? rng.range(0.045, 0.12)
-        : rng.range(0.32, 0.48);
+      const isDarkBasalt = rng.next() < 0.36;
+      const tone = isDarkBasalt ? rng.range(0.09, 0.18) : rng.range(0.45, 0.65);
       const col: Vec3 = isDarkBasalt
         ? [tone * 1.04, tone * 0.98, tone * 0.94]
-        : [tone * 1.05, tone * 0.96, tone * 0.8];
-      const r = rng.range(0.036, 0.115);
+        : [tone * 1.06, tone * 0.98, tone * 0.84];
+      const r = rng.range(0.026, 0.078);
       addCraggyCoastalCobble(
         px,
         pz,
@@ -1449,26 +1449,39 @@ export function createTropicalFlowersAndFoliage(
   addBirdOfParadiseClump(12.0, 9.6, 1.16);
   addBirdOfParadiseClump(14.6, 8.2, 1.04);
   addBirdOfParadiseClump(9.4, 7.8, 1.02);
-  // Lush feathery pinnate sword ferns & curved sea-oats knitting shrubs richly into sand!
-  addFernOrGrass(11.5, 7.6, true, 1.22);
-  addFernOrGrass(13.6, 7.2, true, 1.15);
-  addFernOrGrass(12.4, 7.9, true, 1.05);
-  addFernOrGrass(14.1, 9.1, true, 1.12);
-  addFernOrGrass(10.0, 8.2, true, 1.14);
-  addFernOrGrass(13.2, 10.3, true, 1.08);
-  addFernOrGrass(9.8, 7.4, false, 1.15);
-  addFernOrGrass(14.5, 11.0, true, 1.18);
-  addFernOrGrass(12.6, 10.7, false, 1.05);
-  addFernOrGrass(15.4, 10.6, false, 1.08);
-  addFernOrGrass(10.6, 8.4, true, 1.06);
-  addFernOrGrass(13.9, 10.3, false, 1.04);
-  addFernOrGrass(13.1, 9.6, false, 0.94);
-  // Craggy dark basalt cobbles & porous coral chunks nestled tightly around boulders & shrubs!
-  addCoralDebrisCluster(12.8, 9.4, 24);
-  addCoralDebrisCluster(10.8, 7.6, 20);
-  addCoralDebrisCluster(14.2, 10.1, 18);
-  // Weathered gnarled driftwood branch grounding the hero botanical close-up bed!
-  addDriftwoodLog(14.4, 9.8, -0.52, 1.85, 0.085);
+  // Lush feathery pinnate sword ferns, curved sea-oats & dense coastal groundcover knitting
+  // the hero hibiscus garden into one cohesive beach-dune berm (ZERO potted-bouquet bare sand look!)
+  addFernOrGrass(11.5, 7.6, true, 1.24);
+  addFernOrGrass(13.6, 7.2, true, 1.18);
+  addFernOrGrass(12.4, 7.9, true, 1.12);
+  addFernOrGrass(14.1, 9.1, true, 1.18);
+  addFernOrGrass(10.0, 8.2, true, 1.18);
+  addFernOrGrass(13.2, 10.3, true, 1.15);
+  addFernOrGrass(14.9, 10.1, true, 1.1);
+  addFernOrGrass(11.8, 10.5, true, 1.08);
+  addFernOrGrass(13.6, 11.2, true, 1.05);
+  addFernOrGrass(9.8, 7.4, false, 1.18);
+  addFernOrGrass(14.5, 11.0, true, 1.22);
+  addFernOrGrass(12.6, 10.7, false, 1.12);
+  addFernOrGrass(15.4, 10.6, false, 1.14);
+  addFernOrGrass(10.6, 8.4, true, 1.08);
+  addFernOrGrass(13.9, 10.3, false, 1.08);
+  addFernOrGrass(13.1, 9.6, false, 1.02);
+  addFernOrGrass(14.3, 11.6, false, 1.15);
+  addFernOrGrass(12.0, 11.2, false, 1.1);
+  // Natural coral shell rubble & basalt gravel nestled strictly inside shrub/driftwood roots!
+  addCoralDebrisCluster(12.8, 9.2, 22);
+  addCoralDebrisCluster(11.0, 8.0, 18);
+  addCoralDebrisCluster(14.0, 9.8, 18);
+  addCoralDebrisCluster(15.2, 10.7, 14);
+  // Hero sun-bleached gnarled driftwood limbs angled cleanly across foreground hibiscus garden
+  // (pairs with full triplanar PBR fractured basalt cobbles in rock_generator.ts!)
+  addDriftwoodLog(12.9, 11.2, -0.34, 1.85, 0.068);
+  addDriftwoodLog(15.3, 11.4, -0.82, 1.55, 0.058);
+  // Extra lush coastal sea-oats & pinnate ferns weaving around the driftwood & triplanar basalt cobbles
+  addFernOrGrass(15.85, 10.95, false, 1.08);
+  addFernOrGrass(13.45, 11.65, true, 1.06);
+  addFernOrGrass(14.8, 11.75, false, 1.02);
   addGroundedWoodyShrub(23.2, 10.8, 1.5, 1.15, 0, false);
   addGroundedWoodyShrub(25.2, 8.8, 1.32, 1.02, 2, false);
 
@@ -1510,22 +1523,22 @@ export function createTropicalFlowersAndFoliage(
     }
   }
 
-  // 6. Cohesive Organic Back-Beach Berm Beds of Ferns & Sea-Oats (ZERO polka-dot open-sand stamps!)
-  for (let c = 0; c < 42; c++) {
-    const cx = rng.range(-64, 62);
+  // 6. Cohesive Continuous Coastal Berm Groundcover Under the Palm Grove (ZERO polka-dot props on open sand!)
+  for (let c = 0; c < 74; c++) {
+    const cx = rng.range(-64, 58);
     const zBase = shorelineZ(cx);
-    const cz = zBase + rng.range(14.5, 27.0);
+    const cz = zBase + rng.range(12.5, 30.0);
     const cgy = sampleIslandHeight(cx, cz);
-    if (cgy < 1.5 || cgy > 10.5) continue;
+    if (cgy < 1.35 || cgy > 11.5) continue;
     if (Math.hypot(cx - 18.8, cz - 11.5) < 4.8) continue;
+    if (Math.hypot(cx - 17.2, cz - 13.4) < 3.6) continue;
     if (Math.hypot(cx - 21.8, cz - 7.8) < 5.0) continue;
     if (Math.hypot(cx + 8.5, cz - 7.2) < 4.5) continue;
-    const isFernDrift = rng.next() < 0.6;
-    const driftCount = rng.int(4, 6);
+    const driftCount = rng.int(5, 8);
     for (let k = 0; k < driftCount; k++) {
-      const fx = cx + rng.range(-1.6, 1.6);
-      const fz = cz + rng.range(-1.3, 1.3);
-      addFernOrGrass(fx, fz, isFernDrift, rng.range(1.0, 1.75));
+      const fx = cx + rng.range(-2.2, 2.2);
+      const fz = cz + rng.range(-1.7, 1.7);
+      addFernOrGrass(fx, fz, k % 2 === 0, rng.range(1.05, 1.8));
     }
   }
 
@@ -1595,21 +1608,24 @@ export function createTropicalFlowersAndFoliage(
     }
   }
 
-  // Extra flowering shrubs along the sweeping bay edge
+  // Extra lush flowering hibiscus clusters tucked tightly inside the palm-grove berm (never isolated dots on bare sand!)
   for (let i = 0; i < 16; i++) {
-    const x = rng.range(-44, 44);
-    const z = shorelineZ(x) + rng.range(11.5, 20.0);
+    const x = rng.range(-44, 40);
+    const z = shorelineZ(x) + rng.range(16.0, 24.0);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 1.25 || gy > 5.5) continue;
-    if (Math.hypot(x - 18.8, z - 11.5) < 4.5) continue;
+    if (gy < 1.7 || gy > 6.5) continue;
+    if (Math.hypot(x - 18.8, z - 11.5) < 5.0) continue;
     addGroundedWoodyShrub(
       x,
       z,
-      rng.range(1.05, 1.55),
-      rng.range(0.88, 1.25),
+      rng.range(1.2, 1.65),
+      rng.range(0.92, 1.3),
       i % 3,
-      i % 2 === 0,
+      false,
     );
+    // Ring each backshore hibiscus bush with coastal sword ferns & sea-oats so it grows out of a lush berm bed!
+    addFernOrGrass(x + 0.9, z - 0.6, true, 1.25);
+    addFernOrGrass(x - 0.8, z - 0.5, false, 1.2);
   }
 
   return {

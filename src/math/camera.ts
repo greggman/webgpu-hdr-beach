@@ -52,17 +52,17 @@ const STATIC_PRESETS: Record<
     fovDeg: 48,
   },
   // Clean unobstructed sunrise vista looking ESE across the glowing calm cove
-  // toward the blazing rising sun, distant islet, and pastel coral sky
+  // toward the blazing rising sun, palm-lined headland, distant islet, and coral sky
   sunrise: {
     eye: [-8.5, 2.35, 7.2],
-    target: [32.0, 5.2, -26.0],
-    fovDeg: 50,
+    target: [38.0, 5.4, -20.0],
+    fovDeg: 48,
   },
-  // Midday postcard vista: elevated along the dune so lush hibiscus shrubs artfully
-  // frame the lower-left third while opening up the turquoise lagoon & white swash surf!
+  // Distinct midday turquoise-lagoon vista: stepped closer to the sunlit coral cove
+  // to showcase crystal shallow caustics, lacy surf, fractured basalt & volcanic peaks
   noon: {
-    eye: [18.8, 3.55, 12.2],
-    target: [-14.5, 4.4, -36.0],
+    eye: [14.8, 3.85, 11.0],
+    target: [-19.5, 3.6, -34.0],
     fovDeg: 49,
   },
   // Sunset vista positioned further toward the water edge so the blazing HDR sun

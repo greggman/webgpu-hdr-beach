@@ -136,17 +136,17 @@ function volcanoPeak(
     0.07 * Math.pow(tertiaryFlutes, 0.78) * smoothstep(0.18, 0.72, r);
 
   const ridgeMacro = ridgedFbm2D(x * 0.0055 + 1.7, z * 0.0055 - 2.3, 5);
-  const ridgeDetail = ridgedFbm2D(x * 0.021 - 4.1, z * 0.021 + 3.7, 3);
-  // Broaden & fracture pinnacle tops into rugged basalt teeth/crowns (ZERO pinched symmetric cones!)
-  const rawProfile = Math.pow(envelope, 0.86);
-  const craggyCrown = rawProfile / (1.0 + 0.34 * rawProfile * rawProfile);
-
-  return (
+  const ridgeDetail = ridgedFbm2D(x * 0.017 - 4.1, z * 0.017 + 3.7, 3);
+  // Broaden & carve volcanic basalt spires into jagged Na Pali / Mount Otemanu cathedral shoulders
+  // (smooth sub-Nyquist heightfield avoids triangle stair-stepping; fine basalt strata live in fragment shader!)
+  const rawProfile = Math.pow(envelope, 0.85);
+  const craggyCrown = rawProfile / (1.0 + 0.36 * rawProfile * rawProfile);
+  const baseH =
     maxHeight *
     craggyCrown *
     gullies *
-    (0.52 + 0.48 * ridgeMacro + 0.18 * ridgeDetail)
-  );
+    (0.52 + 0.44 * ridgeMacro + 0.14 * ridgeDetail);
+  return Math.max(0, baseH);
 }
 
 export function sampleIslandNormal(

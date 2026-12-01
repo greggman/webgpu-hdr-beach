@@ -274,7 +274,7 @@ export function createCoconutPalms(
     }
   }
 
-  // 3B. Dedicated Silhouette Palms along the Sunrise Right Headland Crest (kills bald ridge under rising sun!)
+  // 3B. Dedicated Silhouette Palms along BOTH Sunrise Right Headland & Left Bare Hillside!
   for (let i = 0; i < 24; i++) {
     const x = rng.range(48, 134);
     const z = rng.range(-64, -6);
@@ -289,6 +289,25 @@ export function createCoconutPalms(
       leanAngle,
       rng.range(2.8, 5.4),
       rng.range(0.3, 0.58),
+      rng.int(22, 26),
+      true,
+    );
+  }
+  // Staggered palms clothing the left coastal hill behind left boulders (kills bare lawn slope in 02/03/07!)
+  for (let i = 0; i < 18; i++) {
+    const x = rng.range(-82, -24);
+    const z = rng.range(-14, 18);
+    const gy = sampleIslandHeight(x, z);
+    if (gy < 1.35 || gy > 16.0 || hitsBoulder(x, z, 0.9)) continue;
+    const h = rng.range(7.2, 15.8);
+    const leanAngle = -Math.PI * 0.5 + rng.range(-0.9, 1.0);
+    addPalm(
+      x,
+      z,
+      h,
+      leanAngle,
+      rng.range(2.6, 4.8),
+      rng.range(0.28, 0.54),
       rng.int(22, 26),
       true,
     );
@@ -437,45 +456,51 @@ export function createCoconutPalms(
       }
     }
 
-    // --- C. Asymmetric 4-Tier Wind-Sculpted Frond Crowns (ZERO uniform pinwheel asterisks!) ---
+    // --- C. Lush Asymmetric 4-Tier Wind-Sculpted Coconut Crowns ---
+    // (ZERO stiff vertical hanging caterpillar/ribbon stalks — weathered lower fronds arch gracefully!)
     const goldenAngle = 2.39996323;
-    const dryCount = spec.height > 10.0 ? 3 : 2;
+    const agedCount = spec.height > 10.5 ? 3 : 2;
     const spearCount = 3;
     const crownTiltYaw = spec.leanAngle + rng.range(-0.85, 0.85);
     const tradeWindYaw = Math.PI * 1.15;
     for (let f = 0; f < spec.frondCount; f++) {
       const tier = f / Math.max(1, spec.frondCount - 1);
-      const isDryLower = f < dryCount;
+      const isAgedLower = f < agedCount;
       const isYoungSpear = f >= spec.frondCount - spearCount;
       let yaw = f * goldenAngle + spec.seed * 1.7 + rng.range(-0.52, 0.52);
-      if (!isDryLower && !isYoungSpear) {
+      if (!isAgedLower && !isYoungSpear) {
         yaw += Math.sin(tradeWindYaw - yaw) * 0.18;
       }
       const asym = 1.0 + 0.24 * Math.cos(yaw - crownTiltYaw);
       const frondLen = isYoungSpear
         ? rng.range(2.2, 3.2) * lerp(0.85, 1.15, (spec.height - 6) / 12)
-        : isDryLower
-          ? rng.range(2.6, 3.8) * lerp(0.85, 1.15, (spec.height - 6) / 12)
-          : lerp(3.1, 5.3, Math.sin(tier * Math.PI * 0.86)) *
-            lerp(0.8, 1.22, (spec.height - 6) / 12) *
+        : isAgedLower
+          ? rng.range(3.0, 4.2) * lerp(0.85, 1.15, (spec.height - 6) / 12)
+          : lerp(3.2, 5.4, Math.sin(tier * Math.PI * 0.86)) *
+            lerp(0.82, 1.24, (spec.height - 6) / 12) *
             asym *
-            rng.range(0.78, 1.2);
+            rng.range(0.8, 1.2);
       const halfWidth =
         frondLen *
-        (isDryLower ? 0.14 : isYoungSpear ? 0.18 : rng.range(0.24, 0.32));
+        (isAgedLower
+          ? rng.range(0.2, 0.26)
+          : isYoungSpear
+            ? 0.2
+            : rng.range(0.26, 0.34));
 
-      const launchPitch = isDryLower
-        ? rng.range(-0.82, -0.45)
+      // Gracefully sweeping arched fronds at EVERY tier (aged outer fronds arch gently outward, never straight vertical!)
+      const launchPitch = isAgedLower
+        ? rng.range(-0.18, 0.1)
         : isYoungSpear
-          ? rng.range(0.95, 1.34)
+          ? rng.range(0.92, 1.32)
           : tier < 0.38
-            ? lerp(-0.34, 0.18, tier / 0.38) + rng.range(-0.18, 0.18)
-            : lerp(0.18, 0.78, (tier - 0.38) / 0.5) + rng.range(-0.16, 0.16);
-      const droopAmount = isDryLower
-        ? rng.range(4.6, 5.6)
+            ? lerp(-0.12, 0.26, tier / 0.38) + rng.range(-0.16, 0.16)
+            : lerp(0.26, 0.8, (tier - 0.38) / 0.5) + rng.range(-0.16, 0.16);
+      const droopAmount = isAgedLower
+        ? rng.range(2.3, 3.0)
         : isYoungSpear
           ? rng.range(0.55, 1.05)
-          : lerp(4.2, 1.0, Math.pow(tier, 0.9)) * rng.range(0.82, 1.22);
+          : lerp(3.1, 0.95, Math.pow(tier, 0.9)) * rng.range(0.82, 1.22);
       const rollTwist = rng.range(-0.72, 0.72);
 
       const fDirX = Math.cos(yaw);
@@ -485,11 +510,13 @@ export function createCoconutPalms(
 
       const segs = 14;
       const fBase = frondVerts.length / 12;
-      const frondColorVar = isDryLower
-        ? 0.92 + rng.range(0.0, 0.08)
+      // Rich natural crown age gradation: warm golden-bronze aging outer fronds (0.86..0.95),
+      // bright sunlit chartreuse young spears (0.72..0.82), lush varied emerald-olive canopy (0.0..0.68)!
+      const frondColorVar = isAgedLower
+        ? 0.86 + rng.range(0.0, 0.09)
         : isYoungSpear
-          ? 0.7 + rng.range(0.0, 0.1)
-          : ((colorVar + tier * 0.36 + (f % 5) * 0.12) % 1) * 0.68;
+          ? 0.72 + rng.range(0.0, 0.1)
+          : ((colorVar + tier * 0.38 + (f % 5) * 0.13) % 1) * 0.68;
       const frondPhase = windPhase + f * 0.73;
 
       for (let i = 0; i <= segs; i++) {
@@ -648,10 +675,10 @@ export function createCoconutPalms(
     }
   }
 
-  // Scattered fallen weathered brown palm fronds resting naturally on dry sand under grove!
-  for (let i = 0; i < 18; i++) {
-    const fx = rng.range(-30, 26);
-    const fz = shorelineZ(fx) + rng.range(7.5, 19.0);
+  // Scattered fallen weathered bronze palm fronds resting organically under backshore palm grove (grounds overview!)
+  for (let i = 0; i < 34; i++) {
+    const fx = rng.range(-36, 30);
+    const fz = shorelineZ(fx) + rng.range(11.5, 24.0);
     const fgy = sampleIslandHeight(fx, fz);
     if (fgy < 0.95 || hitsBoulder(fx, fz, 0.7)) continue;
     if (Math.hypot(fx - 21.5, fz - 7.8) < 5.0) continue;
