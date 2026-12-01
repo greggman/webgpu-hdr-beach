@@ -1,0 +1,27 @@
+{
+  "name": "webgpu-hdr-sky",
+  "version": "1.0.0",
+  "description": "100% Procedural HDR Tropical Beach in Direct WebGPU",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "serve": "node scripts/serve.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "gts lint",
+    "fix": "gts fix",
+    "test": "node test/run_tests.mjs",
+    "capture": "node test/judge_capture.mjs"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.63",
+    "esbuild": "^0.25.5",
+    "gts": "^6.0.2",
+    "puppeteer": "^24.12.0",
+    "typescript": "^5.9.3"
+  }
+}

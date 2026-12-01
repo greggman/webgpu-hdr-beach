@@ -1,0 +1,11 @@
+{
+  "extends": "./node_modules/gts/",
+  "env": {
+    "browser": true,
+    "es2022": true
+  },
+  "rules": {
+    "n/no-unsupported-features/es-builtins": "off",
+    "n/no-unsupported-features/node-builtins": "off"
+  }
+}

@@ -1,0 +1,402 @@
+import {
+  DisplayState,
+  GpuContextManager,
+  HdrModeOverride,
+} from './core/gpu_context';
+import {captureHdrTexture, HdrCaptureResult} from './core/hdr_capture';
+import {MappedBufferRing} from './core/mapped_buffer_ring';
+import {PipelineCache} from './core/pipeline_cache';
+import {ResourceAuditStats} from './core/resource_utils';
+import {BeachCamera, CameraPresetId} from './math/camera';
+import {PresentPass} from './passes/present_pass';
+import {
+  FRAME_UNIFORM_BYTES,
+  FRAME_UNIFORM_FLOATS,
+  packFrameUniforms,
+} from './scene/scene_uniforms';
+import {CYCLE_DURATION_SECONDS, evaluateTimeOfDay} from './scene/time_of_day';
+import skyBootstrapWgsl from './shaders/atmosphere/sky_bootstrap.wgsl';
+import {BeachHud, showErrorBanner} from './ui/hud';
+
+export interface BeachAppDebugApi {
+  ready: boolean;
+  setTimeOfDay: (hours: number) => void;
+  setPaused: (paused: boolean) => void;
+  setCameraPreset: (preset: CameraPresetId) => void;
+  setHdrOverride: (override: HdrModeOverride) => DisplayState;
+  simulateDisplayHdrChange: (supportsHdr: boolean | null) => DisplayState;
+  setHudVisible: (visible: boolean) => void;
+  renderFrames: (count?: number) => Promise<void>;
+  captureHdrFrame: (includeHeatmap?: boolean) => Promise<HdrCaptureResult>;
+  getDisplayState: () => DisplayState;
+  getUncapturedErrors: () => string[];
+  getAuditStats: () => ResourceAuditStats;
+  getRingStats: () => {
+    ringSize: number;
+    readyCount: number;
+    totalCommits: number;
+    totalRemaps: number;
+  };
+}
+
+declare global {
+  interface Window {
+    __beachApp?: BeachAppDebugApi;
+  }
+}
+
+const VALID_CAM_PRESETS = new Set<CameraPresetId>([
+  'cinematic',
+  'hero',
+  'sunrise',
+  'noon',
+  'sunset',
+  'night',
+  'flowers',
+  'overview',
+]);
+
+function parseUrlParams(): {
+  initialHours: number;
+  paused: boolean;
+  cameraPreset: CameraPresetId;
+  hdrOverride: HdrModeOverride;
+  hideHud: boolean;
+} {
+  const params = new URLSearchParams(window.location.search);
+
+  let initialHours = 12.2;
+  const timeRaw = params.get('time');
+  if (timeRaw !== null) {
+    const parsed = Number(timeRaw);
+    if (Number.isFinite(parsed)) {
+      initialHours = ((parsed % 24) + 24) % 24;
+    }
+  }
+
+  const paused =
+    params.get('paused') === '1' || params.get('paused') === 'true';
+
+  let cameraPreset: CameraPresetId = 'cinematic';
+  const camRaw = params.get('cam') as CameraPresetId | null;
+  if (camRaw && VALID_CAM_PRESETS.has(camRaw)) {
+    cameraPreset = camRaw;
+  }
+
+  let hdrOverride: HdrModeOverride = 'auto';
+  const hdrRaw = params.get('hdr');
+  if (hdrRaw === 'hdr' || hdrRaw === 'sdr' || hdrRaw === 'auto') {
+    hdrOverride = hdrRaw;
+  }
+
+  const hideHud = params.get('hud') === '0' || params.get('hud') === 'false';
+
+  return {initialHours, paused, cameraPreset, hdrOverride, hideHud};
+}
+
+async function bootstrap(): Promise<void> {
+  const canvas = document.getElementById('gpu-canvas');
+  const hudRoot = document.getElementById('hud-root');
+  const errorBanner = document.getElementById('error-banner');
+  if (!(canvas instanceof HTMLCanvasElement) || !hudRoot || !errorBanner) {
+    throw new Error('Required DOM elements are missing.');
+  }
+
+  const config = parseUrlParams();
+  let hours = config.initialHours;
+  let paused = config.paused;
+  let elapsedSeconds = 0;
+
+  const camera = new BeachCamera();
+  camera.setPreset(config.cameraPreset);
+  camera.attachPointerControls(canvas);
+
+  let hud: BeachHud | null = null;
+
+  const gpu = await GpuContextManager.create({
+    canvas,
+    hdrOverride: config.hdrOverride,
+    onUncapturedError: msg => {
+      showErrorBanner(errorBanner, `WebGPU Error: ${msg}`);
+    },
+    onDeviceLost: msg => {
+      showErrorBanner(errorBanner, msg);
+    },
+    onDisplayStateChange: state => {
+      hud?.updateDisplayState(state);
+    },
+  });
+
+  const device = gpu.device;
+  const pipelineCache = new PipelineCache();
+
+  // GPU-resident global frame uniform buffer (updated via MappedBufferRing)
+  const frameUniformBuffer = device.createBuffer({
+    label: 'global-frame-uniform-buffer',
+    size: FRAME_UNIFORM_BYTES,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+
+  // Pre-mapped staging buffer ring for zero-stall CPU->GPU transfers
+  const frameUploadRing = new MappedBufferRing(
+    device,
+    'frame-uniform-upload-ring',
+    FRAME_UNIFORM_BYTES,
+    4,
+  );
+
+  // Kick off async pipeline compilations early before allocating render targets
+  const presentPass = new PresentPass(
+    device,
+    pipelineCache,
+    frameUniformBuffer,
+    gpu.hdrCanvasFormat,
+    gpu.preferredSdrFormat,
+  );
+
+  const skyModule = device.createShaderModule({
+    label: 'sky-bootstrap-shader-module',
+    code: skyBootstrapWgsl,
+  });
+  const skyBindGroupLayout = device.createBindGroupLayout({
+    label: 'sky-bootstrap-bind-group-layout',
+    entries: [
+      {
+        binding: 0,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: {type: 'uniform'},
+      },
+    ],
+  });
+  const skyPipelineLayout = device.createPipelineLayout({
+    label: 'sky-bootstrap-pipeline-layout',
+    bindGroupLayouts: [skyBindGroupLayout],
+  });
+  pipelineCache.addRender('sky-bootstrap', device, {
+    label: 'sky-bootstrap-render-pipeline',
+    layout: skyPipelineLayout,
+    vertex: {module: skyModule, entryPoint: 'vs_sky'},
+    fragment: {
+      module: skyModule,
+      entryPoint: 'fs_sky_bootstrap',
+      targets: [{format: 'rgba16float'}],
+    },
+    primitive: {topology: 'triangle-list'},
+  });
+
+  // Perform other setup work while pipelines compile asynchronously
+  const skyBindGroup = device.createBindGroup({
+    label: 'sky-bootstrap-bind-group',
+    layout: skyBindGroupLayout,
+    entries: [{binding: 0, resource: {buffer: frameUniformBuffer}}],
+  });
+
+  let hdrTargetTex: GPUTexture | null = null;
+  let hdrTargetView: GPUTextureView | null = null;
+  let currentWidth = 0;
+  let currentHeight = 0;
+
+  const recreateSizeDependentTargets = (width: number, height: number) => {
+    gpu.auditor.exitRenderLoop();
+    hdrTargetTex?.destroy();
+    hdrTargetTex = device.createTexture({
+      label: 'post-bloom-hdr-render-target',
+      size: {width, height, depthOrArrayLayers: 1},
+      format: 'rgba16float',
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.COPY_SRC,
+    });
+    hdrTargetView = hdrTargetTex.createView({
+      label: 'post-bloom-hdr-render-target-view',
+    });
+    presentPass.updateSourceTexture(hdrTargetView);
+    currentWidth = width;
+    currentHeight = height;
+  };
+
+  const initialSize = gpu.syncCanvasSize();
+  recreateSizeDependentTargets(initialSize.width, initialSize.height);
+
+  hud = new BeachHud(
+    hudRoot,
+    {
+      onTogglePause: () => {
+        paused = !paused;
+        hud?.updateClock(hours, paused);
+      },
+      onSeekHours: newHours => {
+        hours = ((newHours % 24) + 24) % 24;
+        hud?.updateClock(hours, paused);
+      },
+      onSelectCamera: preset => {
+        if (VALID_CAM_PRESETS.has(preset as CameraPresetId)) {
+          camera.setPreset(preset as CameraPresetId);
+          hud?.updateCameraPreset(preset);
+        }
+      },
+      onSelectHdrOverride: override => {
+        gpu.setHdrOverride(override);
+      },
+    },
+    config.hideHud,
+  );
+  hud.updateDisplayState(gpu.getDisplayState());
+  hud.updateCameraPreset(camera.getPreset());
+  hud.updateClock(hours, paused);
+
+  // Wait for all async pipelines to finish compiling before first frame
+  await pipelineCache.waitAll();
+
+  const cpuFrameScratch = new Float32Array(FRAME_UNIFORM_FLOATS);
+  let lastTimestamp = performance.now();
+
+  const renderSingleFrame = (dtSec: number) => {
+    const size = gpu.syncCanvasSize();
+    if (size.width !== currentWidth || size.height !== currentHeight) {
+      recreateSizeDependentTargets(size.width, size.height);
+    }
+
+    if (!paused) {
+      hours = (hours + (dtSec / CYCLE_DURATION_SECONDS) * 24) % 24;
+      elapsedSeconds += dtSec;
+    }
+
+    const displayState = gpu.getDisplayState();
+    const tod = evaluateTimeOfDay(hours);
+    const cam = camera.update(
+      hours,
+      elapsedSeconds,
+      currentWidth / Math.max(1, currentHeight),
+    );
+    packFrameUniforms(
+      cpuFrameScratch,
+      cam,
+      tod,
+      elapsedSeconds,
+      currentWidth,
+      currentHeight,
+      displayState.canvasHdrActive,
+    );
+
+    gpu.auditor.enterRenderLoop();
+
+    const encoder = device.createCommandEncoder({
+      label: 'main-frame-command-encoder',
+    });
+
+    const slot = frameUploadRing.acquire();
+    if (slot && slot.mappedView) {
+      new Float32Array(slot.mappedView, 0, FRAME_UNIFORM_FLOATS).set(
+        cpuFrameScratch,
+      );
+      frameUploadRing.commitCopy(
+        slot,
+        encoder,
+        frameUniformBuffer,
+        0,
+        FRAME_UNIFORM_BYTES,
+      );
+    } else {
+      device.queue.writeBuffer(frameUniformBuffer, 0, cpuFrameScratch);
+    }
+
+    if (!hdrTargetView) {
+      gpu.auditor.exitRenderLoop();
+      return;
+    }
+
+    const skyPass = encoder.beginRenderPass({
+      label: 'sky-bootstrap-render-pass',
+      colorAttachments: [
+        {
+          view: hdrTargetView,
+          loadOp: 'clear',
+          storeOp: 'store',
+          clearValue: {r: 0, g: 0, b: 0, a: 1},
+        },
+      ],
+    });
+    skyPass.setPipeline(pipelineCache.getRender('sky-bootstrap'));
+    skyPass.setBindGroup(0, skyBindGroup);
+    skyPass.draw(3);
+    skyPass.end();
+
+    const swapchainView = gpu.context.getCurrentTexture().createView({
+      label: 'swapchain-texture-view',
+    });
+    presentPass.encode(
+      encoder,
+      pipelineCache,
+      swapchainView,
+      displayState.canvasHdrActive,
+    );
+
+    device.queue.submit([encoder.finish()]);
+    if (slot) {
+      frameUploadRing.scheduleRemap(slot);
+    }
+
+    gpu.auditor.exitRenderLoop();
+    hud?.updateClock(hours, paused);
+  };
+
+  // Expose clean deterministic test/capture API for Puppeteer
+  window.__beachApp = {
+    ready: true,
+    setTimeOfDay: newHours => {
+      hours = ((newHours % 24) + 24) % 24;
+    },
+    setPaused: isPaused => {
+      paused = isPaused;
+    },
+    setCameraPreset: preset => {
+      if (VALID_CAM_PRESETS.has(preset)) {
+        camera.setPreset(preset);
+        hud?.updateCameraPreset(preset);
+      }
+    },
+    setHdrOverride: override => gpu.setHdrOverride(override),
+    simulateDisplayHdrChange: supportsHdr =>
+      gpu.simulateDisplayHdrChange(supportsHdr),
+    setHudVisible: visible => {
+      hud?.setVisible(visible);
+    },
+    renderFrames: async (count = 2) => {
+      for (let i = 0; i < count; i++) {
+        renderSingleFrame(1 / 60);
+        await device.queue.onSubmittedWorkDone();
+      }
+    },
+    captureHdrFrame: async (includeHeatmap = false) => {
+      if (!hdrTargetTex) {
+        throw new Error('HDR target texture not ready.');
+      }
+      await device.queue.onSubmittedWorkDone();
+      gpu.auditor.exitRenderLoop();
+      return captureHdrTexture(device, hdrTargetTex, includeHeatmap);
+    },
+    getDisplayState: () => gpu.getDisplayState(),
+    getUncapturedErrors: () => [...gpu.uncapturedErrors],
+    getAuditStats: () => gpu.auditor.getStats(),
+    getRingStats: () => frameUploadRing.getStats(),
+  };
+
+  const loop = (now: number) => {
+    const dt = Math.min(0.1, Math.max(0, (now - lastTimestamp) / 1000));
+    lastTimestamp = now;
+    renderSingleFrame(dt);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+bootstrap().catch((err: unknown) => {
+  const banner = document.getElementById('error-banner');
+  const msg = err instanceof Error ? err.message : String(err);
+  console.error('Initialization failed:', err);
+  if (banner) {
+    showErrorBanner(banner, `Initialization failed: ${msg}`);
+  }
+});
