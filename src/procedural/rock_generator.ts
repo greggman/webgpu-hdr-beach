@@ -275,11 +275,12 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     const x = clusterLeft ? rng.range(-48, -11) : rng.range(16, 56);
     const zBase = shorelineZ(x);
     const z = zBase + rng.range(-9, 12);
-    // Keep camera positions, hero flower bed, and sunset lower frame edge cleanly clear
+    // Keep camera positions, hero flower bed, sunset lower frame & right-edge crop cleanly clear
     if (Math.hypot(x - 14.2, z - 8.5) < 4.5) continue;
     if (Math.hypot(x - 19.0, z - 11.5) < 4.2) continue;
     if (Math.hypot(x - 21.0, z - 7.0) < 4.8) continue;
     if (Math.hypot(x + 8.5, z - 7.2) < 3.8) continue;
+    if (x >= 16.0 && x <= 26.0 && z >= -18.0 && z <= 6.5) continue;
     const s = rng.range(0.45, 2.0);
     addBoulder(
       x,

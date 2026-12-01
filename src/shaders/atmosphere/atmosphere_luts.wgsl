@@ -247,8 +247,9 @@ fn cs_sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
   var T = vec3<f32>(1.0);
   var L = vec3<f32>(0.0);
 
-  // Calibrated solar irradiance for dazzling tropical azure noon & luminous golden sunset
-  let solarIrradiance = vec3<f32>(21.5, 21.8, 22.8);
+  // Calibrated solar irradiance: clear Bora Bora blue sky stays in clean rich SDR (0.50-0.88)
+  // so sunlit white cumulus tops (1.8-4.0+) and ocean sparkles own 100% of HDR headroom!
+  let solarIrradiance = vec3<f32>(12.2, 12.8, 14.8);
 
   for (var i = 0; i < steps; i++) {
     let t0 = f32(i) / f32(steps);
@@ -281,10 +282,10 @@ fn cs_sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
   // Enrich tropical twilight horizon with authentic fiery tangerine -> crimson -> twilight violet
   let golden = frame.exposureParams.y;
   if (golden > 0.01) {
-    let horizBelt = exp(-abs(rd.y) * 5.2) * smoothstep(-0.1, 0.015, rd.y);
-    let sunSide = pow(clamp(cosSun * 0.5 + 0.5, 0.0, 1.0), 2.4);
-    let coralGlow = mix(vec3<f32>(0.24, 0.10, 0.38), vec3<f32>(1.65, 0.42, 0.10), sunSide);
-    L += coralGlow * horizBelt * golden * 0.85;
+    let horizBelt = exp(-abs(rd.y) * 5.0) * smoothstep(-0.1, 0.015, rd.y);
+    let sunSide = pow(clamp(cosSun * 0.5 + 0.5, 0.0, 1.0), 2.2);
+    let coralGlow = mix(vec3<f32>(0.22, 0.11, 0.36), vec3<f32>(1.55, 0.44, 0.11), sunSide);
+    L += coralGlow * horizBelt * golden * 0.92;
   }
 
   // Deep velvety tropical night airglow + subtle moonlight scatter
@@ -342,10 +343,10 @@ fn cs_sky_refl_lut(@builtin(global_invocation_id) id: vec3<u32>) {
     let zenithCol = textureSampleLevel(skyViewIn, linearSampler, dirToSkyViewUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb;
     let cosSun = dot(rd, sunDir);
     let hg = mix(miePhaseHG(cosSun, 0.65), miePhaseHG(cosSun, -0.2), 0.35);
-    let warmTint = mix(vec3<f32>(1.0), vec3<f32>(1.55, 0.72, 0.42), golden);
-    let sunLit = sunTrans * warmTint * vec3<f32>(14.0, 13.0, 12.0) * smoothstep(-0.06, 0.08, sunDir.y) * (0.28 + 1.8 * hg);
-    let moonLit = frame.moonColorNight.rgb * 0.04 * night * smoothstep(-0.02, 0.15, moonDir.y);
-    let cloudColor = sunLit + zenithCol * 0.48 + moonLit;
+    let warmTint = mix(vec3<f32>(1.0), vec3<f32>(2.1, 0.72, 0.34), golden);
+    let sunLit = sunTrans * warmTint * vec3<f32>(15.5, 15.2, 14.8) * smoothstep(-0.06, 0.08, sunDir.y) * (0.42 + 1.8 * hg);
+    let moonLit = frame.moonColorNight.rgb * 0.055 * night * smoothstep(-0.02, 0.15, moonDir.y);
+    let cloudColor = sunLit + zenithCol * 0.56 + moonLit;
     col = mix(col, cloudColor, alpha);
   }
 

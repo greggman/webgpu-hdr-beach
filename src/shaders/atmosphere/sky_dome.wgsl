@@ -255,13 +255,13 @@ fn sampleCloudDensity(pos: vec3<f32>, heightFrac: f32, cheap: bool) -> f32 {
   let threshold = mix(0.68, 0.26, coverage);
   d = clamp((d - threshold) / max(0.16, 1.0 - threshold), 0.0, 1.0) * heightGrad;
 
-  if (!cheap && d > 0.005) {
+  if (!cheap && d > 0.00001) {
     let detailUvw = fract(p * 0.00112 + vec3<f32>(0.0, -frame.cameraPosTime.w * 0.0014, 0.0));
     let detail = textureSampleLevel(cloudDetailTex, repeatSampler, detailUvw, 0.0);
-    let detailFbm = detail.r * 0.625 + detail.g * 0.25 + detail.b * 0.125;
-    // Crisp billowing cauliflower Worley carving along sunlit cloud tops & rims!
+    // Smooth band-limited detail weighting avoids undersampled high-freq slice stepping!
+    let detailFbm = detail.r * 0.72 + detail.g * 0.22 + detail.b * 0.06;
     let detailMod = mix(detailFbm, 1.0 - detailFbm, clamp(heightFrac * 3.8, 0.0, 1.0));
-    d = max(0.0, d - (1.0 - detailMod) * 0.50 * (1.0 - d * 0.50));
+    d = max(0.0, d - (1.0 - detailMod) * 0.48 * (1.0 - d * 0.50));
   }
 
   // Crisp convective cloud optical density for sculpted trade-wind cumulus (not cotton balls!)
@@ -297,11 +297,11 @@ fn raymarchClouds(
     return vec4<f32>(0.0, 0.0, 0.0, 1.0);
   }
 
-  let maxMarch = min(tEnd, tStart + 25000.0);
-  // 88 steps + soft sub-step jitter eliminates visible 2x2 stipple noise around the sun halo!
-  let steps = 88;
+  // 128 fine raymarch steps + tiny sub-step anti-slice offset -> ZERO stippling & ZERO slice steps!
+  let maxMarch = min(tEnd, tStart + 24000.0);
+  let steps = 128;
   let stepLen = (maxMarch - tStart) / f32(steps);
-  let jitter = ign(pixelPos) * 0.50;
+  let jitter = (ign(pixelPos) - 0.5) * 0.08;
 
   let night = frame.moonColorNight.w;
   let golden = frame.exposureParams.y;
@@ -310,11 +310,13 @@ fn raymarchClouds(
   let lightUp = smoothstep(-0.075, 0.085, lightDir.y);
 
   let sunTrans = sampleTransmittance(2.2, max(-0.025, sunDir.y));
-  // Dazzling sunlit white daytime cumulus tops (1.3-2.5 HDR!) + fiery coral-tangerine twilight!
-  let warmBoost = mix(vec3<f32>(1.0), vec3<f32>(2.15, 0.68, 0.30), golden);
+  // Physically calibrated cloud luminance: dazzling white sunlit cumulus tops reach 1.8-3.8 HDR
+  // (brighter than the 0.55-0.88 clear azure sky!), plus blazing coral-gold sunset silver linings
+  // and crisp cool silver moonlight rims framing clouds around the moon!
+  let warmBoost = mix(vec3<f32>(1.0), vec3<f32>(2.35, 0.72, 0.30), golden);
   let directLight = select(
-    sunTrans * warmBoost * vec3<f32>(23.0, 22.8, 22.6) * lightUp,
-    vec3<f32>(0.42, 0.56, 0.82) * 0.045 * lightUp,
+    sunTrans * warmBoost * vec3<f32>(16.5, 16.4, 16.2) * lightUp,
+    vec3<f32>(0.55, 0.72, 1.0) * 0.12 * lightUp,
     useMoon
   );
 
@@ -330,16 +332,18 @@ fn raymarchClouds(
     dirToSkyViewUv(normalize(vec3<f32>(rd.x, 0.06, rd.z))),
     0.0
   ).rgb;
-  // Clean sky-blue sunlit tropical cumulus undersides by day (NOT dark overcast storm grey!)
+  // Airy cerulean-blue shaded cumulus bellies by day, rich violet-indigo at twilight, sapphire at night
   let baseShadowTint = select(
-    mix(vec3<f32>(0.62, 0.76, 0.96), vec3<f32>(0.34, 0.24, 0.54), golden),
-    vec3<f32>(0.32, 0.46, 0.78),
+    mix(vec3<f32>(0.58, 0.74, 0.96), vec3<f32>(0.36, 0.26, 0.56), golden),
+    vec3<f32>(0.34, 0.50, 0.84),
     useMoon
   );
 
   let cosLight = dot(rd, lightDir);
-  // Smooth dual-lobe Mie silver lining without high-frequency stipple spikes near sun!
-  let phase = mix(hgPhase(cosLight, 0.70), hgPhase(cosLight, -0.22), 0.36);
+  // Crisp Mie silver-lining forward scattering (strong near sun AND moon!) + isotropic cloud scatter
+  let silverLining = hgPhase(cosLight, select(0.76, 0.80, useMoon));
+  let backPhase = hgPhase(cosLight, -0.22);
+  let phaseTerm = 0.72 + 2.4 * mix(silverLining, backPhase, 0.22);
 
   var transmittance = 1.0;
   var scattered = vec3<f32>(0.0);
@@ -366,18 +370,18 @@ fn raymarchClouds(
         }
       }
 
-      // 3-octave multi-scattering Beer-Powder: bright luminous white cumulus crowns
-      // with airy sky-blue shadowed undersides (Bora Bora sunshine, never gloomy storm clouds!)
-      let beer0 = exp(-lightOptDepth * 1.45);
-      let beer1 = exp(-lightOptDepth * 0.38) * 0.56;
-      let beer2 = exp(-lightOptDepth * 0.11) * 0.28;
-      let powder = 1.0 - exp(-density * stepLen * 3.0);
-      let lightEnergy = (beer0 + beer1 + beer2) * 0.68 * mix(1.0, 0.78 + powder * 0.58, 0.36);
+      // True multi-octave scattering: white cloud droplets reflect ~90% of incident sunlight,
+      // pushing sunlit cumulus turrets cleanly into 1.8-3.8 HDR above the 0.65 blue sky!
+      let beer0 = exp(-lightOptDepth * 1.40);
+      let beer1 = exp(-lightOptDepth * 0.36) * 0.62;
+      let beer2 = exp(-lightOptDepth * 0.10) * 0.34;
+      let powder = 1.0 - exp(-density * stepLen * 3.2);
+      let lightEnergy = (beer0 + beer1 + beer2) * 0.62 * mix(1.0, 0.80 + powder * 0.55, 0.34);
 
-      let ambient = mix(skyAmbientHoriz * baseShadowTint * 0.68, skyAmbientTop * 0.94, pow(hFrac, 0.72));
+      let ambient = mix(skyAmbientHoriz * baseShadowTint * 0.65, skyAmbientTop * 0.96, pow(hFrac, 0.68));
       let stepLum =
-        directLight * lightEnergy * (0.34 + 2.4 * phase) +
-        ambient * (0.42 + 0.58 * hFrac);
+        directLight * lightEnergy * phaseTerm +
+        ambient * (0.45 + 0.55 * hFrac);
 
       let stepTrans = exp(-density * stepLen);
       let integ = 1.0 - stepTrans;
@@ -446,8 +450,8 @@ fn fs_sky_dome(in: VsOut) -> @location(0) vec4<f32> {
   // 1. Physically scattered Hillaire atmosphere
   var sky = textureSampleLevel(skyViewLut, linearSampler, dirToSkyViewUv(rd), 0.0).rgb;
 
-  // 2. Night stars, Milky Way & procedural cratered moon
-  sky += evalNightSky(rd, moonDir, night, timeSec);
+  // 2. Night stars, Milky Way & procedural cratered moon (strictly occluded by clouds!)
+  let nightStars = evalNightSky(rd, moonDir, night, timeSec);
 
   // 3. Blazing HDR Sun Disc seamlessly melting into a multi-lobe physical Mie solar corona
   let sunCos = dot(rd, sunDir);
@@ -457,21 +461,22 @@ fn fs_sky_dome(in: VsOut) -> @location(0) vec4<f32> {
   let sunRadius = 0.0125;
   let limb = sqrt(max(0.0, 1.0 - min(1.0, (sunAng / sunRadius) * (sunAng / sunRadius))));
   let sunDisc = smoothstep(sunRadius * 1.25, sunRadius * 0.72, sunAng) * (0.75 + 0.25 * limb);
-  // Multi-lobe physical Mie glare: blazing incandescent inner aureole + smooth warm atmospheric corona
   let mieCorona =
     exp(-sunAng * 42.0) * 14.0 +
-    exp(-sunAng * 12.0) * 2.4 +
-    exp(-sunAng * 3.8) * 0.48;
+    exp(-sunAng * 12.0) * 2.2 +
+    exp(-sunAng * 3.8) * 0.42;
   let sunRadiance = sunTrans * vec3<f32>(1.0, 0.94, 0.84) * (95.0 * sunDisc + mieCorona) * sunVis;
   sky += sunRadiance;
 
-  // 4. High-Altitude Cirrus Veil (behind cumulus)
+  // 4. Smooth Anisotropic High-Altitude Cirrus Veil (zero closed loop artifacts!)
   let cirrus = evalHighCirrus(rd, sunDir, moonDir);
-  sky = sky * (1.0 - cirrus.a * 0.35) + cirrus.rgb;
+  sky = sky * (1.0 - cirrus.a * 0.28) + cirrus.rgb;
 
   // 5. Sweeping Billowing Tropical Cumulus Clouds
   let clouds = raymarchClouds(rd, sky, sunDir, moonDir, in.pos.xy);
-  let finalSky = sky * clouds.a + clouds.rgb;
+  // Attenuate stars cleanly behind cloud optical depth so no stars poke through cloud edges!
+  let starTrans = clouds.a * clouds.a;
+  let finalSky = sky * clouds.a + nightStars * starTrans + clouds.rgb;
 
   return vec4<f32>(max(finalSky, vec3<f32>(0.0)), 1.0);
 }

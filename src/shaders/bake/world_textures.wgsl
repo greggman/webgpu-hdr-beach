@@ -168,18 +168,19 @@ fn volcanoPeak(
   let warp = (fbm2D(vec2<f32>(x * 0.0058 + 2.1, z * 0.0058 - 1.4), 3) - 0.5) * 0.62;
   let primaryArete = abs(sin((angle + warp) * 3.0 + cx * 0.013));
   let secondaryRills = abs(sin((angle + warp * 1.35) * 7.5 + cx * 0.023));
-  let tertiaryFlutes = abs(sin((angle + warp * 1.7) * 16.0 - r * 0.55));
+  let tertiaryFlutes = abs(sin((angle + warp * 1.7) * 17.0 - r * 0.42));
   let gullies =
-    0.72 +
-    0.16 * pow(primaryArete, 0.85) * smoothstep(0.14, 0.52, r) +
-    0.09 * pow(secondaryRills, 0.82) * smoothstep(0.16, 0.60, r) +
-    0.05 * pow(tertiaryFlutes, 0.88) * smoothstep(0.20, 0.72, r);
+    0.70 +
+    0.17 * pow(primaryArete, 0.82) * smoothstep(0.16, 0.54, r) +
+    0.10 * pow(secondaryRills, 0.78) * smoothstep(0.16, 0.60, r) +
+    0.06 * pow(tertiaryFlutes, 0.82) * smoothstep(0.20, 0.72, r);
 
   let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0052 + 1.7, z * 0.0052 - 2.3), 5);
   let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.018 - 4.1, z * 0.018 + 3.7), 3);
-  let sharpProfile = pow(envelope, 0.88);
+  let rawProfile = pow(envelope, 0.90);
+  let craggyCrown = rawProfile / (1.0 + 0.25 * rawProfile * rawProfile);
 
-  return maxHeight * sharpProfile * gullies * (0.56 + 0.42 * ridgeMacro + 0.14 * ridgeDetail);
+  return maxHeight * craggyCrown * gullies * (0.55 + 0.45 * ridgeMacro + 0.16 * ridgeDetail);
 }
 
 fn evalIslandHeight(x: f32, z: f32) -> f32 {

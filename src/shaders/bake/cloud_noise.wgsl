@@ -154,22 +154,15 @@ fn cs_bake_weather(@builtin(global_invocation_id) id: vec3<u32>) {
   let coverage = smoothstep(0.33, 0.70, macroBank);
   // Taller billowing cumulus turrets in the heart of cloud banks
   let cloudType = smoothstep(0.24, 0.76, tileableNoise2D(uv + vec2<f32>(0.42, 0.25), 3.0) * 0.58 + macroBank * 0.42);
-  // Organic domain-warped wispy mares'-tail cirrus (NOT straight diagonal parallel stripes!)
-  let cWarp1 = vec2<f32>(
-    tileableNoise2D(uv + vec2<f32>(0.21, 0.61), 3.0) - 0.5,
-    tileableNoise2D(uv + vec2<f32>(0.74, 0.32), 3.0) - 0.5
-  ) * 0.42;
-  let cWarp2 = vec2<f32>(
-    tileableNoise2D(uv + cWarp1 + vec2<f32>(0.45, 0.17), 6.0) - 0.5,
-    tileableNoise2D(uv + cWarp1 + vec2<f32>(0.12, 0.83), 6.0) - 0.5
-  ) * 0.18;
-  let cPos = uv + cWarp1 + cWarp2;
-  let cirrusRaw =
-    tileableNoise2D(vec2<f32>(cPos.x * 1.0, cPos.y * 2.0), 4.0) * 0.50 +
-    tileableNoise2D(vec2<f32>(cPos.x * 2.0, cPos.y * 3.0), 8.0) * 0.32 +
-    tileableNoise2D(cPos, 16.0) * 0.18;
-  let cirrusMask = smoothstep(0.40, 0.76, tileableNoise2D(uv + cWarp1 * 0.5, 2.0));
-  let cirrus = smoothstep(0.48, 0.82, cirrusRaw) * cirrusMask;
+  // Smooth wind-sheared anisotropic fibrous cirrus wisps (ZERO closed contour rings / loops!)
+  let shearU = uv.x + 0.08 * tileableNoise2D(uv, 2.0);
+  let shearV = uv.y + 0.04 * tileableNoise2D(uv + vec2<f32>(0.37, 0.71), 2.0);
+  let fbmStreak =
+    tileableNoise2D(vec2<f32>(shearU, shearV), 2.0) * 0.50 +
+    tileableNoise2D(vec2<f32>(shearU * 1.0, shearV * 4.0), 4.0) * 0.32 +
+    tileableNoise2D(vec2<f32>(shearU * 2.0, shearV * 8.0), 8.0) * 0.18;
+  let cirrusPatch = smoothstep(0.35, 0.78, tileableNoise2D(uv + vec2<f32>(0.15, 0.62), 2.0));
+  let cirrus = pow(clamp((fbmStreak - 0.44) / 0.44, 0.0, 1.0), 1.6) * cirrusPatch;
 
   textureStore(outWeather, vec2<i32>(id.xy), vec4<f32>(coverage, cloudType, cirrus, 1.0));
 }

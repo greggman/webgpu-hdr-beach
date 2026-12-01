@@ -68,7 +68,8 @@ fn buildTerrainVertex(xz: vec2<f32>, useRefl: bool) -> VsOut {
   out.worldPos = wp;
   out.worldNormal = normalize(vec3<f32>(nx, ny, nz));
   out.cavity = hf.a;
-  out.clipPlane = select(1.0, wp.y + 0.25, useRefl);
+  // Strictly clip below-water seabed out of planar reflections (prevents overview tan smears!)
+  out.clipPlane = select(1.0, wp.y - 0.06, useRefl);
   return out;
 }
 
@@ -235,6 +236,11 @@ fn smithGeometry(ndv: f32, ndl: f32, roughness: f32) -> f32 {
   return gv * gl;
 }
 
+fn clampPeak(c: vec3<f32>, maxVal: f32) -> vec3<f32> {
+  let peak = max(c.r, max(c.g, c.b));
+  return select(c, c * (maxVal / peak), peak > maxVal);
+}
+
 fn fresnelSchlick(cosTheta: f32, f0: vec3<f32>) -> vec3<f32> {
   return f0 + (vec3<f32>(1.0) - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
@@ -261,50 +267,46 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let s1 = textureSample(sandPbrTex, repeatSampler, sandUv1);
   let sMicro = textureSample(sandPbrTex, repeatSampler, sandUvMicro);
 
-  // Luminous sunlit warm sun-bleached ivory coral sand (#EAE0CE) with fine shell/coral grain!
+  // Calibrated warm ivory coral sand (keeps noon diffuse sand cleanly SDR <=0.90 while micro-glints sparkle HDR!)
   var sandAlbedo = mix(
-    vec3<f32>(0.55, 0.505, 0.435),
-    vec3<f32>(0.70, 0.655, 0.570),
+    vec3<f32>(0.46, 0.42, 0.36),
+    vec3<f32>(0.59, 0.545, 0.470),
     s0.b * 0.45 + s1.b * 0.30 + sMicro.b * 0.25
   );
-  // Subtle micro-shell & coral grain flecks visible in close-up beach shots
-  let grainMottle = noise2D(wp.xz * 3.8);
-  let shellFlecks = smoothstep(0.84, 0.96, noise2D(wp.xz * 19.0));
-  sandAlbedo *= mix(0.91, 1.06, macroN0 * 0.55 + grainMottle * 0.45);
-  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.88, 0.83, 0.74), shellFlecks * 0.35 * (1.0 - smoothstep(4.0, 18.0, camDist)));
+  let grainMottle = noise2D(wp.xz * 4.2);
+  let shellFlecks = smoothstep(0.84, 0.96, noise2D(wp.xz * 21.0));
+  sandAlbedo *= mix(0.92, 1.06, macroN0 * 0.55 + grainMottle * 0.45);
+  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.82, 0.77, 0.68), shellFlecks * 0.32 * (1.0 - smoothstep(4.0, 18.0, camDist)));
 
-  // Confine glossy saturated wet swash strictly to the thin 0..1.6m shoreline film
-  // (eliminates oversized specular glare on semi-dry sand while making daytime wet band crisp!)
+  // Distinct physically-modeled wet swash band (0..2.2m inland) clearly visible at ALL times of day!
   let scallop =
-    sin(wp.x * 0.16 + macroN0 * 3.8) * 0.08 +
-    sin(wp.x * 0.34 - 1.2) * 0.04 +
-    (macroN0 - 0.5) * 0.12;
+    sin(wp.x * 0.16 + macroN0 * 3.8) * 0.09 +
+    sin(wp.x * 0.34 - 1.2) * 0.045 +
+    (macroN0 - 0.5) * 0.14;
   let swashPhase = sin(timeSec * 0.72 + wp.x * 0.065) * 0.5 + 0.5;
-  let maxWashHeight = 0.14 + 0.08 * swashPhase + scallop;
+  let maxWashHeight = 0.24 + 0.09 * swashPhase + scallop;
 
-  // Crisp physically-darkened wet (0..1.4m) -> damp (1.4..3.2m) -> dry porous coral sand
-  let wetMirror = 1.0 - smoothstep(maxWashHeight - 0.04, maxWashHeight + 0.14, wp.y);
-  let dampZone = 1.0 - smoothstep(maxWashHeight + 0.02, maxWashHeight + 0.44 + macroN0 * 0.18, wp.y);
+  // Crisp physically-darkened mirror-glossy wet swash -> damp sand -> dry wind-rippled coral sand!
+  let wetMirror = 1.0 - smoothstep(maxWashHeight - 0.06, maxWashHeight + 0.18, wp.y);
+  let dampZone = 1.0 - smoothstep(maxWashHeight + 0.02, maxWashHeight + 0.52 + macroN0 * 0.20, wp.y);
 
-  // High-tide wrack scatter (delicate dark sea-grass/shell/coral bits along high-tide line)
-  let wrackCenter = maxWashHeight + 0.48 + scallop * 0.5;
+  let wrackCenter = maxWashHeight + 0.56 + scallop * 0.5;
   let wrackBand = exp(-pow((wp.y - wrackCenter) / 0.18, 2.0));
   let wrackSpeck = smoothstep(0.62, 0.88, noise2D(wp.xz * 4.4 + vec2<f32>(macroN0 * 2.2, 0.0)));
-  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.15, 0.12, 0.085), wrackBand * wrackSpeck * 0.58);
+  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.14, 0.11, 0.08), wrackBand * wrackSpeck * 0.56);
 
-  // Physically modeled sand porosity darkening (~46% darker when water-saturated!)
-  sandAlbedo = mix(sandAlbedo, sandAlbedo * vec3<f32>(0.54, 0.49, 0.44), dampZone * 0.82);
-  sandAlbedo = mix(sandAlbedo, sandAlbedo * vec3<f32>(0.68, 0.66, 0.64), wetMirror * 0.55);
+  // Authentic water-film porosity darkening (~50% darker rich warm wet coral sand!)
+  sandAlbedo = mix(sandAlbedo, sandAlbedo * vec3<f32>(0.54, 0.48, 0.42), dampZone * 0.85);
+  sandAlbedo = mix(sandAlbedo, sandAlbedo * vec3<f32>(0.64, 0.61, 0.58), wetMirror * 0.65);
 
-  // Screen-space footprint anti-aliasing prevents grazing sand-ripple moire in sunset/night!
   let sandFootprint = length(fwidth(wp.xz));
   let rippleAa = 1.0 - smoothstep(0.03, 0.18, sandFootprint);
   let microAa = 1.0 - smoothstep(0.012, 0.08, sandFootprint);
 
-  // Smooth wet (0.14) -> damp (0.48) -> matte dry coral sand (0.90) + Toksvig AA widening
+  // Glossy wet swash film (0.09) -> damp (0.48) -> dry wind-rippled coral sand (0.90)
   var sandRoughness = mix(0.90, 0.48, dampZone);
-  sandRoughness = mix(sandRoughness, 0.14, wetMirror);
-  sandRoughness = clamp(sandRoughness + (1.0 - rippleAa) * 0.10 * wetMirror, 0.12, 0.96);
+  sandRoughness = mix(sandRoughness, 0.09, wetMirror);
+  sandRoughness = clamp(sandRoughness + (1.0 - rippleAa) * 0.12 * wetMirror, 0.09, 0.96);
 
   let closeMask = (1.0 - smoothstep(14.0, 95.0, camDist)) * rippleAa;
   let microMask = (1.0 - smoothstep(3.0, 24.0, camDist)) * microAa;
@@ -337,7 +339,7 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   rockAlbedo *= mix(1.0, 0.40, rockWet);
   let rockRoughness = mix(clamp(rockRoughBase, 0.68, 0.96), 0.16, rockWet);
 
-  // Derivative-based triplanar cliff micro-normal so distant peaks look craggy & sculpted
+  // Grazing-safe clamped triplanar cliff micro-normal (KILLS white stair-step streaks on backlit ridges!)
   let dRhx = dpdx(rockH);
   let dRhy = dpdy(rockH);
   let dPdx = dpdx(wp);
@@ -345,46 +347,53 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let r1 = cross(dPdy, baseN);
   let r2 = cross(baseN, dPdx);
   let det = dot(dPdx, r1);
+  let ndvBase = max(0.0, dot(baseN, V));
+  let grazingSafe = smoothstep(0.18, 0.52, ndvBase);
   var rockGrad = vec3<f32>(0.0);
-  if (abs(det) > 1e-6) {
-    rockGrad = (r1 * dRhx + r2 * dRhy) / det;
+  if (abs(det) > 1e-4) {
+    rockGrad = clamp((r1 * dRhx + r2 * dRhy) / det, vec3<f32>(-0.85), vec3<f32>(0.85));
   }
-  let rockN = normalize(baseN - rockGrad * mix(0.32, 1.6, rockBlend));
+  let rockN = normalize(baseN - rockGrad * mix(0.26, 0.65, rockBlend) * grazingSafe);
 
   // -------------------------------------------------------------------------
-  // 3. Lumpy High-Frequency Tropical Rainforest Mountain Canopy
+  // 3. Multi-Scale Clumped Tropical Rainforest Canopy (Bumpy Jungle Crowns!)
   // -------------------------------------------------------------------------
-  // Multi-scale tree-crown clustering so mountain slopes read as dense jungle, NOT smooth green paint
-  let crownLarge = fbm2(wp.xz * 0.065 + vec2<f32>(macroN1 * 2.5, macroN0 * 2.5));
-  let crownMed = noise2D(wp.xz * 0.28 + vec2<f32>(crownLarge * 1.4, 0.0));
-  let crownFine = noise2D(wp.xz * 0.92);
-  let crownMix = crownLarge * 0.45 + crownMed * 0.35 + crownFine * 0.20;
+  let crownLarge = fbm2(wp.xz * 0.055 + vec2<f32>(macroN1 * 2.5, macroN0 * 2.5));
+  let crownMed = noise2D(wp.xz * 0.24 + vec2<f32>(crownLarge * 1.4, 0.0));
+  let crownFine = noise2D(wp.xz * 0.85);
+  let crownCluster = smoothstep(0.18, 0.84, crownLarge * 0.45 + crownMed * 0.35 + crownFine * 0.20);
 
+  // Rich emerald/deep-pine shadow pockets contrasting with warm sunlit olive tree crowns!
   var jungleAlbedo = mix(
-    vec3<f32>(0.016, 0.058, 0.014),
-    vec3<f32>(0.068, 0.148, 0.028),
-    crownMix
+    vec3<f32>(0.010, 0.042, 0.010),
+    vec3<f32>(0.064, 0.132, 0.024),
+    crownCluster
   );
-  // Warm sunlit ridge-top crowns vs deep cool shadowed rainforest valleys
-  jungleAlbedo = mix(jungleAlbedo * 0.52, jungleAlbedo * vec3<f32>(1.22, 1.15, 0.88), in.cavity);
-  let jungleRoughness = 0.84 - crownFine * 0.12;
+  // Subtle dense dark-emerald coastal palm/forest belt hugging far island beach edge (wp.y 1.5..14m)
+  let farShoreBelt = smoothstep(140.0, 260.0, camDist) * smoothstep(1.2, 4.0, wp.y) * (1.0 - smoothstep(12.0, 28.0, wp.y));
+  jungleAlbedo = mix(jungleAlbedo, vec3<f32>(0.012, 0.050, 0.012) * (0.75 + 0.5 * crownFine), farShoreBelt * 0.55);
+  jungleAlbedo = mix(jungleAlbedo * 0.46, jungleAlbedo * vec3<f32>(1.18, 1.12, 0.86), in.cavity);
+  let jungleRoughness = 0.88 - crownFine * 0.08;
   let jungleN = normalize(
-    baseN + vec3<f32>((crownMed - 0.5) * 0.65, 0.0, (crownFine - 0.5) * 0.65)
+    baseN + vec3<f32>((crownMed - 0.5) * 0.58, 0.0, (crownFine - 0.5) * 0.58) * grazingSafe
   );
 
   // -------------------------------------------------------------------------
   // 4. Biome Splatting (Coral Sand -> Basalt Cliffs -> Mountain Rainforest)
   // -------------------------------------------------------------------------
-  let rockOnSlope = smoothstep(0.16, 0.38, slope + (macroN0 - 0.5) * 0.07);
-  let highElevation = smoothstep(2.6, 8.8, wp.y + (macroN0 - 0.5) * 2.4);
-  let headlandProx = smoothstep(46.0, 82.0, abs(wp.x)) * smoothstep(-0.8, 2.0, wp.y);
-  let nonSandMask = clamp(max(max(rockOnSlope, highElevation), headlandProx * 0.85), 0.0, 1.0);
+  let rockOnSlope = smoothstep(0.15, 0.36, slope + (macroN0 - 0.5) * 0.07);
+  // Bring coastal scrub/grass smoothly down onto backshore hillslopes (kills white hillside glare in golden hour!)
+  let highElevation = smoothstep(2.0, 6.2, wp.y + (macroN0 - 0.5) * 1.8);
+  let headlandProx = smoothstep(42.0, 76.0, abs(wp.x)) * smoothstep(-0.5, 1.8, wp.y);
+  // Distant volcanic mountain islands & sea stacks plunge straight as dark basalt cliffs into surf (ZERO beige base ring!)
+  let farVolcanicMask = smoothstep(-32.0, -78.0, wp.z) * smoothstep(-0.6, 1.0, wp.y);
+  let nonSandMask = clamp(max(max(rockOnSlope, highElevation), max(headlandProx * 0.88, farVolcanicMask)), 0.0, 1.0);
 
-  // Dramatic bare basalt knife-edge cliffs (>36 deg) vs lush rainforest ridges & valleys
-  let cliffMask = smoothstep(0.20, 0.42, slope + (macroN1 - 0.5) * 0.12 - (1.0 - in.cavity) * 0.08);
+  // Dramatic bare basalt knife-edge cliffs (>38 deg) vs lush clumped rainforest valleys
+  let cliffMask = smoothstep(0.18, 0.38, slope + (macroN1 - 0.5) * 0.12 - (1.0 - in.cavity) * 0.08);
   let jungleMask =
     nonSandMask *
-    smoothstep(2.4, 7.5, wp.y + macroN0 * 2.5) *
+    smoothstep(1.8, 5.8, wp.y + macroN0 * 1.8) *
     (1.0 - cliffMask);
 
   var albedo = mix(sandAlbedo, rockAlbedo, nonSandMask);
@@ -392,11 +401,12 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
 
   var roughness = mix(sandRoughness, rockRoughness, nonSandMask);
   roughness = mix(roughness, jungleRoughness, jungleMask);
+  // Clamp dry hillside/rock roughness >= 0.72 so backlit hillsides NEVER turn blinding snow-white!
+  roughness = max(roughness, nonSandMask * 0.74);
 
   var N = normalize(mix(sandN, rockN, nonSandMask));
   N = normalize(mix(N, jungleN, jungleMask));
 
-  // Clamp distant mountain roughness at night (>=0.90) to kill aliased white moonlight ridge specks!
   let night = frame.moonColorNight.w;
   roughness = max(roughness, mix(0.0, 0.92, night * nonSandMask));
 
@@ -436,13 +446,15 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
       let sunShadow = select(shadow, 1.0, night > 0.5);
       direct += (kd * albedo / PI + spec) * frame.sunColorInt.rgb * sunInt * ndl * sunShadow;
 
-      // Crisp glittering HDR quartz & coral sand micro-sparkle catching direct sunlight!
-      if (nonSandMask < 0.35 && wetMirror < 0.5 && camDist < 38.0) {
+      // Crisp glittering HDR quartz sand micro-sparkle STRICTLY in direct daytime sunlight!
+      // (Zero twilight shadow firefly hot-pixels in 05-sunset or 01-sunrise!)
+      let daySparkleGate = smoothstep(0.18, 0.42, sunDir.y) * smoothstep(0.18, 0.45, ndl) * smoothstep(0.55, 0.92, sunShadow);
+      if (nonSandMask < 0.35 && wetMirror < 0.5 && camDist < 34.0 && daySparkleGate > 0.01) {
         let spUv = wp.xz * 4.4 + V.xz * 0.22;
         let sp = textureSampleLevel(sandPbrTex, repeatSampler, spUv, 0.0).a;
-        let glint = smoothstep(0.62, 0.96, sp) * pow(ndh, 24.0) * (1.0 - nonSandMask) * (1.0 - wetMirror);
-        let distAtten = 1.0 - smoothstep(4.0, 36.0, camDist);
-        direct += frame.sunColorInt.rgb * sunInt * glint * distAtten * 3.4 * sunShadow;
+        let glint = smoothstep(0.66, 0.97, sp) * pow(ndh, 28.0) * (1.0 - nonSandMask) * (1.0 - wetMirror);
+        let distAtten = 1.0 - smoothstep(4.0, 32.0, camDist);
+        direct += frame.sunColorInt.rgb * sunInt * glint * distAtten * daySparkleGate * 2.6;
       }
     }
   }
@@ -470,36 +482,43 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
     direct += albedo * frame.sunColorInt.rgb * sunInt * caust * depthFade * sunAngleFade * 0.34 * shadow;
   }
 
-  // Cool cerulean sky IBL (creates authentic 7:1 crisp sunlit-to-cool-blue shadow contrast!)
-  let skyUp = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, vec3<f32>(2.4));
-  let skyHoriz = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb, vec3<f32>(2.4));
+  // Cool cerulean sky IBL (chromaticity-preserving peak clamp -> ZERO green hue shift at sunrise/sunset!)
+  let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, 2.4);
+  let skyHoriz = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb, 2.4);
   let skyIrrad = mix(skyHoriz, skyUp, clamp(N.y * 0.65 + 0.35, 0.0, 1.0));
   let sandBounce = vec3<f32>(0.24, 0.21, 0.16) * (sunInt * 0.025 + 0.005);
   let diffuseIbl = albedo * (skyIrrad * 0.18 + sandBounce * (1.0 - clamp(N.y, 0.0, 1.0))) * (0.45 + 0.55 * in.cavity);
 
-  // Wet-sand mirror reflection of sky, clouds & sunset glow
+  // Wet-sand mirror reflection of sky, clouds & sunset glow (chromaticity-preserving!)
   let R = reflect(-V, N);
   let reflDir = normalize(vec3<f32>(R.x, max(0.02, R.y), R.z));
-  let envSpec = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb, vec3<f32>(3.2));
+  let envSpec = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb, 3.2);
   let Fenv = fresnelSchlick(ndv, f0);
   let specIblWeight = pow(1.0 - roughness, 2.0);
-  let specIbl = envSpec * Fenv * specIblWeight * mix(0.22, 0.78, wetMirror * (1.0 - nonSandMask));
+  let specIbl = envSpec * Fenv * specIblWeight * mix(0.22, 0.94, wetMirror * (1.0 - nonSandMask));
 
   var color = direct + diffuseIbl + specIbl;
 
-  // Dramatic warm copper-gold raking rim-light on sun-facing volcanic mountain knife ridges at golden hour/sunset!
+  // Subtle warm copper raking light on sun-facing mountain ridges (grazing-safe, ZERO white streaks!)
   let golden = frame.exposureParams.y;
-  if (golden > 0.05 && nonSandMask > 0.5 && wp.y > 18.0) {
-    let ridgeMask = smoothstep(0.45, 0.88, in.cavity);
-    let raking = pow(max(0.0, dot(N, sunDir)), 1.6) * smoothstep(0.0, 0.12, sunDir.y);
-    color += vec3<f32>(1.15, 0.44, 0.12) * raking * ridgeMask * golden * 0.48;
+  if (golden > 0.05 && nonSandMask > 0.5 && wp.y > 22.0) {
+    let ridgeMask = smoothstep(0.45, 0.85, in.cavity) * grazingSafe;
+    let raking = pow(max(0.0, dot(baseN, sunDir)), 1.5) * smoothstep(0.02, 0.14, sunDir.y);
+    color += vec3<f32>(0.85, 0.32, 0.09) * raking * ridgeMask * golden * 0.36;
+  }
+
+  // Subtle cool silvery moonlight ridge separation & atmospheric depth on nocturnal volcanic peaks!
+  if (night > 0.25 && nonSandMask > 0.5 && wp.y > 14.0) {
+    let moonNdl = max(0.0, dot(baseN, moonDir));
+    let ridgeRim = smoothstep(0.46, 0.88, in.cavity) * (0.25 + 0.75 * moonNdl);
+    color += frame.moonColorNight.rgb * ridgeRim * night * 0.016;
   }
 
   // Purkinje scotopic night shift kills unnaturally vivid daytime green hills at midnight!
-  color = applyNightPurkinje(color, night) * mix(1.0, 0.52, night * nonSandMask);
+  color = applyNightPurkinje(color, night) * mix(1.0, 0.56, night * nonSandMask);
 
   // -------------------------------------------------------------------------
-  // 6. Crisp Tropical Aerial Perspective + Cool Lavender-Indigo Twilight Depth
+  // 6. Crisp Tropical Aerial Perspective + Layered Foothill-vs-Peak Mist
   // -------------------------------------------------------------------------
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
   let hazeSky = textureSampleLevel(
@@ -508,20 +527,22 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
     dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.55 + 0.03), viewDir.z))),
     0.0
   ).rgb;
-  // Cool twilight shadows on distant mountains toward lavender-indigo instead of muddy brown wash!
-  let twilightHaze = mix(hazeSky, hazeSky * vec3<f32>(0.76, 0.72, 1.08), golden * 0.55);
-  let altScale = exp(-max(0.0, wp.y) * 0.0038);
+  // Cool lavender-indigo twilight aerial perspective + cool sapphire nocturnal depth haze
+  let nightHazeCol = vec3<f32>(0.008, 0.018, 0.042);
+  let twilightHaze = mix(hazeSky, hazeSky * vec3<f32>(0.76, 0.72, 1.10), golden * 0.55);
+  let finalHazeCol = mix(twilightHaze, max(hazeSky, nightHazeCol), night);
+  let altScale = exp(-max(0.0, wp.y) * 0.0036);
   let mistNoise = fbm2(wp.xz * 0.006 + vec2<f32>(timeSec * 0.008, 0.0));
   let orographicMist =
-    smoothstep(240.0, 580.0, camDist) *
-    exp(-pow((wp.y - 26.0) / 28.0, 2.0)) *
-    (1.0 - in.cavity * 0.75) *
-    smoothstep(0.46, 0.82, mistNoise) *
-    0.12;
-  let fogDensity = mix(0.00024, 0.00031, golden) * (0.45 + 0.55 * altScale);
-  let fogFactor = clamp(1.0 - exp(-camDist * fogDensity) + orographicMist, 0.0, 0.68);
+    smoothstep(230.0, 560.0, camDist) *
+    exp(-pow((wp.y - 28.0) / 30.0, 2.0)) *
+    (1.0 - in.cavity * 0.72) *
+    smoothstep(0.44, 0.80, mistNoise) *
+    0.16;
+  let fogDensity = mix(0.00026, 0.00036, golden) * (0.45 + 0.55 * altScale);
+  let fogFactor = clamp(1.0 - exp(-camDist * fogDensity) + orographicMist, 0.0, 0.72);
   let sunFwd = pow(max(0.0, dot(viewDir, sunDir)), 5.0) * smoothstep(-0.04, 0.15, sunDir.y);
-  let inScatter = twilightHaze + frame.sunColorInt.rgb * sunFwd * 0.12;
+  let inScatter = finalHazeCol + frame.sunColorInt.rgb * sunFwd * 0.12;
   color = mix(color, inScatter, fogFactor);
 
   if (in.clipPlane < 0.0) {

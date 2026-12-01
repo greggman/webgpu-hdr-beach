@@ -111,6 +111,11 @@ fn dirToSkyUv(dir: vec3<f32>) -> vec2<f32> {
   return vec2<f32>(u, clamp(v, 0.001, 0.999));
 }
 
+fn clampPeak(c: vec3<f32>, maxVal: f32) -> vec3<f32> {
+  let peak = max(c.r, max(c.g, c.b));
+  return select(c, c * (maxVal / peak), peak > maxVal);
+}
+
 fn applyNightPurkinje(col: vec3<f32>, night: f32) -> vec3<f32> {
   let lum = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
   let scotopic = vec3<f32>(lum * 0.72, lum * 0.88, lum * 1.18);
@@ -192,8 +197,8 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
   }
 
   // Deep cool shadow ambient so backlit sunrise/sunset palm trunks frame as dramatic dark silhouettes!
-  let skyUp = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, vec3<f32>(2.2));
-  let skyH = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.15, N.z))), 0.0).rgb, vec3<f32>(2.2));
+  let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, 2.2);
+  let skyH = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.15, N.z))), 0.0).rgb, 2.2);
   let skyIrrad = mix(skyH, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
   let goldenSil = mix(1.0, 0.42, frame.exposureParams.y);
   let sandBounce = vec3<f32>(0.24, 0.21, 0.16) * (sunInt * 0.024 + 0.004) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * goldenSil;
@@ -267,8 +272,8 @@ fn fs_palm_frond(
     direct += (albedo / PI) * frame.moonColorNight.rgb * moonInt * wrapNdl * 0.65;
   }
 
-  let skyUp = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, vec3<f32>(2.2));
-  let skyH = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb, vec3<f32>(2.2));
+  let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, 2.2);
+  let skyH = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb, 2.2);
   let skyIrrad = mix(skyH, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
   let goldenSil = mix(1.0, 0.50, frame.exposureParams.y);
   let sandBounce = vec3<f32>(0.24, 0.20, 0.15) * (sunInt * 0.03 + 0.004) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * goldenSil;
@@ -277,7 +282,7 @@ fn fs_palm_frond(
 
   let ndv = max(0.001, dot(N, V));
   let fres = 0.012 + 0.065 * pow(1.0 - ndv, 4.5);
-  color += min(skyUp, vec3<f32>(1.4)) * fres * (1.0 - roughness) * 0.14 * crownAo;
+  color += clampPeak(skyUp, 1.4) * fres * (1.0 - roughness) * 0.14 * crownAo;
 
   // Apply realistic Purkinje scotopic desaturation at night (kills glowing neon green crowns!)
   color = applyNightPurkinje(color, night) * mix(1.0, 0.58, night);
