@@ -951,7 +951,7 @@ export function createTropicalFlowersAndFoliage(
     }
   };
 
-  // --- 5. Tropical Coastal Sword Ferns & Wind-Swept Dune Grass ---
+  // --- 5. Feathery Pinnate Tropical Sword Ferns & Lush Arching Sea-Oats Dune Grass ---
   const addFernOrGrass = (
     cx: number,
     cz: number,
@@ -963,35 +963,76 @@ export function createTropicalFlowersAndFoliage(
       return;
     }
     const phase = rng.range(0, 80);
-    const blades = isFern ? 14 : 20;
-    for (let i = 0; i < blades; i++) {
-      const a = (i / blades) * Math.PI * 2 + rng.range(-0.24, 0.24);
-      const len =
-        (isFern ? rng.range(0.62, 1.08) : rng.range(0.45, 0.88)) * scale;
-      const width = (isFern ? 0.15 : 0.036) * scale;
-      const baseC: Vec3 = isFern
-        ? [0.015, 0.062, 0.012]
-        : [0.042, 0.088, 0.022];
-      // Dune grass naturally fades toward sunlit dry straw tips!
-      const tipC: Vec3 = isFern ? [0.068, 0.165, 0.028] : [0.22, 0.21, 0.075];
-      addBlade(
-        [cx + rng.range(-0.1, 0.1), gy - 0.08, cz + rng.range(-0.1, 0.1)],
-        a,
-        isFern ? rng.range(0.28, 0.82) : rng.range(0.55, 1.15),
-        len,
-        width,
-        isFern ? 0.46 : 0.56,
-        baseC,
-        tipC,
-        0.65,
-        0.42,
-        0.0,
-        0.28,
-        phase + i * 0.4,
-        0.28,
-        5,
-        isFern ? 0.3 : 0.0,
-      );
+    if (isFern) {
+      // 16 graceful arching 8-segment pinnate sword-fern fronds (sss=0.62 triggers 18-pair leaflet cutout!)
+      const fronds = 16;
+      for (let i = 0; i < fronds; i++) {
+        const a = (i / fronds) * Math.PI * 2 + rng.range(-0.24, 0.24);
+        const len = rng.range(0.58, 1.04) * scale;
+        const width = rng.range(0.18, 0.25) * scale;
+        const shade = rng.range(0.76, 1.18);
+        addBlade(
+          [cx + rng.range(-0.08, 0.08), gy - 0.05, cz + rng.range(-0.08, 0.08)],
+          a,
+          rng.range(0.24, 0.78),
+          len,
+          width,
+          0.5,
+          [0.014 * shade, 0.058 * shade, 0.011 * shade],
+          [0.052 * shade, 0.152 * shade, 0.024 * shade],
+          0.62,
+          0.3,
+          0.0,
+          0.22,
+          phase + i * 0.4,
+          0.38,
+          8,
+          0.22,
+          false,
+          false,
+          true,
+        );
+      }
+    } else {
+      // Lush 32-blade tightly rooted coastal sea-oats & dune-grass fountain tuft (ZERO hollow center gap!)
+      const blades = 32;
+      for (let i = 0; i < blades; i++) {
+        const isCore = i < 10;
+        const a = (i / blades) * Math.PI * 2 + rng.range(-0.32, 0.32);
+        const rOff = rng.range(0.0, isCore ? 0.025 : 0.06) * scale;
+        const bx = cx + Math.cos(a) * rOff;
+        const bz = cz + Math.sin(a) * rOff;
+        const bgy = sampleIslandHeight(bx, bz);
+        const len =
+          (isCore ? rng.range(0.28, 0.56) : rng.range(0.42, 0.86)) * scale;
+        const width = rng.range(0.02, 0.03) * scale;
+        const dryStraw = rng.next() < 0.28;
+        const baseC: Vec3 = dryStraw
+          ? [0.16, 0.125, 0.048]
+          : [0.045, 0.078, 0.02];
+        const tipC: Vec3 = dryStraw ? [0.34, 0.28, 0.12] : [0.13, 0.185, 0.045];
+        addBlade(
+          [bx, bgy - 0.04, bz],
+          a,
+          isCore ? rng.range(0.75, 1.25) : rng.range(0.45, 1.05),
+          len,
+          width,
+          rng.range(0.5, 0.72),
+          baseC,
+          tipC,
+          0.42,
+          0.42,
+          0.0,
+          0.3,
+          phase + i * 0.37,
+          0.24,
+          8,
+          0.0,
+          false,
+          false,
+          true,
+        );
+      }
     }
   };
 
@@ -1398,49 +1439,54 @@ export function createTropicalFlowersAndFoliage(
   // =========================================================================
 
   // 1. Hero Right Foreground Botanical Garden (opens lagoon window in noon while
-  //    starring 12x7 smooth silk hibiscus, glossy 10x5 leaves, ferns & craggy basalt/coral rubble!)
-  addGroundedWoodyShrub(13.2, 8.4, 1.32, 1.02, 0, true, true);
-  addGroundedWoodyShrub(10.8, 9.4, 1.28, 0.98, 1, true, true);
-  addGroundedWoodyShrub(14.5, 10.6, 1.36, 1.08, 2, true, true);
-  addGroundedWoodyShrub(8.2, 8.8, 1.22, 0.92, 0, true, true);
+  //    starring 12x7 smooth silk hibiscus, serrated glossy 10x5 leaves, feathery ferns,
+  //    curved sea-oats, gnarled driftwood & craggy volcanic/coral rubble!)
+  //    (includePlumeria = false on shrubs eliminates flat white discs on hibiscus branches!)
+  addGroundedWoodyShrub(13.2, 8.4, 1.34, 1.02, 0, false, true);
+  addGroundedWoodyShrub(10.8, 9.4, 1.3, 0.98, 1, false, true);
+  addGroundedWoodyShrub(14.5, 10.6, 1.38, 1.08, 2, false, true);
+  addGroundedWoodyShrub(8.2, 8.8, 1.24, 0.92, 0, false, true);
   addBirdOfParadiseClump(12.0, 9.6, 1.16);
   addBirdOfParadiseClump(14.6, 8.2, 1.04);
   addBirdOfParadiseClump(9.4, 7.8, 1.02);
-  // Tightly rooted basal sword ferns & sea-oats knitting shrubs smoothly into sand (ZERO floating vines!)
-  addFernOrGrass(11.5, 7.6, true, 1.18);
-  addFernOrGrass(13.6, 7.2, true, 1.1);
-  addFernOrGrass(12.4, 7.9, true, 0.95);
-  addFernOrGrass(14.1, 9.1, true, 1.05);
-  addFernOrGrass(10.0, 8.2, true, 1.08);
+  // Lush feathery pinnate sword ferns & curved sea-oats knitting shrubs richly into sand!
+  addFernOrGrass(11.5, 7.6, true, 1.22);
+  addFernOrGrass(13.6, 7.2, true, 1.15);
+  addFernOrGrass(12.4, 7.9, true, 1.05);
+  addFernOrGrass(14.1, 9.1, true, 1.12);
+  addFernOrGrass(10.0, 8.2, true, 1.14);
+  addFernOrGrass(13.2, 10.3, true, 1.08);
   addFernOrGrass(9.8, 7.4, false, 1.15);
-  addFernOrGrass(14.5, 11.0, true, 1.15);
-  addFernOrGrass(12.4, 10.9, false, 1.08);
-  addFernOrGrass(15.6, 10.8, false, 1.12);
-  addFernOrGrass(10.6, 8.4, true, 1.02);
-  addFernOrGrass(13.8, 10.4, false, 1.02);
-  addFernOrGrass(13.1, 9.6, false, 0.92);
+  addFernOrGrass(14.5, 11.0, true, 1.18);
+  addFernOrGrass(12.6, 10.7, false, 1.05);
+  addFernOrGrass(15.4, 10.6, false, 1.08);
+  addFernOrGrass(10.6, 8.4, true, 1.06);
+  addFernOrGrass(13.9, 10.3, false, 1.04);
+  addFernOrGrass(13.1, 9.6, false, 0.94);
   // Craggy dark basalt cobbles & porous coral chunks nestled tightly around boulders & shrubs!
-  addCoralDebrisCluster(12.8, 9.4, 20);
-  addCoralDebrisCluster(10.8, 7.6, 18);
-  addCoralDebrisCluster(14.0, 9.8, 12);
-  addGroundedWoodyShrub(23.2, 10.8, 1.5, 1.15, 0, true);
-  addGroundedWoodyShrub(25.2, 8.8, 1.32, 1.02, 2, true);
+  addCoralDebrisCluster(12.8, 9.4, 24);
+  addCoralDebrisCluster(10.8, 7.6, 20);
+  addCoralDebrisCluster(14.2, 10.1, 18);
+  // Weathered gnarled driftwood branch grounding the hero botanical close-up bed!
+  addDriftwoodLog(14.4, 9.8, -0.52, 1.85, 0.085);
+  addGroundedWoodyShrub(23.2, 10.8, 1.5, 1.15, 0, false);
+  addGroundedWoodyShrub(25.2, 8.8, 1.32, 1.02, 2, false);
 
   // 2. Hero Left-Cove Grounded Flower Beds Anchoring Palms & Left Boulders
-  addGroundedWoodyShrub(-15.5, 7.8, 1.5, 1.15, 0, true);
-  addGroundedWoodyShrub(-18.6, 6.2, 1.42, 1.1, 1, true);
+  addGroundedWoodyShrub(-15.5, 7.8, 1.5, 1.15, 0, false);
+  addGroundedWoodyShrub(-18.6, 6.2, 1.42, 1.1, 1, false);
   addBirdOfParadiseClump(-14.2, 6.8, 1.15);
-  addGroundedWoodyShrub(-11.4, 11.2, 1.42, 1.08, 2, true);
-  addGroundedWoodyShrub(-22.8, 7.2, 1.6, 1.22, 0, true);
+  addGroundedWoodyShrub(-11.4, 11.2, 1.42, 1.08, 2, false);
+  addGroundedWoodyShrub(-22.8, 7.2, 1.6, 1.22, 0, false);
   addFernOrGrass(-15.2, 8.2, true, 1.25);
   addFernOrGrass(-16.8, 7.0, false, 1.2);
   addCoralDebrisCluster(-15.8, 6.4, 14);
 
   // 3. Sunrise-Side Grounded Flower Beds (clearly framing lower-right of sunrise!)
-  addGroundedWoodyShrub(-1.5, 8.4, 1.3, 1.0, 0, true);
+  addGroundedWoodyShrub(-1.5, 8.4, 1.3, 1.0, 0, false);
   addBirdOfParadiseClump(0.8, 7.6, 1.08);
-  addGroundedWoodyShrub(3.5, 9.8, 1.42, 1.1, 1, true);
-  addGroundedWoodyShrub(6.8, 10.6, 1.42, 1.1, 2, true);
+  addGroundedWoodyShrub(3.5, 9.8, 1.42, 1.1, 1, false);
+  addGroundedWoodyShrub(6.8, 10.6, 1.42, 1.1, 2, false);
   addFernOrGrass(-1.0, 8.2, true, 1.12);
 
   // 4. Gnarled Weathered Bleached Driftwood Logs on Upper Coral Sand Berm (clear of sunset lens!)
@@ -1448,43 +1494,43 @@ export function createTropicalFlowersAndFoliage(
   addDriftwoodLog(-6.8, 5.6, -0.35, 3.2, 0.145);
   addDriftwoodLog(-12.2, 8.4, 0.65, 2.4, 0.12);
 
-  // 5. Scattered Fallen Waxy Plumerias Resting Flush on Dry Upper Sand Only!
-  for (let i = 0; i < 20; i++) {
-    const px = rng.range(9.4, 16.5);
-    const pz = rng.range(6.8, 11.4);
+  // 5. Scattered Fallen Waxy Plumerias Resting Flush Beside Shrub Roots (never isolated on bare sand!)
+  for (let i = 0; i < 16; i++) {
+    const px = rng.range(10.0, 15.2);
+    const pz = rng.range(7.4, 10.8);
     const py = sampleIslandHeight(px, pz);
     if (py > 1.05 && !overlapsBoulder(px, pz, 0.45)) {
       addPlumeriaBloom(
         [px, py + 0.014, pz],
         rng.range(0, 6.28),
-        rng.range(0.95, 1.25),
+        rng.range(0.95, 1.2),
         i,
         true,
       );
     }
   }
 
-  // 6. Cohesive Organic Berm Drifts of Sword Ferns & Dune Grass (ZERO polka-dot open-sand stamps!)
-  for (let c = 0; c < 46; c++) {
+  // 6. Cohesive Organic Back-Beach Berm Beds of Ferns & Sea-Oats (ZERO polka-dot open-sand stamps!)
+  for (let c = 0; c < 42; c++) {
     const cx = rng.range(-64, 62);
     const zBase = shorelineZ(cx);
-    const cz = zBase + rng.range(12.5, 25.0);
+    const cz = zBase + rng.range(14.5, 27.0);
     const cgy = sampleIslandHeight(cx, cz);
-    if (cgy < 1.35 || cgy > 10.0) continue;
-    if (Math.hypot(cx - 18.8, cz - 11.5) < 4.2) continue;
-    if (Math.hypot(cx - 21.8, cz - 7.8) < 4.5) continue;
-    if (Math.hypot(cx + 8.5, cz - 7.2) < 4.0) continue;
-    const isFernDrift = rng.next() < 0.56;
-    const driftCount = rng.int(3, 4);
+    if (cgy < 1.5 || cgy > 10.5) continue;
+    if (Math.hypot(cx - 18.8, cz - 11.5) < 4.8) continue;
+    if (Math.hypot(cx - 21.8, cz - 7.8) < 5.0) continue;
+    if (Math.hypot(cx + 8.5, cz - 7.2) < 4.5) continue;
+    const isFernDrift = rng.next() < 0.6;
+    const driftCount = rng.int(4, 6);
     for (let k = 0; k < driftCount; k++) {
-      const fx = cx + rng.range(-1.35, 1.35);
-      const fz = cz + rng.range(-1.1, 1.1);
-      addFernOrGrass(fx, fz, isFernDrift, rng.range(0.95, 1.65));
+      const fx = cx + rng.range(-1.6, 1.6);
+      const fz = cz + rng.range(-1.3, 1.3);
+      addFernOrGrass(fx, fz, isFernDrift, rng.range(1.0, 1.75));
     }
   }
 
-  // 7. Dense Coastal Scrub & Sea-Grape Mantle Clothing BOTH the Bare Left Hillside & Backshore!
-  // 7A. Dedicated dense left-hillside & left-headland mantle behind left boulders (kills bare green slope!)
+  // 7. Dense Coastal Scrub & Sea-Grape Mantle Clothing BOTH Headlands & Backshore!
+  // 7A. Dedicated dense left-hillside & left-headland mantle behind left boulders
   for (let i = 0; i < 82; i++) {
     const x = rng.range(-88, -16);
     const z = shorelineZ(x) + rng.range(3.5, 26.0);
@@ -1492,7 +1538,6 @@ export function createTropicalFlowersAndFoliage(
     if (gy < 1.15 || gy > 16.0) continue;
     addCoastalJungleScrub(x, z, rng.range(1.7, 3.2), rng.range(1.4, 2.6));
   }
-  // Extra lush headland crown bushes clothing the distant left headland hill visible in morning/noon/flowers!
   for (let i = 0; i < 54; i++) {
     const x = rng.range(-125, -42);
     const z = rng.range(-36, 14);
@@ -1500,14 +1545,14 @@ export function createTropicalFlowersAndFoliage(
     if (gy < 1.25 || gy > 18.0) continue;
     addCoastalJungleScrub(x, z, rng.range(2.2, 3.8), rng.range(1.6, 3.0));
   }
-  // 7B. Dedicated lower right-ridge coastal scrub (clothes sunrise ridge cleanly with zero bare sticks!)
-  for (let i = 0; i < 42; i++) {
-    const x = rng.range(24, 78);
-    const z = shorelineZ(x) + rng.range(6.5, 24.0);
+  // 7B. Dedicated sunrise right-headland coastal scrub & rugged treeline (clothes bald ridge under sun!)
+  for (let i = 0; i < 62; i++) {
+    const x = rng.range(34, 136);
+    const z = rng.range(-64, 18);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 1.6 || gy > 15.0) continue;
+    if (gy < 1.5 || gy > 17.0) continue;
     if (Math.hypot(x - 36.0, z - 28.0) < 16.0) continue;
-    addCoastalJungleScrub(x, z, rng.range(1.5, 2.6), rng.range(1.2, 2.1));
+    addCoastalJungleScrub(x, z, rng.range(1.8, 3.4), rng.range(1.4, 2.6));
   }
   // 7C. Deep behind-beach feathered jungle ferns & scrub
   for (let i = 0; i < 140; i++) {

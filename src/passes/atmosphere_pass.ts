@@ -314,7 +314,7 @@ export class AtmospherePass {
     this.cloudBaseTex = device.createTexture({
       label: 'cloud-base-3d-noise',
       dimension: '3d',
-      size: {width: 64, height: 64, depthOrArrayLayers: 64},
+      size: {width: 128, height: 128, depthOrArrayLayers: 128},
       format: 'rgba8unorm',
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
@@ -326,7 +326,7 @@ export class AtmospherePass {
     this.cloudDetailTex = device.createTexture({
       label: 'cloud-detail-3d-noise',
       dimension: '3d',
-      size: {width: 32, height: 32, depthOrArrayLayers: 32},
+      size: {width: 64, height: 64, depthOrArrayLayers: 64},
       format: 'rgba8unorm',
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
@@ -337,7 +337,7 @@ export class AtmospherePass {
 
     this.weatherTex = device.createTexture({
       label: 'cloud-weather-2d-map',
-      size: {width: 256, height: 256, depthOrArrayLayers: 1},
+      size: {width: 512, height: 512, depthOrArrayLayers: 1},
       format: 'rgba8unorm',
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     });
@@ -438,11 +438,11 @@ export class AtmospherePass {
     });
     cloudPass.setBindGroup(0, this.cloudBakeBg);
     cloudPass.setPipeline(cache.getCompute('bake-cloud-base'));
-    cloudPass.dispatchWorkgroups(64 / 4, 64 / 4, 64 / 4);
+    cloudPass.dispatchWorkgroups(128 / 4, 128 / 4, 128 / 4);
     cloudPass.setPipeline(cache.getCompute('bake-cloud-detail'));
-    cloudPass.dispatchWorkgroups(32 / 4, 32 / 4, 32 / 4);
+    cloudPass.dispatchWorkgroups(64 / 4, 64 / 4, 64 / 4);
     cloudPass.setPipeline(cache.getCompute('bake-weather'));
-    cloudPass.dispatchWorkgroups(256 / 8, 256 / 8, 1);
+    cloudPass.dispatchWorkgroups(512 / 8, 512 / 8, 1);
     cloudPass.end();
 
     const transPass = encoder.beginComputePass({

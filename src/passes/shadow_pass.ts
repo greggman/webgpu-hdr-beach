@@ -1,9 +1,9 @@
 import {createStaticBuffer} from '../core/resource_utils';
 
-export const SHADOW_MAP_SIZE = 2048;
+export const SHADOW_MAP_SIZE = 4096;
 
 /**
- * Owns the 2-cascade directional shadow map texture array (2048x2048x2 depth32float),
+ * Owns the 2-cascade directional shadow map texture array (4096x4096x2 depth32float),
  * per-cascade render target views, comparison sampler, and static cascade-index
  * uniform buffers (zero render-loop allocations).
  */
@@ -16,7 +16,7 @@ export class ShadowMapResources {
 
   constructor(device: GPUDevice) {
     this.texture = device.createTexture({
-      label: 'csm-shadow-map-2048x2',
+      label: 'csm-shadow-map-4096x2',
       size: {
         width: SHADOW_MAP_SIZE,
         height: SHADOW_MAP_SIZE,

@@ -73,9 +73,9 @@ fn fs_bloom_prefilter(in: VsOut) -> @location(0) vec4<f32> {
   // Apply physical camera exposure BEFORE bloom thresholding so bloom &
   // postBloomHdrTex operate in consistent display-referred linear HDR units (1.0 = SDR white)
   let expVal = frame.exposureParams.x;
-  // Tighter optical threshold (~1.45 day / 1.05 night) prevents milky wash over clouds/palms!
-  let thresh = mix(1.45, 1.05, frame.moonColorNight.w);
-  let knee = 0.45;
+  // Crisp optical threshold (~1.85 day / 1.15 night) keeps dark rock & palm silhouettes razor-clean!
+  let thresh = mix(1.85, 1.15, frame.moonColorNight.w);
+  let knee = 0.42;
 
   let a = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-2.0, 2.0) * ts, 0.0).rgb * expVal, thresh, knee);
   let b = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(0.0, 2.0) * ts, 0.0).rgb * expVal, thresh, knee);
@@ -181,11 +181,12 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
   let scene = textureSampleLevel(srcTex, linearSampler, in.uv, 0.0).rgb * frame.exposureParams.x;
   let bloom = textureSampleLevel(bloomTex, linearSampler, in.uv, 0.0).rgb;
 
-  // Crisp refined optical bloom wrapping cleanly over sun, moon & glittering HDR wave peaks
-  let bloomStrength = mix(0.044, 0.068, frame.exposureParams.y);
+  // Crisp refined optical bloom wrapping tightly over sun, moon & diamond HDR wave sparkles
+  // (ZERO milky veiling glare washing out dark foreground rocks or headlands!)
+  let bloomStrength = mix(0.032, 0.046, frame.exposureParams.y);
   var color = scene + bloom * bloomStrength;
 
-  // Delicate screen-space volumetric crepuscular sun shafts during golden hour / sunrise / sunset
+  // Tight, crisp screen-space volumetric crepuscular sun shafts streaming through palm gaps
   let sunDir = normalize(frame.sunDirElev.xyz);
   let sunInt = frame.sunColorInt.w;
   if (sunInt > 0.1 && sunDir.y > -0.01 && sunDir.y < 0.55) {
@@ -204,6 +205,8 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
         var shaft = 0.0;
         var decay = 1.0;
         let dims = vec2<i32>(textureDimensions(resolvedDepthTex));
+        let curDepth = textureLoad(resolvedDepthTex, clamp(vec2<i32>(in.uv * vec2<f32>(dims)), vec2<i32>(0), dims - vec2<i32>(1)), 0).r;
+        let curOpenSky = select(0.16, 1.0, curDepth >= 0.9999);
         for (var s = 0; s < 16; s++) {
           let clamped = clamp(uvStep, vec2<f32>(0.0), vec2<f32>(0.999));
           let px = vec2<i32>(clamped * vec2<f32>(dims));
@@ -211,12 +214,13 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
           // Unoccluded sky rays slip between palm fronds and mountain ridges!
           let openSky = select(0.0, 1.0, d >= 0.9999);
           shaft += openSky * decay;
-          decay *= 0.91;
+          decay *= 0.89;
           uvStep += delta;
         }
         shaft /= 16.0;
-        let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 2.1);
-        color += frame.sunColorInt.rgb * shaft * radialFalloff * vis * 0.24;
+        // Tighter angular falloff + sky-weighted mask preserves deep dark rock silhouettes!
+        let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 4.2);
+        color += frame.sunColorInt.rgb * shaft * radialFalloff * vis * curOpenSky * 0.14;
       }
     }
   }

@@ -257,13 +257,16 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     addBoulder(x, z, sx, sy, sz, 0.34);
   }
 
-  // 3. Far-right headland boulders (sunrise vista framing)
+  // 3. Far-right headland boulders (sunrise vista framing & rocky headland crest!)
   const rightOutcrop: Array<[number, number, number, number, number]> = [
     [35.0, -5.5, 4.8, 3.1, 4.2],
     [40.5, -11.0, 6.5, 4.3, 5.4],
     [31.5, -8.5, 2.4, 1.35, 2.1],
     [47.0, -18.0, 7.2, 4.8, 6.0],
     [28.5, -12.5, 1.65, 0.88, 1.45],
+    [62.0, -24.0, 8.2, 5.4, 6.8],
+    [82.0, -32.0, 9.6, 6.2, 7.8],
+    [104.0, -38.0, 10.5, 6.8, 8.4],
   ];
   for (const [x, z, sx, sy, sz] of rightOutcrop) {
     addBoulder(x, z, sx, sy, sz, 0.35);

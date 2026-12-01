@@ -107,41 +107,45 @@ function volcanoPeak(
 ): number {
   const dx = (x - cx) / rx;
   const dz = (z - cz) / rz;
-  const r2 = dx * dx + dz * dz;
+  // Asymmetric domain warp breaks smooth mathematical cone symmetry into jagged Bora Bora / Na Pali buttresses!
+  const asymX =
+    dx + (fbm2D(x * 0.0042 + 1.1, z * 0.0042 - 2.2, 3) - 0.5) * 0.36;
+  const asymZ =
+    dz + (fbm2D(x * 0.0042 - 3.3, z * 0.0042 + 1.9, 3) - 0.5) * 0.36;
+  const r2 = asymX * asymX + asymZ * asymZ;
   if (r2 > 7.5) {
     return 0;
   }
-  const envelope = Math.exp(-r2 * 1.08) * smoothstep(7.5, 4.4, r2);
-  const angle = Math.atan2(dz, dx);
+  const envelope = Math.exp(-r2 * 1.06) * smoothstep(7.5, 4.4, r2);
+  const angle = Math.atan2(asymZ, asymX);
   const r = Math.sqrt(r2);
 
-  // Natural Na Pali / Bora Bora volcanic massif with deep vertical fluted gullies
-  // and a craggy basalt crown (softened apex prevents mathematical cone-tip pinching!)
-  const warp = (fbm2D(x * 0.0058 + 2.1, z * 0.0058 - 1.4, 3) - 0.5) * 0.62;
+  // Deeply carved radial Na Pali / Mount Otemanu cathedral arêtes & terraced basalt cliff ribs
+  const warp = (fbm2D(x * 0.0062 + 2.1, z * 0.0062 - 1.4, 3) - 0.5) * 0.68;
   const primaryArete = Math.abs(Math.sin((angle + warp) * 3.0 + cx * 0.013));
   const secondaryRills = Math.abs(
-    Math.sin((angle + warp * 1.35) * 7.5 + cx * 0.023),
+    Math.sin((angle + warp * 1.35) * 8.0 + cx * 0.023),
   );
   const tertiaryFlutes = Math.abs(
-    Math.sin((angle + warp * 1.7) * 17.0 - r * 0.42),
+    Math.sin((angle + warp * 1.7) * 19.0 - r * 0.48),
   );
   const gullies =
-    0.7 +
-    0.17 * Math.pow(primaryArete, 0.82) * smoothstep(0.16, 0.54, r) +
-    0.1 * Math.pow(secondaryRills, 0.78) * smoothstep(0.16, 0.6, r) +
-    0.06 * Math.pow(tertiaryFlutes, 0.82) * smoothstep(0.2, 0.72, r);
+    0.66 +
+    0.2 * Math.pow(primaryArete, 0.72) * smoothstep(0.12, 0.52, r) +
+    0.11 * Math.pow(secondaryRills, 0.72) * smoothstep(0.14, 0.58, r) +
+    0.07 * Math.pow(tertiaryFlutes, 0.78) * smoothstep(0.18, 0.72, r);
 
-  const ridgeMacro = ridgedFbm2D(x * 0.0052 + 1.7, z * 0.0052 - 2.3, 5);
-  const ridgeDetail = ridgedFbm2D(x * 0.018 - 4.1, z * 0.018 + 3.7, 3);
-  // Softly round off extreme tip spikes into natural craggy volcanic crowns!
-  const rawProfile = Math.pow(envelope, 0.9);
-  const craggyCrown = rawProfile / (1.0 + 0.25 * rawProfile * rawProfile);
+  const ridgeMacro = ridgedFbm2D(x * 0.0055 + 1.7, z * 0.0055 - 2.3, 5);
+  const ridgeDetail = ridgedFbm2D(x * 0.021 - 4.1, z * 0.021 + 3.7, 3);
+  // Broaden & fracture pinnacle tops into rugged basalt teeth/crowns (ZERO pinched symmetric cones!)
+  const rawProfile = Math.pow(envelope, 0.86);
+  const craggyCrown = rawProfile / (1.0 + 0.34 * rawProfile * rawProfile);
 
   return (
     maxHeight *
     craggyCrown *
     gullies *
-    (0.55 + 0.45 * ridgeMacro + 0.16 * ridgeDetail)
+    (0.52 + 0.48 * ridgeMacro + 0.18 * ridgeDetail)
   );
 }
 

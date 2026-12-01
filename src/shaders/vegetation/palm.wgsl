@@ -129,7 +129,7 @@ fn sampleShadow(wp: vec3<f32>, wn: vec3<f32>) -> f32 {
   if (uv.x < 0.01 || uv.x > 0.99 || uv.y < 0.01 || uv.y > 0.99 || ndc.z <= 0.0 || ndc.z >= 1.0) {
     return 1.0;
   }
-  let texel = 1.3 / 2048.0;
+  let texel = 1.3 / 4096.0;
   let bias = 0.00055;
   var s = 0.0;
   s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv, 0, ndc.z - bias);
@@ -150,32 +150,34 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
   let matType = in.params.z;
   let cVar = in.params.w;
 
-  // Sun-bleached pale warm-grey/tan weathered coconut bark with crisp annular leaf-scar rings!
-  let barkDark = vec3<f32>(0.115, 0.102, 0.088);
-  let barkLight = mix(vec3<f32>(0.29, 0.26, 0.225), vec3<f32>(0.36, 0.325, 0.285), cVar);
-  var albedo = mix(barkDark, barkLight, barkSample.b * 0.62 + barkSample.a * 0.38);
-  var roughness = 0.86 - barkSample.b * 0.08;
+  // Sun-bleached weathered coconut bark with deeply sculpted horizontal annular leaf-scar rings!
+  let barkDark = vec3<f32>(0.105, 0.092, 0.078);
+  let barkLight = mix(vec3<f32>(0.29, 0.26, 0.225), vec3<f32>(0.37, 0.335, 0.29), cVar);
+  var albedo = mix(barkDark, barkLight, barkSample.b * 0.68 + barkSample.a * 0.32);
+  var roughness = 0.88 - barkSample.b * 0.10;
   var rootAo = 1.0;
 
   if (matType > 1.5) {
-    // Realistic green-to-warm-brown coconuts
-    let youngGreen = vec3<f32>(0.09, 0.175, 0.028);
-    let ripeBrown = vec3<f32>(0.18, 0.095, 0.028);
+    // Realistic green-to-warm-brown hanging coconut clusters
+    let youngGreen = vec3<f32>(0.085, 0.175, 0.025);
+    let ripeBrown = vec3<f32>(0.19, 0.10, 0.028);
     albedo = mix(youngGreen, ripeBrown, cVar) * (0.82 + 0.18 * barkSample.a);
-    roughness = 0.36;
+    roughness = 0.32;
   } else if (matType > 0.75) {
-    // Fibrous dark brown crownshaft heart beneath fronds
-    albedo = vec3<f32>(0.082, 0.052, 0.026) * (0.72 + 0.35 * barkSample.b);
-    roughness = 0.92;
-  } else if (matType > 0.15) {
-    // Dark weathered root-bole sand-contact grounding collar
-    albedo *= vec3<f32>(0.58, 0.52, 0.46);
-    rootAo = 0.52;
+    // Chunky fibrous dark brown crownshaft heart beneath fronds
+    albedo = vec3<f32>(0.078, 0.048, 0.022) * (0.68 + 0.40 * barkSample.b);
+    roughness = 0.94;
+  } else {
+    // Smooth organic sandy root-bole transition (ZERO artificial sharp painted dark ring at trunk base!)
+    let baseFactor = clamp(matType / 0.5, 0.0, 1.0);
+    let sandDust = (1.0 - smoothstep(0.0, 0.45, baseFactor)) * 0.55;
+    albedo = mix(albedo, vec3<f32>(0.38, 0.34, 0.28), sandDust);
+    rootAo = mix(0.68, 1.0, smoothstep(0.0, 0.65, baseFactor));
   }
 
-  let bumpX = (barkSample.r * 2.0 - 1.0) * 0.16;
-  let bumpY = (barkSample.g * 2.0 - 1.0) * 0.16;
-  let N = normalize(baseN + vec3<f32>(bumpX, bumpY * 0.35, bumpY));
+  let bumpX = (barkSample.r * 2.0 - 1.0) * 0.32;
+  let bumpY = (barkSample.g * 2.0 - 1.0) * 0.36;
+  let N = normalize(baseN + vec3<f32>(bumpX, bumpY * 0.48, bumpY));
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
@@ -292,9 +294,9 @@ fn fs_palm_frond(
   let fog = clamp(1.0 - exp(-camDist * 0.00068), 0.0, 0.85);
   color = mix(color, hazeSky, fog);
 
-  // Crisp opacity threshold prevents frosted pale-sky bleed on midday palm leaflets
-  let sharpAlpha = clamp((albedoAlpha.a - 0.44) / max(0.06, fwidth(albedoAlpha.a)) + 0.5, 0.0, 1.0);
-  if (in.clipPlane < 0.0 || albedoAlpha.a < 0.34) {
+  // Smooth anti-aliased leaflet silhouette reduces comb-like moire against bright sky!
+  let sharpAlpha = clamp((albedoAlpha.a - 0.40) / max(0.08, fwidth(albedoAlpha.a) * 1.15) + 0.5, 0.0, 1.0);
+  if (in.clipPlane < 0.0 || albedoAlpha.a < 0.30) {
     discard;
   }
   return vec4<f32>(max(color, vec3<f32>(0.0)), sharpAlpha);

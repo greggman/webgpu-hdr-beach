@@ -227,32 +227,32 @@ export function createCoconutPalms(
     palmCurves.push(computeTrunkControlPoints(cand));
   };
 
-  // 1. Hero Left-Cove Palms (varied heights 7.4m-17.8m & organic curving leans — ZERO X-crosses!)
-  addPalm(-15.8, 6.2, 10.6, -0.78, 5.2, 0.54, 25);
-  addPalm(-20.6, 5.2, 16.4, -1.52, 2.4, 0.22, 26);
-  addPalm(-24.8, 3.0, 7.6, -1.05, 4.4, 0.52, 22);
-  addPalm(-28.8, 6.8, 14.4, -2.02, 3.2, 0.3, 25);
-  addPalm(-17.4, 12.6, 17.8, -1.25, 3.8, 0.38, 26);
-  addPalm(-33.0, -1.2, 11.6, -0.92, 4.8, 0.48, 24);
-  addPalm(-38.0, -7.2, 15.2, -1.42, 3.4, 0.28, 25);
-  addPalm(-12.2, 15.2, 8.8, -1.96, 2.9, 0.34, 22);
-  addPalm(-25.4, 13.0, 13.0, -1.18, 2.7, 0.24, 24);
+  // 1. Hero Left-Cove Palms (varied heights 7.4m-17.8m & sweeping organic curves — ZERO lampposts or X-crosses!)
+  addPalm(-15.8, 6.2, 10.6, -0.78, 5.4, 0.56, 26);
+  addPalm(-20.6, 5.2, 16.4, -1.32, 3.8, 0.34, 27);
+  addPalm(-24.8, 3.0, 7.6, -1.02, 4.6, 0.52, 23);
+  addPalm(-28.8, 6.8, 14.4, -1.96, 4.0, 0.36, 26);
+  addPalm(-17.4, 12.6, 17.8, -1.18, 4.4, 0.42, 27);
+  addPalm(-33.0, -1.2, 11.6, -0.88, 5.0, 0.48, 25);
+  addPalm(-38.0, -7.2, 15.2, -1.38, 4.2, 0.34, 26);
+  addPalm(-12.2, 15.2, 8.8, -1.88, 3.6, 0.42, 23);
+  addPalm(-25.4, 13.0, 13.0, -1.08, 3.8, 0.34, 25);
 
-  // 2. Hero Right-Side & Cove Framing Palms (widely separated natural clusters, zero X-crosses!)
-  addPalm(12.8, 18.8, 14.8, -1.72, 4.8, 0.44, 26);
-  addPalm(26.8, 14.4, 16.2, -2.28, 4.2, 0.38, 25);
-  addPalm(28.8, 4.2, 9.4, -2.05, 4.8, 0.54, 23);
-  addPalm(33.2, 10.2, 13.8, -1.62, 3.1, 0.26, 25);
-  addPalm(21.4, 18.8, 10.2, -2.55, 3.4, 0.4, 23);
-  addPalm(7.0, 18.4, 15.6, -1.68, 4.0, 0.36, 25);
-  addPalm(1.6, 15.8, 8.4, -1.48, 3.2, 0.46, 22);
+  // 2. Hero Right-Side & Cove Framing Palms (graceful lateral sweeping curves — ZERO vertical posts in overview!)
+  addPalm(12.8, 18.8, 14.4, -0.72, 5.4, 0.52, 27);
+  addPalm(26.8, 14.4, 16.2, -2.52, 5.0, 0.44, 26);
+  addPalm(28.8, 4.2, 9.4, -2.02, 5.2, 0.56, 24);
+  addPalm(33.2, 10.2, 13.8, -1.12, 4.8, 0.42, 26);
+  addPalm(21.4, 18.8, 10.2, -2.78, 4.6, 0.48, 24);
+  addPalm(7.0, 18.4, 15.6, -2.65, 5.2, 0.46, 26);
+  addPalm(1.6, 15.8, 8.4, -0.88, 4.4, 0.52, 23);
 
   // 3. Natural Diverse Backshore Grove & Feathered Ridge Palms (clothing BOTH left & right ridges!)
   const zones: Array<[number, number, number, number, number]> = [
-    [-96, -34, 4, 52, 32], // Clothes left hillside & headland in overview!
-    [-34, -8, 14, 54, 24], // Deep lush multi-tier backshore behind hero grove
+    [-96, -34, 4, 52, 34], // Clothes left hillside & headland in overview!
+    [-34, -8, 14, 54, 26], // Deep lush multi-tier backshore behind hero grove
     [-8, 18, 18, 50, 16],
-    [22, 96, 3, 46, 40], // Clothes right headland ridge in sunrise with real feathery palms!
+    [22, 96, 3, 46, 42], // Clothes right headland ridge in sunrise with real feathery palms!
   ];
   for (const [xMin, xMax, zOffMin, zOffMax, count] of zones) {
     for (let i = 0; i < count; i++) {
@@ -264,14 +264,34 @@ export function createCoconutPalms(
         continue;
       }
 
-      // Wildly varied heights (6.6m-18.8m), leans & organic S-curves (natural tropical forest!)
+      // Wildly varied heights (6.6m-18.8m) & graceful sweeping tropical leans (leanDist >= 2.6m!)
       const h = rng.range(6.6, 18.8);
       const baseToBay = Math.atan2(-1.0, -x * 0.014);
       const leanAngle = baseToBay + rng.range(-0.95, 0.95);
-      const leanDist = rng.range(1.2, 5.0);
-      const sCurve = rng.range(0.14, 0.56);
-      addPalm(x, z, h, leanAngle, leanDist, sCurve, rng.int(19, 25), true);
+      const leanDist = rng.range(2.6, 5.6);
+      const sCurve = rng.range(0.28, 0.62);
+      addPalm(x, z, h, leanAngle, leanDist, sCurve, rng.int(21, 27), true);
     }
+  }
+
+  // 3B. Dedicated Silhouette Palms along the Sunrise Right Headland Crest (kills bald ridge under rising sun!)
+  for (let i = 0; i < 24; i++) {
+    const x = rng.range(48, 134);
+    const z = rng.range(-64, -6);
+    const gy = sampleIslandHeight(x, z);
+    if (gy < 1.8 || gy > 18.0 || hitsBoulder(x, z, 0.9)) continue;
+    const h = rng.range(8.0, 16.5);
+    const leanAngle = -Math.PI * 0.5 + rng.range(-1.1, 0.8);
+    addPalm(
+      x,
+      z,
+      h,
+      leanAngle,
+      rng.range(2.8, 5.4),
+      rng.range(0.3, 0.58),
+      rng.int(22, 26),
+      true,
+    );
   }
 
   for (let specIdx = 0; specIdx < specs.length; specIdx++) {
@@ -294,14 +314,14 @@ export function createCoconutPalms(
       const sideA = vec3Normalize(vec3Cross(tang, refUp));
       const sideB = vec3Cross(tang, sideA);
 
-      // Generous organic fluted root-buttress bole anchoring trunk deeply into coral sand!
-      const rootFlare = Math.exp(-t * 8.0) * 0.36;
-      const crownSwell = Math.exp(-Math.pow((1 - t) * 10.0, 2)) * 0.055;
+      // Generous flared root-buttress bole anchoring into sand + chunky fibrous crownshaft heart bulb!
+      const rootFlare = Math.exp(-t * 7.6) * 0.42;
+      const crownSwell = Math.exp(-Math.pow((1 - t) * 8.5, 2)) * 0.14;
       // Sculpted radial palm leaf-scar annular rings (~0.42m vertical spacing, sub-Nyquist on 44 rings!)
       const ringEnv = Math.min(1, t * 9.0) * Math.min(1, (1.0 - t) * 12.0);
       const ringPhase = (t * spec.height) / 0.42;
-      const ringRelief = Math.sin(ringPhase * Math.PI * 2.0) * 0.011 * ringEnv;
-      const ringSlope = Math.cos(ringPhase * Math.PI * 2.0) * 0.16 * ringEnv;
+      const ringRelief = Math.sin(ringPhase * Math.PI * 2.0) * 0.014 * ringEnv;
+      const ringSlope = Math.cos(ringPhase * Math.PI * 2.0) * 0.22 * ringEnv;
 
       const baseRadiusHere =
         lerp(spec.baseRadius, spec.baseRadius * 0.38, Math.pow(t, 0.72)) +
@@ -310,8 +330,8 @@ export function createCoconutPalms(
         ringRelief;
 
       const windWeight = t * t * 0.68;
-      // Encode dark fibrous root-collar AO near trunk base (t < 0.09 -> matType = 0.35)
-      const matType = t > 0.93 ? 1.0 : t < 0.09 ? 0.35 : 0.0;
+      // Smooth continuous baseFactor (0..0.5) eliminates sharp painted dark collar; >0.92 = fibrous crown heart!
+      const matType = t > 0.92 ? 1.0 : Math.min(0.5, t * 4.5);
 
       for (let s = 0; s <= trunkSegs; s++) {
         const u = s / trunkSegs;
@@ -320,8 +340,8 @@ export function createCoconutPalms(
         const sa = Math.sin(a);
         // Subtle 5-lobe root-buttress fluting near ground contact!
         const rootFlute =
-          Math.exp(-t * 10.0) *
-          0.07 *
+          Math.exp(-t * 9.5) *
+          0.08 *
           (0.5 + 0.5 * Math.sin(a * 5.0 + spec.seed));
         const radius = baseRadiusHere + rootFlute;
         const rxN = sideA[0] * ca + sideB[0] * sa;
@@ -362,18 +382,18 @@ export function createCoconutPalms(
       }
     }
 
-    // --- B. Prominent Clusters of 9-12 Green & Golden-Brown Coconuts ---
+    // --- B. Prominent Hanging Clusters of 11-14 Green & Golden-Brown Coconuts ---
     const crownCenter = p3;
-    const coconutCount = 9 + Math.floor(spec.seed % 4);
+    const coconutCount = 11 + Math.floor(spec.seed % 4);
     for (let c = 0; c < coconutCount; c++) {
       const ca = (c / coconutCount) * Math.PI * 2 + spec.seed;
-      const dist = 0.26 + (c % 2) * 0.1;
+      const dist = 0.28 + (c % 2) * 0.11;
       const cx = crownCenter[0] + Math.cos(ca) * dist;
-      const cy = crownCenter[1] - 0.34 - (c % 3) * 0.12;
+      const cy = crownCenter[1] - 0.36 - (c % 3) * 0.14;
       const cz = crownCenter[2] + Math.sin(ca) * dist;
-      const rx = 0.145;
-      const ry = 0.18;
-      const rz = 0.145;
+      const rx = 0.155;
+      const ry = 0.195;
+      const rz = 0.155;
       const cBase = woodVerts.length / 12;
       const latSteps = 5;
       const lonSteps = 8;
@@ -417,37 +437,46 @@ export function createCoconutPalms(
       }
     }
 
-    // --- C. Organic 3-Tier Cascading Drooping Fronds (ZERO rigid radial starburst asterisks!) ---
+    // --- C. Asymmetric 4-Tier Wind-Sculpted Frond Crowns (ZERO uniform pinwheel asterisks!) ---
     const goldenAngle = 2.39996323;
-    // Mature tall palms naturally carry 1-2 graceful hanging golden-brown dried fronds underneath!
-    const dryCount = spec.height > 11.5 ? 2 : spec.seed % 3 < 1.8 ? 1 : 0;
-    const crownTiltYaw = spec.leanAngle + rng.range(-0.7, 0.7);
+    const dryCount = spec.height > 10.0 ? 3 : 2;
+    const spearCount = 3;
+    const crownTiltYaw = spec.leanAngle + rng.range(-0.85, 0.85);
+    const tradeWindYaw = Math.PI * 1.15;
     for (let f = 0; f < spec.frondCount; f++) {
       const tier = f / Math.max(1, spec.frondCount - 1);
       const isDryLower = f < dryCount;
-      // Organic azimuth jitter breaks radial starburst spokes
-      const yaw = f * goldenAngle + spec.seed * 1.7 + rng.range(-0.34, 0.34);
-      const asym = 1.0 + 0.18 * Math.cos(yaw - crownTiltYaw);
-      const frondLen =
-        lerp(3.0, 5.1, Math.sin(tier * Math.PI * 0.86)) *
-        lerp(0.8, 1.2, (spec.height - 6) / 12) *
-        asym *
-        rng.range(0.84, 1.16);
-      const halfWidth = frondLen * (isDryLower ? 0.16 : rng.range(0.24, 0.31));
+      const isYoungSpear = f >= spec.frondCount - spearCount;
+      let yaw = f * goldenAngle + spec.seed * 1.7 + rng.range(-0.52, 0.52);
+      if (!isDryLower && !isYoungSpear) {
+        yaw += Math.sin(tradeWindYaw - yaw) * 0.18;
+      }
+      const asym = 1.0 + 0.24 * Math.cos(yaw - crownTiltYaw);
+      const frondLen = isYoungSpear
+        ? rng.range(2.2, 3.2) * lerp(0.85, 1.15, (spec.height - 6) / 12)
+        : isDryLower
+          ? rng.range(2.6, 3.8) * lerp(0.85, 1.15, (spec.height - 6) / 12)
+          : lerp(3.1, 5.3, Math.sin(tier * Math.PI * 0.86)) *
+            lerp(0.8, 1.22, (spec.height - 6) / 12) *
+            asym *
+            rng.range(0.78, 1.2);
+      const halfWidth =
+        frondLen *
+        (isDryLower ? 0.14 : isYoungSpear ? 0.18 : rng.range(0.24, 0.32));
 
-      // Authentic 3-tier gravity droop: lower fronds drape gracefully -40deg, mid-tier sweep past
-      // horizontal, young inner shoots fountain upward +50deg!
       const launchPitch = isDryLower
-        ? -0.45
-        : tier < 0.35
-          ? lerp(-0.32, 0.18, tier / 0.35) + rng.range(-0.14, 0.14)
-          : tier < 0.78
-            ? lerp(0.18, 0.68, (tier - 0.35) / 0.43) + rng.range(-0.12, 0.12)
-            : lerp(0.68, 1.18, (tier - 0.78) / 0.22) + rng.range(-0.1, 0.1);
+        ? rng.range(-0.82, -0.45)
+        : isYoungSpear
+          ? rng.range(0.95, 1.34)
+          : tier < 0.38
+            ? lerp(-0.34, 0.18, tier / 0.38) + rng.range(-0.18, 0.18)
+            : lerp(0.18, 0.78, (tier - 0.38) / 0.5) + rng.range(-0.16, 0.16);
       const droopAmount = isDryLower
-        ? rng.range(4.2, 4.9)
-        : lerp(4.1, 0.85, Math.pow(tier, 0.92)) * rng.range(0.86, 1.18);
-      const rollTwist = rng.range(-0.55, 0.55);
+        ? rng.range(4.6, 5.6)
+        : isYoungSpear
+          ? rng.range(0.55, 1.05)
+          : lerp(4.2, 1.0, Math.pow(tier, 0.9)) * rng.range(0.82, 1.22);
+      const rollTwist = rng.range(-0.72, 0.72);
 
       const fDirX = Math.cos(yaw);
       const fDirZ = Math.sin(yaw);
@@ -456,10 +485,11 @@ export function createCoconutPalms(
 
       const segs = 14;
       const fBase = frondVerts.length / 12;
-      // Encode dried golden-brown fronds as colorVar > 0.86 (read in palm.wgsl)
       const frondColorVar = isDryLower
         ? 0.92 + rng.range(0.0, 0.08)
-        : ((colorVar + tier * 0.38 + (f % 5) * 0.11) % 1) * 0.8;
+        : isYoungSpear
+          ? 0.7 + rng.range(0.0, 0.1)
+          : ((colorVar + tier * 0.36 + (f % 5) * 0.12) % 1) * 0.68;
       const frondPhase = windPhase + f * 0.73;
 
       for (let i = 0; i <= segs; i++) {
@@ -568,9 +598,10 @@ export function createCoconutPalms(
     const cz = shorelineZ(cx) + rng.range(8.5, 16.5);
     const gy = sampleIslandHeight(cx, cz);
     if (gy < 1.05 || hitsBoulder(cx, cz, 0.55)) continue;
-    // Keep out of flowers & sunset close-up lens zones
-    if (Math.hypot(cx - 17.8, cz - 13.8) < 7.0) continue;
-    if (Math.hypot(cx - 21.5, cz - 7.8) < 6.5) continue;
+    // Keep out of flowers & sunset close-up lens zones (no lone brown ball pasted on bare foreground sand!)
+    if (Math.hypot(cx - 13.0, cz - 9.5) < 10.5) continue;
+    if (Math.hypot(cx - 17.8, cz - 13.8) < 10.5) continue;
+    if (Math.hypot(cx - 21.5, cz - 7.8) < 7.0) continue;
     const cy = gy + 0.06;
     const cBase = woodVerts.length / 12;
     const rx = 0.125;

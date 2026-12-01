@@ -67,7 +67,7 @@ export function packFrameUniforms(
   width: number,
   height: number,
   hdrModeActive: boolean,
-  shadowMapRes = 2048,
+  shadowMapRes = 4096,
 ): void {
   // 0..15: viewProj
   out.set(cam.viewProj, 0);
@@ -86,13 +86,13 @@ export function packFrameUniforms(
     Math.max(0.16, tod.shadowLightDir[1]),
     tod.shadowLightDir[2],
   ];
-  // Cascade 0: razor-sharp beach cove covering ALL palms, flowers, rocks & dry sand
-  // (5.6cm/texel, sampled by world-bounds even from the elevated overview camera!)
+  // Cascade 0: razor-sharp 4096x4096 beach cove covering ALL palms, flowers, rocks & dry sand
+  // including the entire elevated overview beach (4.1cm/texel -> ZERO blocky overview shadows!)
   computeCascadeMatrix(
-    [0.0, 2.0, 4.0],
+    [-6.0, 2.0, 12.0],
     safeLightDir,
-    58.0,
-    180.0,
+    84.0,
+    210.0,
     shadowMapRes,
     tmpShadow0,
   );

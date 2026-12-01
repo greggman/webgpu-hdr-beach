@@ -279,13 +279,15 @@ fn cs_sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
     T *= stepT;
   }
 
-  // Enrich tropical twilight horizon with authentic fiery tangerine -> crimson -> twilight violet
+  // Multi-band tropical twilight spectrum: molten gold horizon -> crimson-coral belt -> deep cobalt-violet zenith!
   let golden = frame.exposureParams.y;
   if (golden > 0.01) {
-    let horizBelt = exp(-abs(rd.y) * 5.0) * smoothstep(-0.1, 0.015, rd.y);
-    let sunSide = pow(clamp(cosSun * 0.5 + 0.5, 0.0, 1.0), 2.2);
-    let coralGlow = mix(vec3<f32>(0.22, 0.11, 0.36), vec3<f32>(1.55, 0.44, 0.11), sunSide);
-    L += coralGlow * horizBelt * golden * 0.92;
+    let horizBelt = exp(-abs(rd.y) * 5.2) * smoothstep(-0.1, 0.015, rd.y);
+    let midBelt = exp(-pow((rd.y - 0.16) / 0.14, 2.0));
+    let sunSide = pow(clamp(cosSun * 0.5 + 0.5, 0.0, 1.0), 2.4);
+    let coralGlow = mix(vec3<f32>(0.18, 0.09, 0.38), vec3<f32>(1.75, 0.36, 0.10), sunSide);
+    let roseBand = mix(vec3<f32>(0.06, 0.07, 0.24), vec3<f32>(0.52, 0.12, 0.28), sunSide);
+    L += (coralGlow * horizBelt * 0.96 + roseBand * midBelt * 0.42) * golden;
   }
 
   // Deep velvety tropical night airglow + subtle moonlight scatter
