@@ -52,9 +52,9 @@ const STATIC_PRESETS: Record<
     fovDeg: 48,
   },
   // Clean unobstructed sunrise vista looking ESE across the glowing calm cove
-  // toward the blazing rising sun, palm-lined headland, distant islet, and coral sky
+  // (stepped cleanly clear of left overhang frond so ZERO stray frond clips the top-left lens corner!)
   sunrise: {
-    eye: [-8.5, 2.35, 7.2],
+    eye: [-6.8, 2.35, 5.6],
     target: [38.0, 5.4, -20.0],
     fovDeg: 48,
   },
@@ -65,11 +65,11 @@ const STATIC_PRESETS: Record<
     target: [-19.5, 3.6, -34.0],
     fovDeg: 49,
   },
-  // Sunset vista positioned further toward the water edge so the blazing HDR sun
-  // streams golden light directly over the waves, scalloped wet sand & volcanic spire
+  // Sunset vista framing the blazing HDR sun disk cleanly beside the backlit palm crowns,
+  // streaming golden glitter across the rippling bay & scalloped wet sand!
   sunset: {
-    eye: [22.5, 2.3, 8.2],
-    target: [-26.0, 6.2, -32.0],
+    eye: [22.8, 2.35, 8.5],
+    target: [-23.5, 6.0, -32.0],
     fovDeg: 49,
   },
   // Night sky vista framing the glowing cratered moon, Milky Way, starry sky,

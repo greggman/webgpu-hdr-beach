@@ -85,8 +85,13 @@ export function sampleIslandHeight(x: number, z: number): number {
   }
 
   // 4. Iconic Asymmetric Moorea / Mount Otemanu / Na Pali Volcanic Massif across the bay
-  //    (1 grand asymmetric monolith + sweeping forested saddle ridges + receding outer flanks — ZERO repeating shark-teeth!)
+  //    + Sculpted undulating far-bay rocky coastal spurs (ZERO ruler-straight shore, ZERO bald smooth hill!)
   const coveMask = smoothstep(95, 225, Math.hypot(x, z));
+  const farSpurs =
+    smoothstep(-105, -215, z) *
+    (1 - smoothstep(-310, -450, z)) *
+    (0.5 + 0.5 * Math.sin(x * 0.019 + fbm2D(x * 0.008, z * 0.008, 3) * 3.8)) *
+    14.0;
   const ridgeDistZ = (z + 650 - Math.sin(x * 0.0034 + 0.4) * 120) / 230;
   const ridgeSpanX = Math.max(0, Math.abs(x + 140) - 520) / 280;
   const ridgeEnv = Math.exp(
@@ -108,7 +113,7 @@ export function sampleIslandHeight(x: number, z: number): number {
 
   const peaks =
     Math.max(calderaSaddle, pHero, pWest, pEast, pFarRight, pRear) * coveMask;
-  h += peaks;
+  h += peaks + farSpurs * coveMask;
 
   return h;
 }
@@ -151,8 +156,9 @@ function volcanoMassif(
     0.26 * Math.pow(mainSpine, 0.75) * smoothstep(0.12, 0.48, r) +
     0.16 * Math.pow(amphitheaterGully, 0.82) * smoothstep(0.18, 0.62, r);
 
-  const ridgeMacro = ridgedFbm2D(x * 0.0052 + 1.7, z * 0.0052 - 2.3, 5);
-  const ridgeDetail = ridgedFbm2D(x * 0.0145 - 4.1, z * 0.0145 + 3.7, 3);
+  const ridgeMacro = ridgedFbm2D(x * 0.0048 + 1.7, z * 0.0048 - 2.3, 4);
+  // Smooth organic fbm crest sculpture (replaces high-freq ridgedFbm cusp -> ZERO spiky triangular ridge warts!)
+  const ridgeDetail = fbm2D(x * 0.0115 - 4.1, z * 0.0115 + 3.7, 3);
   const rawProfile = Math.pow(envelope, isMonolith ? 0.68 : 0.78);
   const shoulder = isMonolith
     ? rawProfile / (1.0 + 0.62 * rawProfile * rawProfile)
@@ -164,7 +170,7 @@ function volcanoMassif(
     shoulder *
     escBias *
     gullies *
-    (0.46 + 0.42 * ridgeMacro + 0.16 * ridgeDetail);
+    (0.46 + 0.42 * ridgeMacro + 0.15 * ridgeDetail);
   return Math.max(0, baseH);
 }
 

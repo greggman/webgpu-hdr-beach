@@ -246,24 +246,34 @@ fn sampleRockTriplanar(wp: vec3<f32>, n: vec3<f32>, scale: f32) -> vec4<f32> {
   return sx * w.x + sy * w.y + sz * w.z;
 }
 
-// Analytical triplanar finite-difference gradient (eliminates 2x2 quad dpdx/dpdy pixel dithering on peaks!)
-fn sampleRockGradTriplanar(wp: vec3<f32>, n: vec3<f32>, scale: f32, eps: f32) -> vec3<f32> {
+// Mip-filtered analytical triplanar gradient (100% Nyquist-safe at 1m..2km — ZERO 2x2 quad noise or peak stippling!)
+fn sampleRockGradTriplanar(wp: vec3<f32>, n: vec3<f32>, scale: f32, worldFootprint: f32) -> vec3<f32> {
   var w = pow(abs(n), vec3<f32>(4.5));
   w /= max(0.001, w.x + w.y + w.z);
-  let h0x = textureSample(rockPbrTex, repeatSampler, wp.zy * scale).r;
-  let hAx = textureSample(rockPbrTex, repeatSampler, (wp.zy + vec2<f32>(eps, 0.0)) * scale).r;
-  let hBx = textureSample(rockPbrTex, repeatSampler, (wp.zy + vec2<f32>(0.0, eps)) * scale).r;
-  let gx = vec3<f32>(0.0, (hBx - h0x) / eps, (hAx - h0x) / eps);
+  let lod = clamp(log2(max(1.0, worldFootprint * scale * 512.0)), 0.0, 6.0);
+  let eps = max(0.28, worldFootprint * 1.15);
+  let du = eps * scale;
 
-  let h0y = textureSample(rockPbrTex, repeatSampler, wp.xz * scale).r;
-  let hAy = textureSample(rockPbrTex, repeatSampler, (wp.xz + vec2<f32>(eps, 0.0)) * scale).r;
-  let hBy = textureSample(rockPbrTex, repeatSampler, (wp.xz + vec2<f32>(0.0, eps)) * scale).r;
-  let gy = vec3<f32>((hAy - h0y) / eps, 0.0, (hBy - h0y) / eps);
+  let uvX = wp.zy * scale;
+  let gxU = (textureSampleLevel(rockPbrTex, repeatSampler, uvX + vec2<f32>(du, 0.0), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvX - vec2<f32>(du, 0.0), lod).r) / (2.0 * eps);
+  let gxV = (textureSampleLevel(rockPbrTex, repeatSampler, uvX + vec2<f32>(0.0, du), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvX - vec2<f32>(0.0, du), lod).r) / (2.0 * eps);
+  let gx = vec3<f32>(0.0, gxV, gxU);
 
-  let h0z = textureSample(rockPbrTex, repeatSampler, wp.xy * scale).r;
-  let hAz = textureSample(rockPbrTex, repeatSampler, (wp.xy + vec2<f32>(eps, 0.0)) * scale).r;
-  let hBz = textureSample(rockPbrTex, repeatSampler, (wp.xy + vec2<f32>(0.0, eps)) * scale).r;
-  let gz = vec3<f32>((hAz - h0z) / eps, (hBz - h0z) / eps, 0.0);
+  let uvY = wp.xz * scale;
+  let gyU = (textureSampleLevel(rockPbrTex, repeatSampler, uvY + vec2<f32>(du, 0.0), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvY - vec2<f32>(du, 0.0), lod).r) / (2.0 * eps);
+  let gyV = (textureSampleLevel(rockPbrTex, repeatSampler, uvY + vec2<f32>(0.0, du), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvY - vec2<f32>(0.0, du), lod).r) / (2.0 * eps);
+  let gy = vec3<f32>(gyU, 0.0, gyV);
+
+  let uvZ = wp.xy * scale;
+  let gzU = (textureSampleLevel(rockPbrTex, repeatSampler, uvZ + vec2<f32>(du, 0.0), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvZ - vec2<f32>(du, 0.0), lod).r) / (2.0 * eps);
+  let gzV = (textureSampleLevel(rockPbrTex, repeatSampler, uvZ + vec2<f32>(0.0, du), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvZ - vec2<f32>(0.0, du), lod).r) / (2.0 * eps);
+  let gz = vec3<f32>(gzU, gzV, 0.0);
 
   let raw = gx * w.x + gy * w.y + gz * w.z;
   return raw - n * dot(raw, n);
@@ -315,72 +325,85 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let s1 = textureSample(sandPbrTex, repeatSampler, sandUv1);
   let sMicro = textureSample(sandPbrTex, repeatSampler, sandUvMicro);
 
-  // Radiant warm sunlit Bora Bora coral-ivory sand (gleams crisp white-gold in noon while staying < 0.88 SDR!)
-  let warmDrift = mix(vec3<f32>(0.68, 0.632, 0.552), vec3<f32>(0.80, 0.748, 0.658), macroN1);
-  let rippleTone = mix(0.84, 1.09, s0.b * 0.56 + s1.b * 0.28 + sMicro.b * 0.16);
+  // Radiant warm creamy Bora Bora coral sand (#ebe1d0 sunlit, crisp wind ripples & shell flecks!)
+  let worldFootprint = max(length(dpdx(wp)), length(dpdy(wp)));
+  let warmDrift = mix(vec3<f32>(0.73, 0.68, 0.59), vec3<f32>(0.84, 0.79, 0.69), macroN1);
+  let rippleTone = mix(0.84, 1.09, s0.b * 0.52 + s1.b * 0.30 + sMicro.b * 0.18);
   var sandAlbedo = warmDrift * rippleTone;
   let grainMottle = noise2D(wp.xz * 4.2);
-  let shellFlecks = smoothstep(0.76, 0.94, noise2D(wp.xz * 21.0));
-  let darkShell = smoothstep(0.82, 0.95, noise2D(wp.xz * 15.0 + vec2<f32>(7.3, 4.1)));
-  sandAlbedo *= mix(0.92, 1.06, macroN0 * 0.55 + grainMottle * 0.45);
-  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.93, 0.88, 0.80), shellFlecks * 0.42 * (1.0 - smoothstep(4.0, 24.0, camDist)));
-  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.26, 0.21, 0.16), darkShell * 0.26 * (1.0 - smoothstep(4.0, 22.0, camDist)));
+  let shellFlecks = smoothstep(0.74, 0.93, noise2D(wp.xz * 21.0));
+  let darkShell = smoothstep(0.80, 0.94, noise2D(wp.xz * 15.0 + vec2<f32>(7.3, 4.1)));
+  sandAlbedo *= mix(0.91, 1.07, macroN0 * 0.52 + grainMottle * 0.48);
+  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.95, 0.90, 0.82), shellFlecks * 0.48 * (1.0 - smoothstep(4.0, 26.0, camDist)));
+  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.24, 0.19, 0.14), darkShell * 0.30 * (1.0 - smoothstep(4.0, 24.0, camDist)));
 
   // Subtle dark submerged coral-reef & seagrass seabed mottling beneath deeper crystal lagoon (wp.y < -0.55m!)
-  let reefPatch = smoothstep(-0.45, -2.4, wp.y) * smoothstep(0.42, 0.78, fbm2(wp.xz * 0.055 + vec2<f32>(2.4, -1.7)));
-  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.11, 0.17, 0.14), reefPatch * 0.58);
+  let reefPatch = smoothstep(-0.45, -2.2, wp.y) * smoothstep(0.38, 0.76, fbm2(wp.xz * 0.052 + vec2<f32>(2.4, -1.7)));
+  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.08, 0.14, 0.12), reefPatch * 0.66);
 
-  // Soft warm coastal dune-berm humus transition under palm grove (ZERO dark purple-brown seam in 01/05!)
-  let bermZone = smoothstep(1.35, 3.10, wp.y + (macroN0 - 0.5) * 0.65);
-  let litterNoise = fbm2(wp.xz * 0.65 + vec2<f32>(macroN0 * 1.8, -macroN1 * 1.4));
-  let leafLitter = bermZone * smoothstep(0.36, 0.80, litterNoise);
-  let litterCol = mix(vec3<f32>(0.34, 0.28, 0.20), vec3<f32>(0.22, 0.24, 0.13), smoothstep(0.45, 0.82, macroN0));
-  sandAlbedo = mix(sandAlbedo, litterCol, leafLitter * 0.34);
+  // Authentic tropical beach-strand humus, dried grass & leaf-litter transition under palm grove (grounds overview!)
+  let bermZone = smoothstep(1.08, 2.75, wp.y + (macroN0 - 0.5) * 0.72);
+  let litterNoise = fbm2(wp.xz * 0.58 + vec2<f32>(macroN0 * 1.8, -macroN1 * 1.4));
+  let grassPatch = smoothstep(0.46, 0.80, fbm2(wp.xz * 0.24 + vec2<f32>(3.1, -2.4)));
+  let leafLitter = bermZone * smoothstep(0.28, 0.76, litterNoise);
+  let litterCol = mix(vec3<f32>(0.36, 0.29, 0.20), vec3<f32>(0.15, 0.21, 0.09), grassPatch * 0.78);
+  sandAlbedo = mix(sandAlbedo, litterCol, leafLitter * 0.54);
 
-  // Physically ordered 3-zone shoreline (KILLS inverted wet-sand bug & 10m plastic sun/moon glare on dry sand!):
-  // Zone 1: Active wet swash (wp.y 0.0..0.54m) -> unmistakable rich dark wet caramel sand + soft grazing Fresnel sheen
-  // Zone 2: Damp capillary margin (0.50..0.92m) -> smooth albedo ramp 0.34x -> 1.0x, ZERO glossy glare lobe!
-  // Zone 3: Dry white coral sand (> 0.88m) -> strictly matte (roughness 0.90..0.96), sculpted wind ripples!
-  let swashTongue = fbm2(wp.xz * 0.16 + vec2<f32>(1.4, -2.1)) * 0.32 + fbm2(wp.xz * 0.42 - vec2<f32>(3.2, 0.8)) * 0.14;
+  // Physically ordered 3-zone scalloped shoreline:
+  // Zone 1: Irregular scalloped wet swash (wp.y 0.0..0.54m) -> dark caramel sand + grain-modulated glistening sheen
+  // Zone 2: Damp capillary margin (0.50..0.94m) -> smooth albedo ramp + organic wrack line
+  // Zone 3: Dry coral sand (> 0.88m) -> sculpted wind-blown ripples, matte roughness 0.92, micro-quartz glints!
+  let swashTongue = fbm2(wp.xz * 0.14 + vec2<f32>(1.4, -2.1)) * 0.36 + fbm2(wp.xz * 0.38 - vec2<f32>(3.2, 0.8)) * 0.18;
   let scallop =
-    sin(wp.x * 0.17 + macroN0 * 3.8) * 0.11 +
-    sin(wp.x * 0.35 - 1.2) * 0.055 +
-    (swashTongue - 0.23) * 0.46;
+    sin(wp.x * 0.17 + macroN0 * 4.2) * 0.13 +
+    sin(wp.x * 0.39 - 1.2) * 0.065 +
+    (swashTongue - 0.27) * 0.52;
   let swashPhase = sin(timeSec * 0.72 + wp.x * 0.065) * 0.5 + 0.5;
   let maxWashHeight = 0.52 + 0.07 * swashPhase + scallop;
 
-  let wetMirror = 1.0 - smoothstep(maxWashHeight - 0.12, maxWashHeight + 0.16, wp.y);
-  let dampZone = 1.0 - smoothstep(maxWashHeight + 0.02, maxWashHeight + 0.44 + macroN0 * 0.18, wp.y);
+  let wetMirror = 1.0 - smoothstep(maxWashHeight - 0.12, maxWashHeight + 0.18, wp.y);
+  let dampZone = 1.0 - smoothstep(maxWashHeight + 0.02, maxWashHeight + 0.46 + macroN0 * 0.18, wp.y);
 
-  let wrackCenter = maxWashHeight + 0.36 + scallop * 0.40;
-  let wrackBand = exp(-pow((wp.y - wrackCenter) / 0.18, 2.0));
-  let wrackSpeck = smoothstep(0.56, 0.86, noise2D(wp.xz * 4.4 + vec2<f32>(macroN0 * 2.2, 0.0)));
-  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.18, 0.13, 0.085), wrackBand * wrackSpeck * 0.58);
+  // Natural scalloped tidal wrack line (dried kelp wisps, tiny coral twigs & shell debris!)
+  let wrackCenter = maxWashHeight + 0.36 + scallop * 0.44;
+  let wrackBand = exp(-pow((wp.y - wrackCenter) / 0.16, 2.0));
+  let wrackWisp = smoothstep(0.48, 0.82, fbm2(wp.xz * 2.2 + vec2<f32>(macroN0 * 2.4, -macroN1 * 1.6)));
+  let wrackSpeck = smoothstep(0.54, 0.84, noise2D(wp.xz * 6.2 + vec2<f32>(macroN0 * 2.2, 0.0)));
+  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.15, 0.11, 0.068), wrackBand * clamp(wrackWisp * 0.65 + wrackSpeck * 0.55, 0.0, 1.0) * 0.72);
+  let wrackShell = wrackBand * smoothstep(0.76, 0.94, noise2D(wp.xz * 18.0));
+  sandAlbedo = mix(sandAlbedo, vec3<f32>(0.90, 0.85, 0.76), wrackShell * 0.62);
 
-  // Unmistakable ~62% water-filled pore darkening on wet swash (visibly dark wet caramel sand EVEN AT BLAZING NOON!)
+  // Unmistakable ~62% water-filled pore darkening on wet swash (crisp wet caramel lip!)
   sandAlbedo = mix(sandAlbedo, sandAlbedo * vec3<f32>(0.58, 0.52, 0.44), dampZone * 0.86);
-  sandAlbedo = mix(sandAlbedo, sandAlbedo * vec3<f32>(0.56, 0.50, 0.43), wetMirror * 0.88);
+  sandAlbedo = mix(sandAlbedo, sandAlbedo * vec3<f32>(0.54, 0.48, 0.41), wetMirror * 0.90);
 
   let sandFootprint = length(fwidth(wp.xz));
-  let rippleAa = 1.0 - smoothstep(0.03, 0.18, sandFootprint);
-  let microAa = 1.0 - smoothstep(0.012, 0.08, sandFootprint);
+  let rippleAa = 1.0 - smoothstep(0.03, 0.22, sandFootprint);
+  let microAa = 1.0 - smoothstep(0.012, 0.09, sandFootprint);
 
-  // Strictly matte dry coral sand (0.92) & matte damp sand (0.78) -> glistening tactile wet film ONLY in active swash (0.135)!
-  var sandRoughness = mix(0.92, 0.78, dampZone);
-  sandRoughness = mix(sandRoughness, 0.135, wetMirror);
-  sandRoughness = clamp(sandRoughness + (1.0 - rippleAa) * 0.08 * wetMirror, 0.135, 0.96);
+  // Tactile grain-modulated wet-sand roughness (0.11..0.28 -> NEVER uniform epoxy plastic in 01-sunrise!)
+  let wetFilmVar = fbm2(wp.xz * 1.65 + vec2<f32>(macroN0 * 2.0, -macroN1 * 1.5));
+  let wetRough = clamp(0.11 + (1.0 - wetFilmVar) * 0.16 + (1.0 - s0.b) * 0.05, 0.11, 0.30);
+  var sandRoughness = mix(0.92, 0.80, dampZone);
+  sandRoughness = mix(sandRoughness, wetRough, wetMirror);
+  sandRoughness = clamp(sandRoughness + (1.0 - rippleAa) * 0.08 * wetMirror, 0.11, 0.96);
 
-  let closeMask = (1.0 - smoothstep(16.0, 125.0, camDist)) * rippleAa;
+  let closeMask = (1.0 - smoothstep(18.0, 125.0, camDist)) * rippleAa;
   let microMask = (1.0 - smoothstep(3.0, 28.0, camDist)) * microAa;
   let highSunRipple = smoothstep(0.06, 0.34, frame.sunDirElev.y);
-  // Crisp sculpted dual-scale wind ripples clearly visible in 03-noon & 07-closeup; silky & non-gravelly in 01/05!
-  let macroRippleTn = vec2<f32>(s1.r * 2.0 - 1.0, s1.g * 2.0 - 1.0) * 0.38 * closeMask;
+  // Crisp analytical anisotropic wind-blown beach ripples (makes 03-noon & 07-closeup dry sand genuinely tactile!)
+  let windDirS = vec2<f32>(0.84, 0.54);
+  let windPhase = dot(wp.xz, windDirS) * 10.5 + fbm2(wp.xz * 0.55 + vec2<f32>(1.7, -2.3)) * 3.8;
+  let windSlope = cos(windPhase) * 0.19 * (1.0 - smoothstep(0.025, 0.14, sandFootprint)) * (1.0 - smoothstep(8.0, 42.0, camDist));
+  let windRippleTn = windDirS * windSlope * (0.45 + 0.55 * highSunRipple);
+  let macroRippleTn = vec2<f32>(s1.r * 2.0 - 1.0, s1.g * 2.0 - 1.0) * 0.42 * closeMask;
   let dryRippleTn = macroRippleTn
-                  + vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * mix(0.22, 0.62, highSunRipple) * closeMask
-                  + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * mix(0.10, 0.36, highSunRipple) * microMask;
-  // Subtle packed wet-sand grain keeps sunrise/sunset swash tactile (NEVER flat plastic orange ribbon!)
-  let wetGrain = vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * 0.085 * closeMask
-               + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * 0.065 * microMask;
+                  + windRippleTn
+                  + vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * mix(0.24, 0.66, highSunRipple) * closeMask
+                  + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * mix(0.12, 0.42, highSunRipple) * microMask;
+  // Subtle packed wet-sand grain keeps sunrise/sunset swash organic & tactile (ZERO smooth plastic!)
+  let wetGrain = vec2<f32>(s0.r * 2.0 - 1.0, s0.g * 2.0 - 1.0) * 0.14 * closeMask
+               + vec2<f32>(sMicro.r * 2.0 - 1.0, sMicro.g * 2.0 - 1.0) * 0.11 * microMask;
   let sandTn = mix(dryRippleTn, wetGrain, wetMirror);
   let sandN = normalize(vec3<f32>(baseN.x + sandTn.x, baseN.y, baseN.z + sandTn.y));
 
@@ -394,88 +417,101 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let rockFissure = mix(rockClose.g, rockFar.g, rockBlend);
   let rockRoughBase = mix(rockClose.b, rockFar.b, rockBlend);
 
-  // Dramatic high-contrast Na Pali / Mount Otemanu vertical erosion flutes & basalt cliff strata!
+  // Nyquist-filtered Na Pali / Mount Otemanu vertical erosion flutes & basalt cliff strata (ZERO slope stippling!)
   let horizTan = normalize(vec2<f32>(-baseN.z, baseN.x) + vec2<f32>(1e-4, 0.0));
-  let fluteCoord = dot(wp.xz, horizTan) * 0.072 + macroN0 * 2.6;
-  let fluteRib = sin(fluteCoord * 6.2831853);
-  let fluteSharp = abs(fluteRib) * 2.0 - 1.0;
-  let fluteFine = sin(fluteCoord * 16.0 + wp.y * 0.012 + macroN1 * 4.5);
+  let fluteCoord = dot(wp.xz, horizTan) * 0.068 + macroN0 * 2.4;
+  let nyqFluteMacro = 1.0 - smoothstep(2.4, 7.5, worldFootprint);
+  let nyqFluteFine = 1.0 - smoothstep(0.6, 2.2, worldFootprint);
+  let fluteRib = sin(fluteCoord * 6.2831853) * nyqFluteMacro;
+  let fluteSharp = (abs(sin(fluteCoord * 6.2831853)) * 2.0 - 1.0) * nyqFluteMacro;
+  let fluteFine = sin(fluteCoord * 14.0 + wp.y * 0.012 + macroN1 * 4.5) * nyqFluteFine;
   let seepStreak = smoothstep(0.18, 0.82, 0.5 - 0.5 * fluteRib) * smoothstep(0.16, 0.42, slope);
 
   // High-contrast weathered volcanic basalt cliffs (charcoal-slate crevices + warm volcanic ochre-brown strata ledges!)
   var rockAlbedo = mix(
     vec3<f32>(0.028, 0.030, 0.036),
-    vec3<f32>(0.215, 0.188, 0.162),
-    rockH * 0.58 + macroN1 * 0.42
+    vec3<f32>(0.205, 0.182, 0.158),
+    rockH * 0.55 + macroN1 * 0.45
   );
-  let strataPhase = wp.y * 0.18 + macroN0 * 3.8 + macroN1 * 2.6;
-  let strata = smoothstep(0.28, 0.84, sin(strataPhase) * 0.5 + 0.5);
-  let strataLedge = cos(strataPhase) * 0.24 * smoothstep(0.18, 0.42, slope) * smoothstep(10.0, 48.0, wp.y);
-  rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3<f32>(1.36, 1.08, 0.84), strata * 0.36);
-  rockAlbedo *= mix(0.34, 1.08, rockFissure) * (0.40 + 0.60 * in.cavity) * mix(1.0, 0.50, seepStreak * 0.72);
+  let strataPhase = wp.y * 0.16 + macroN0 * 3.6 + macroN1 * 2.4;
+  let nyqStrata = (1.0 - smoothstep(0.9, 2.8, worldFootprint)) * (1.0 - smoothstep(140.0, 280.0, camDist));
+  let strata = smoothstep(0.28, 0.84, sin(strataPhase) * 0.5 + 0.5) * nyqStrata;
+  let strataLedge = cos(strataPhase) * 0.18 * nyqStrata * smoothstep(0.18, 0.42, slope) * smoothstep(10.0, 48.0, wp.y);
+  rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3<f32>(1.34, 1.08, 0.84), strata * 0.34);
+  rockAlbedo *= mix(0.38, 1.08, rockFissure) * (0.42 + 0.58 * in.cavity) * mix(1.0, 0.52, seepStreak * 0.68);
   // Dark wet surf splash zone on rocky island/headland coastlines
   let rockWet = 1.0 - smoothstep(0.15, 2.2 + macroN0 * 0.45, wp.y);
   rockAlbedo *= mix(1.0, 0.36, rockWet);
-  let rockRoughness = mix(clamp(rockRoughBase, 0.68, 0.96), 0.14, rockWet);
+  let rockRoughness = mix(clamp(rockRoughBase, 0.72, 0.96), 0.16, rockWet);
 
-  // Bold sculpted cliff normals via analytical triplanar finite differences (ZERO 2x2 quad dpdx dithering on peaks!)
+  // Mip-filtered analytical cliff normals (ZERO 2x2 quad dpdx dithering, ZERO contour-ring lines on golden peaks!)
   let ndvBase = max(0.0, dot(baseN, V));
-  let grazingSafe = smoothstep(0.14, 0.46, ndvBase);
-  let rockGradFar = sampleRockGradTriplanar(wp, baseN, 0.024, 1.8) * 1.45;
-  let rockGradClose = sampleRockGradTriplanar(wp, baseN, 0.16, 0.28) * 0.42;
-  let rockGrad = clamp(mix(rockGradClose, rockGradFar, rockBlend), vec3<f32>(-0.95), vec3<f32>(0.95));
-  let fluteForce = (fluteSharp * 0.62 + fluteFine * 0.24) * smoothstep(0.12, 0.36, slope) * grazingSafe;
+  let grazingSafe = smoothstep(0.16, 0.48, ndvBase);
+  let rockGradFar = sampleRockGradTriplanar(wp, baseN, 0.022, worldFootprint) * 1.45;
+  let rockGradClose = sampleRockGradTriplanar(wp, baseN, 0.16, worldFootprint) * 0.65;
+  let rockGrad = clamp(mix(rockGradClose, rockGradFar, rockBlend), vec3<f32>(-0.55), vec3<f32>(0.55));
+  let fluteForce = (fluteSharp * 0.52 + fluteFine * 0.14) * smoothstep(0.12, 0.36, slope) * grazingSafe;
   let flutePush = vec3<f32>(horizTan.x * fluteForce, strataLedge * grazingSafe, horizTan.y * fluteForce);
   let rockN = normalize(baseN - rockGrad * grazingSafe + flutePush);
 
   // -------------------------------------------------------------------------
-  // 3. Broccoli-Scale High-Relief Tropical Rainforest Canopy Volume (700m scale!)
+  // 3. Crisp Multi-Scale Tropical Rainforest Canopy Volume (velvety 5-12m crown texture, ZERO blobs, ZERO stipple!)
   // -------------------------------------------------------------------------
-  let crownLarge = fbm2(wp.xz * 0.055 + vec2<f32>(macroN1 * 2.5, macroN0 * 2.5));
-  let crownCluster = noise2D(wp.xz * 0.22 + vec2<f32>(crownLarge * 1.4, 0.0));
-  let crownTree = noise2D(wp.xz * 0.62 + vec2<f32>(crownCluster * 0.9, -crownLarge * 0.7));
-  let crownLeaf = noise2D(wp.xz * 1.75);
-  // High-contrast individual sunlit olive-emerald tree domes vs deep dark rainforest canopy pockets!
-  let crownDome = smoothstep(0.22, 0.76, crownTree * 0.62 + crownCluster * 0.38);
-  let crownHighlight = smoothstep(0.44, 0.84, crownTree * 0.68 + crownLeaf * 0.32);
+  let nyqMid = 1.0 - smoothstep(2.6, 7.2, worldFootprint);
+  let nyqTree = 1.0 - smoothstep(1.1, 3.2, worldFootprint);
+  let nyqLeaf = 1.0 - smoothstep(0.28, 0.85, worldFootprint);
+
+  let crownBroad = fbm2(wp.xz * 0.032 + vec2<f32>(macroN1 * 2.0, macroN0 * 2.0));
+  let crownCluster = mix(0.5, fbm2(wp.xz * 0.145 + vec2<f32>(crownBroad * 1.6, -macroN0 * 1.1)), nyqMid);
+  let crownTree = mix(0.5, fbm2(wp.xz * 0.34 + vec2<f32>(crownCluster * 1.1, -crownBroad * 0.8)), nyqTree);
+  let crownLeaf = mix(0.5, noise2D(wp.xz * 1.25), nyqLeaf);
+  // Crisp natural Hawaiian/Moorea velvety forested ridge texture (NO giant polka-dot blobs!)
+  let crownDome = smoothstep(0.24, 0.78, crownBroad * 0.28 + crownCluster * 0.42 + crownTree * 0.30);
+  let crownHighlight = smoothstep(0.42, 0.82, crownCluster * 0.48 + crownTree * 0.38 + crownLeaf * 0.14);
 
   var jungleAlbedo = mix(
-    vec3<f32>(0.004, 0.020, 0.005),
-    vec3<f32>(0.058, 0.138, 0.020),
+    vec3<f32>(0.005, 0.022, 0.006),
+    vec3<f32>(0.048, 0.122, 0.020),
     crownDome
   );
-  jungleAlbedo = mix(jungleAlbedo, vec3<f32>(0.118, 0.195, 0.030), crownHighlight * smoothstep(0.35, 0.80, in.cavity) * 0.72);
-  let farShoreBelt = smoothstep(140.0, 260.0, camDist) * smoothstep(0.4, 3.6, wp.y) * (1.0 - smoothstep(18.0, 38.0, wp.y));
-  let farTreeLump = smoothstep(0.20, 0.76, crownCluster * 0.55 + crownTree * 0.45);
-  jungleAlbedo = mix(jungleAlbedo, vec3<f32>(0.010, 0.048, 0.012) * (0.42 + 1.25 * farTreeLump), farShoreBelt * 0.76);
-  let farCovePocket = smoothstep(-95.0, -180.0, wp.z) * (1.0 - smoothstep(0.2, 3.2, wp.y)) * smoothstep(0.22, 0.06, slope) * smoothstep(0.48, 0.78, macroN1);
+  jungleAlbedo = mix(jungleAlbedo, vec3<f32>(0.098, 0.172, 0.028), crownHighlight * smoothstep(0.32, 0.78, in.cavity) * 0.62);
+  let farShoreBelt = smoothstep(115.0, 220.0, camDist) * smoothstep(0.15, 3.2, wp.y) * (1.0 - smoothstep(22.0, 46.0, wp.y));
+  let farTreeLump = smoothstep(0.22, 0.76, crownCluster * 0.58 + crownTree * 0.42);
+  jungleAlbedo = mix(jungleAlbedo, vec3<f32>(0.008, 0.044, 0.011) * (0.45 + 1.22 * farTreeLump), farShoreBelt * 0.78);
+  // Only 2 tiny subtle curved cove pocket-beaches on the far shore — NEVER a ruler-straight tan bar!
+  let farCovePocket =
+    smoothstep(-105.0, -190.0, wp.z) *
+    (1.0 - smoothstep(0.15, 2.2, wp.y)) *
+    smoothstep(0.18, 0.05, slope) *
+    smoothstep(0.68, 0.88, fbm2(wp.xz * 0.015 + vec2<f32>(2.1, -0.7)));
   jungleAlbedo = mix(jungleAlbedo * 0.30, jungleAlbedo * vec3<f32>(1.24, 1.16, 0.82), in.cavity);
-  let jungleRoughness = 0.88 - crownLeaf * 0.08;
-  let canopyNx = (crownTree - 0.5) * 1.45 + (crownLeaf - 0.5) * 0.62;
-  let canopyNz = (crownCluster - 0.5) * 1.45 - (crownLeaf - 0.5) * 0.54;
-  let jungleN = normalize(baseN + vec3<f32>(canopyNx, 0.0, canopyNz) * grazingSafe);
+  let jungleRoughness = 0.88 - crownLeaf * 0.06;
+  let canopyNx = ((crownCluster - 0.5) * 0.95 * nyqMid + (crownTree - 0.5) * 0.85 * nyqTree) * grazingSafe;
+  let canopyNz = ((crownBroad - 0.5) * 0.45 - (crownCluster - 0.5) * 0.95 * nyqMid + (crownLeaf - 0.5) * 0.40 * nyqLeaf) * grazingSafe;
+  let jungleN = normalize(baseN + vec3<f32>(canopyNx, 0.0, canopyNz));
 
   // -------------------------------------------------------------------------
   // 4. Biome Splatting (Coral Sand -> Fluted Basalt Cliffs -> Mountain Rainforest)
   // -------------------------------------------------------------------------
   let rockOnSlope = smoothstep(0.15, 0.34, slope + (macroN0 - 0.5) * 0.07);
   let highElevation = smoothstep(2.0, 6.0, wp.y + (macroN0 - 0.5) * 1.8);
-  // Keep curving bay beach pure coral sand + dark wet swash all the way into far bay cove (kills muddy grey flat in 08!)
   let headlandProx = smoothstep(76.0, 108.0, abs(wp.x)) * smoothstep(0.12, 0.28, slope) * smoothstep(0.2, 2.5, wp.y);
-  let farVolcanicMask = smoothstep(-58.0, -108.0, wp.z) * max(smoothstep(1.3, 3.8, wp.y), smoothstep(0.14, 0.30, slope)) * (1.0 - farCovePocket * 0.88);
+  // Clothe the entire far volcanic coastline in lush rainforest + dark wet basalt right down to sea level!
+  let farBayZone = smoothstep(-74.0, -118.0, wp.z);
+  let farVolcanicMask = farBayZone * smoothstep(0.05, 0.65, wp.y) * (1.0 - farCovePocket * 0.82);
   let nonSandMask = clamp(max(max(rockOnSlope, highElevation), max(headlandProx * 0.88, farVolcanicMask)), 0.0, 1.0);
 
-  // Dramatic bare fluted basalt cliffs (>32 deg) bursting sharply through clumpy emerald mountain rainforest!
+  // Dramatic bare fluted basalt cliffs (>32 deg) bursting sharply through lush mountain rainforest!
   let cliffMask = smoothstep(0.16, 0.34, slope + (macroN1 - 0.5) * 0.14 - (1.0 - in.cavity) * 0.10 + seepStreak * 0.09);
   let jungleMask =
     nonSandMask *
-    smoothstep(1.0, 4.4, wp.y + macroN0 * 1.8) *
+    smoothstep(mix(1.0, 0.35, farBayZone), mix(4.4, 2.2, farBayZone), wp.y + macroN0 * 1.4) *
     (1.0 - cliffMask);
 
   var albedo = mix(sandAlbedo, rockAlbedo, nonSandMask);
   albedo = mix(albedo, jungleAlbedo, jungleMask);
-  // Subtle pale coastal cove beach pockets & delicate distant reef-break line grounding mountain base into the sea!
-  albedo = mix(albedo, vec3<f32>(0.54, 0.48, 0.39), farCovePocket * 0.80);
+  // Subtle pale coastal cove pocket beaches tucked organically into curved far coves
+  albedo = mix(albedo, vec3<f32>(0.58, 0.52, 0.43), farCovePocket * 0.72);
 
   var roughness = mix(sandRoughness, rockRoughness, nonSandMask);
   roughness = mix(roughness, jungleRoughness, jungleMask);
@@ -541,7 +577,7 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
         let sp = textureSampleLevel(sandPbrTex, repeatSampler, spUv, 0.0).a;
         let glint = smoothstep(0.74, 0.98, sp) * pow(ndh, 24.0) * (1.0 - nonSandMask) * (1.0 - wetMirror);
         let distAtten = 1.0 - smoothstep(3.5, 30.0, camDist);
-        direct += frame.sunColorInt.rgb * sunInt * glint * distAtten * daySparkleGate * 9.5;
+        direct += clampPeak(frame.sunColorInt.rgb * sunInt * glint * distAtten * daySparkleGate * 4.5, 6.5);
       }
     }
   }
@@ -574,52 +610,57 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
     direct += albedo * frame.sunColorInt.rgb * sunInt * caustRgb * depthFade * sunAngleFade * 0.54 * shadow;
   }
 
-  // LUMINOUS CORAL-SAND SKY-AZURE SHADOW BOUNCE (+30% clean turquoise-periwinkle bounce on sand shadows;
-  // tighter cool ravine shadows on distant mountains for dramatic sunlit-ridge vs deep-gully contrast!)
+  // PHYSICALLY BALANCED TIME-OF-DAY HEMISPHERE SHADOW FILL + WARM CORAL-SAND BOUNCE:
+  // (100% KILLS artificial electric royal-blue shadows in 04-golden-hour, 05-sunset, 07-closeup & 08-overview!)
   let golden = frame.exposureParams.y;
-  let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.90, -0.44)), 0.0).rgb, 2.4);
-  let skyAntiSun = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(-sunDir.x, 0.35, -sunDir.z))), 0.0).rgb, 2.4);
-  let skyHoriz = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.14, N.z))), 0.0).rgb, 2.4);
-  let dayAzureFill = mix(skyUp, skyUp * vec3<f32>(0.78, 1.00, 1.34), (1.0 - golden) * (1.0 - night) * 0.58);
-  let coolTwilightFill = mix(dayAzureFill, skyAntiSun, 0.42) * mix(vec3<f32>(1.0), vec3<f32>(0.72, 0.82, 1.38), golden);
-  let skyIrrad = mix(mix(skyHoriz, coolTwilightFill, golden * 0.72), coolTwilightFill, clamp(N.y * 0.65 + 0.35, 0.0, 1.0));
-  let sandBounce = vec3<f32>(0.30, 0.27, 0.22) * (sunInt * 0.036 + 0.008);
-  let iblGain = mix(0.32, mix(0.18, 0.13, mtnDistMask), nonSandMask);
-  let diffuseIbl = albedo * (skyIrrad * iblGain + sandBounce * (1.0 - clamp(N.y, 0.0, 1.0))) * (0.48 + 0.52 * in.cavity);
+  let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.90, -0.44)), 0.0).rgb, 2.2);
+  let skyHoriz = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.16, N.z))), 0.0).rgb, 2.2);
+  let skySunSide = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(sunDir.x, 0.22, sunDir.z))), 0.0).rgb, 2.2);
+  // Desaturate Rayleigh zenith slightly + mix 38% warm horizon/sand bounce so daytime sand shadows read luminous pale periwinkle-cream!
+  let skyUpLum = dot(skyUp, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let softDaySky = mix(skyUp, vec3<f32>(skyUpLum * 0.96, skyUpLum * 0.98, skyUpLum * 1.06), 0.42);
+  // At golden hour & sunset, shadows receive warm mauve-rose sky + golden horizon scatter (ZERO cobalt blue!)
+  let warmTwilightSky = mix(skyHoriz, skySunSide, 0.32) * vec3<f32>(1.04, 0.90, 0.94);
+  let hemiSky = mix(mix(softDaySky, skyHoriz, 0.25), warmTwilightSky, golden * 0.86);
+  let skyIrrad = mix(skyHoriz, hemiSky, clamp(N.y * 0.65 + 0.35, 0.0, 1.0));
+  let sandBounceTint = mix(vec3<f32>(0.42, 0.38, 0.31), vec3<f32>(0.54, 0.34, 0.22), golden);
+  let sandBounce = sandBounceTint * (sunInt * 0.048 + 0.008) * (1.0 - night);
+  let iblGain = mix(0.30, mix(0.18, 0.13, mtnDistMask), nonSandMask);
+  let sandShadowLift = (1.0 - nonSandMask) * sandBounce * 0.58;
+  let diffuseIbl = albedo * (skyIrrad * iblGain + sandBounce * (1.0 - clamp(N.y, 0.0, 1.0)) + sandShadowLift) * (0.50 + 0.50 * in.cavity);
 
-  // True dielectric grazing-Fresnel wet-sand reflection (ONLY in active wet swash; damped softly in rock shadow
-  // so 01-sunrise never shows a flat peach ribbon or sharp vertical reflection cut, while noon shows rich wet caramel!)
+  // Tactile wet-sand Fresnel reflection (crisp sky/cloud sheen on wet swash at noon & morning; grainy organic bronze at sunrise/sunset!)
   let R = reflect(-V, N);
   let reflDir = normalize(vec3<f32>(R.x, max(0.02, R.y), R.z));
-  let envSpec = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb, 1.85);
-  let Fwet = vec3<f32>(0.020) + vec3<f32>(0.980) * pow(clamp(1.0 - ndv, 0.0, 1.0), 4.6);
-  let specIblWeight = pow(1.0 - roughness, 2.4);
-  let wetShadowDamp = mix(0.42, 1.0, select(shadow, 1.0, night > 0.5));
-  let specIbl = envSpec * Fwet * specIblWeight * wetMirror * (1.0 - nonSandMask) * wetShadowDamp * mix(0.46, 0.62, golden);
+  let envSpec = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb, 1.95);
+  let Fwet = vec3<f32>(0.042) + vec3<f32>(0.958) * pow(clamp(1.0 - ndv, 0.0, 1.0), 4.2);
+  let specIblWeight = pow(1.0 - roughness, 2.0);
+  let wetShadowDamp = mix(0.45, 1.0, select(shadow, 1.0, night > 0.5));
+  let specIbl = envSpec * Fwet * specIblWeight * wetMirror * (1.0 - nonSandMask) * wetShadowDamp * mix(0.76, 0.50, golden);
 
   var color = direct + diffuseIbl + specIbl;
 
-  // Dramatic warm amber/copper Mie rim-scatter along sunward volcanic flanks in 04 & 05 (kills flat purple cutouts!)
+  // Smooth warm amber/copper Mie rim-scatter along sunward volcanic flanks in 04 & 05 (ZERO heightfield laplacian contour lines!)
   if (golden > 0.05 && nonSandMask > 0.5 && wp.y > 14.0) {
-    let ridgeMask = smoothstep(0.36, 0.82, in.cavity) * smoothstep(0.18, 0.52, ndvBase);
-    let sunward = smoothstep(-0.18, 0.52, dot(baseN, sunDir));
-    let rimGlance = pow(1.0 - ndvBase, 2.0) * smoothstep(-0.05, 0.62, dot(normalize(vec3<f32>(baseN.x, 0.0, baseN.z)), normalize(vec3<f32>(sunDir.x, 0.0, sunDir.z))));
-    let altBoost = smoothstep(18.0, 135.0, wp.y);
-    color += vec3<f32>(1.45, 0.54, 0.16) * (sunward * 0.48 + rimGlance * 0.38) * (0.40 + 0.60 * altBoost) * ridgeMask * golden;
+    let slopeRim = smoothstep(0.18, 0.54, ndvBase) * smoothstep(0.14, 0.42, slope);
+    let sunward = smoothstep(-0.18, 0.54, dot(baseN, sunDir));
+    let rimGlance = pow(1.0 - ndvBase, 2.2) * smoothstep(-0.05, 0.62, dot(normalize(vec3<f32>(baseN.x, 0.0, baseN.z)), normalize(vec3<f32>(sunDir.x, 0.0, sunDir.z))));
+    let altBoost = smoothstep(18.0, 140.0, wp.y);
+    color += vec3<f32>(1.42, 0.54, 0.17) * (sunward * 0.40 + rimGlance * 0.30) * (0.35 + 0.65 * altBoost) * slopeRim * golden;
   }
 
   // Subtle natural moonlight catchlight on distant peaks (removed unnatural bright icy-silver rim outline in 06-night!)
   if (night > 0.25 && nonSandMask > 0.5 && wp.y > 16.0) {
     let moonNdl = max(0.0, dot(baseN, moonDir));
     let moonCrest = smoothstep(0.48, 0.88, in.cavity) * moonNdl * smoothstep(18.0, 180.0, wp.y);
-    color += frame.moonColorNight.rgb * moonCrest * 0.016 * night;
+    color += frame.moonColorNight.rgb * moonCrest * 0.015 * night;
   }
 
   // Purkinje scotopic night shift kills unnaturally vivid daytime green hills at midnight!
   color = applyNightPurkinje(color, night) * mix(1.0, 0.62, night * nonSandMask);
 
   // -------------------------------------------------------------------------
-  // 6. Crisp Tropical Aerial Perspective + Sea-Level Nocturnal Mist
+  // 6. Monumental Tropical Aerial Perspective + Low-Altitude Marine Mist
   // -------------------------------------------------------------------------
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
   let hazeSky = textureSampleLevel(
@@ -628,23 +669,22 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
     dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.55 + 0.03), viewDir.z))),
     0.0
   ).rgb;
-  // Luminous tropical azure-cyan Rayleigh airlight by day, cool lavender-indigo at twilight, smooth silver mist at night!
+  // Luminous tropical azure-cyan Rayleigh airlight by day, warm mauve-indigo at twilight, smooth silver mist at night!
   let nightHazeCol = vec3<f32>(0.014, 0.028, 0.062);
-  let dayAzureHaze = mix(hazeSky, hazeSky * vec3<f32>(0.84, 0.96, 1.16), 0.38);
-  let twilightHaze = mix(dayAzureHaze, hazeSky * vec3<f32>(0.68, 0.66, 1.15), golden * 0.66);
+  let dayAzureHaze = mix(hazeSky, hazeSky * vec3<f32>(0.82, 0.96, 1.18), 0.42);
+  let twilightHaze = mix(dayAzureHaze, hazeSky * vec3<f32>(0.86, 0.72, 1.05), golden * 0.62);
   let finalHazeCol = mix(twilightHaze, max(hazeSky, nightHazeCol), night);
-  let altScale = exp(-max(0.0, wp.y) * mix(0.0036, 0.0066, golden));
+  let altScale = exp(-max(0.0, wp.y) * mix(0.0032, 0.0060, golden));
   let mistNoise = fbm2(wp.xz * 0.006 + vec2<f32>(timeSec * 0.008, 0.0));
   let orographicMist =
-    smoothstep(210.0, 520.0, camDist) *
-    exp(-pow((wp.y - 34.0) / 30.0, 2.0)) *
-    (1.0 - in.cavity * 0.72) *
-    smoothstep(0.40, 0.80, mistNoise) *
-    0.24;
-  // Soft sea-level lunar mist blends distant mountain base seamlessly into ocean (kills 06-night dark cutoff bar!)
+    smoothstep(185.0, 480.0, camDist) *
+    exp(-pow((wp.y - 28.0) / 34.0, 2.0)) *
+    (1.0 - in.cavity * 0.68) *
+    smoothstep(0.36, 0.78, mistNoise) *
+    0.30;
   let seaLevelNightMist = night * smoothstep(140.0, 340.0, camDist) * exp(-max(0.0, wp.y) * 0.055) * 0.42;
-  let fogDensity = mix(0.00036, 0.00031, golden) * (0.40 + 0.60 * altScale);
-  let fogFactor = clamp(1.0 - exp(-camDist * fogDensity) + orographicMist + seaLevelNightMist, 0.0, 0.72);
+  let fogDensity = mix(0.00046, 0.00038, golden) * (0.44 + 0.56 * altScale);
+  let fogFactor = clamp(1.0 - exp(-camDist * fogDensity) + orographicMist + seaLevelNightMist, 0.0, 0.76);
   let sunFwd = pow(max(0.0, dot(viewDir, sunDir)), 5.0) * smoothstep(-0.04, 0.15, sunDir.y);
   let inScatter = finalHazeCol + frame.sunColorInt.rgb * sunFwd * 0.12;
   color = mix(color, inScatter, fogFactor);

@@ -150,19 +150,19 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
   let matType = in.params.z;
   let cVar = in.params.w;
 
-  // Sun-bleached weathered coconut bark with deeply sculpted horizontal annular leaf-scar rings!
-  let barkDark = vec3<f32>(0.105, 0.092, 0.078);
-  let barkLight = mix(vec3<f32>(0.29, 0.26, 0.225), vec3<f32>(0.37, 0.335, 0.29), cVar);
-  var albedo = mix(barkDark, barkLight, barkSample.b * 0.68 + barkSample.a * 0.32);
-  var roughness = 0.88 - barkSample.b * 0.10;
+  // Sun-bleached weathered silver-taupe coconut bark (organic fibrous texture — ZERO painted zebra stripes!)
+  let barkDark = vec3<f32>(0.155, 0.140, 0.122);
+  let barkLight = mix(vec3<f32>(0.34, 0.31, 0.27), vec3<f32>(0.42, 0.385, 0.34), cVar);
+  var albedo = mix(barkDark, barkLight, barkSample.b * 0.46 + barkSample.a * 0.54);
+  var roughness = 0.90 - barkSample.b * 0.08;
   var rootAo = 1.0;
 
   if (matType > 1.5) {
-    // Realistic green-to-warm-brown hanging coconut clusters
-    let youngGreen = vec3<f32>(0.085, 0.175, 0.025);
-    let ripeBrown = vec3<f32>(0.19, 0.10, 0.028);
-    albedo = mix(youngGreen, ripeBrown, cVar) * (0.82 + 0.18 * barkSample.a);
-    roughness = 0.32;
+    // Prominent glossy tropical lime-green & warm golden-amber coconut clusters clearly visible under crowns!
+    let youngGreen = vec3<f32>(0.12, 0.26, 0.032);
+    let goldenRipe = vec3<f32>(0.32, 0.19, 0.042);
+    albedo = mix(youngGreen, goldenRipe, cVar) * (0.85 + 0.15 * barkSample.a);
+    roughness = 0.26;
   } else if (matType > 0.75) {
     // Chunky fibrous dark brown crownshaft heart beneath fronds
     albedo = vec3<f32>(0.078, 0.048, 0.022) * (0.68 + 0.40 * barkSample.b);
@@ -243,7 +243,7 @@ fn fs_palm_frond(
   let baseGreen = mix(vec3<f32>(0.28, 0.58, 0.25), vec3<f32>(0.58, 0.74, 0.28), treeHue);
   let spearCol = vec3<f32>(0.82, 1.04, 0.30);
   let greenTint = mix(baseGreen, spearCol, isSpear * 0.62);
-  let dryCol = vec3<f32>(0.32, 0.21, 0.075) * (0.72 + 0.52 * albedoAlpha.g * 3.0);
+  let dryCol = vec3<f32>(0.36, 0.28, 0.145) * (0.70 + 0.48 * albedoAlpha.g * 3.0);
   let albedo = mix(albedoAlpha.rgb * greenTint, dryCol, isDry);
   let sssThickness = normSss.b * (1.0 - isDry * 0.68);
   let roughness = mix(clamp(normSss.a * 0.82, 0.26, 0.42), 0.84, isDry);

@@ -479,8 +479,8 @@ export function createTropicalFlowersAndFoliage(
       );
     }
 
-    // 5 broad, lushly rounded, gracefully overlapping silky cupped hibiscus petals!
-    const petalSegs = heroDetail ? 12 : 7;
+    // 5 broad, lushly rounded, silky 16-segment cupped hibiscus petals (ZERO angular polygon edges!)
+    const petalSegs = heroDetail ? 16 : 8;
     for (let p = 0; p < 5; p++) {
       const a = faceYaw + (p / 5) * Math.PI * 2 + rng.range(-0.04, 0.04);
       const alignOut = Math.cos(a - faceYaw);
@@ -770,19 +770,38 @@ export function createTropicalFlowersAndFoliage(
         }
       }
 
-      // Attach vibrant hibiscus blossoms nestled organically into leafy tips (true lifelike botanical scale!)
-      if (b % 2 === 0 || rng.next() < 0.72) {
+      // Attach lifelike scaled hibiscus blossoms (natural ~14-18cm tropical scale, varied outward angles + pointed buds!)
+      if (b % 2 === 0 || rng.next() < 0.74) {
         const variant =
           rng.next() < 0.76 ? primaryVariant : (primaryVariant + 1) % 3;
         const bloomPt = b % 3 === 1 ? p2 : p3;
         addHibiscusBloom(
           [bloomPt[0], bloomPt[1] + 0.025, bloomPt[2]],
-          a + rng.range(-0.55, 0.55),
-          rng.range(-0.18, 0.44),
-          rng.range(0.94, 1.26),
+          a + rng.range(-0.65, 0.65),
+          rng.range(-0.28, 0.48),
+          rng.range(0.68, 0.94),
           variant,
           phase + b * 1.1,
           heroDetail,
+        );
+      } else if (heroDetail) {
+        // Pointed spiral unopened hibiscus flower bud at branch tip for authentic botanical lifecycle!
+        const budBase: Vec3 = [p3[0], p3[1] + 0.01, p3[2]];
+        const budTip: Vec3 = [
+          p3[0] + Math.cos(a) * 0.055,
+          p3[1] + 0.068,
+          p3[2] + Math.sin(a) * 0.055,
+        ];
+        addWoodyTube(
+          [budBase, budTip],
+          0.015,
+          0.004,
+          [0.02, 0.08, 0.015],
+          primaryVariant === 2 ? [0.85, 0.34, 0.02] : [0.72, 0.03, 0.04],
+          0.11,
+          phase + b,
+          5,
+          0.35,
         );
       } else if (includePlumeria) {
         for (let pk = 0; pk < 3; pk++) {
@@ -1518,31 +1537,32 @@ export function createTropicalFlowersAndFoliage(
   addFernOrGrass(13.2, 10.3, true, 1.15);
   addFernOrGrass(14.9, 10.1, true, 1.1);
   addFernOrGrass(11.8, 10.5, true, 1.08);
-  addFernOrGrass(13.6, 11.2, true, 1.05);
+  addFernOrGrass(14.8, 11.4, true, 1.02);
   addFernOrGrass(9.8, 7.4, false, 1.18);
-  addFernOrGrass(14.5, 11.0, true, 1.22);
-  addFernOrGrass(12.6, 10.7, false, 1.12);
+  addFernOrGrass(14.5, 11.0, true, 1.16);
+  addFernOrGrass(12.6, 10.6, false, 1.08);
   addFernOrGrass(15.4, 10.6, false, 1.14);
   addFernOrGrass(10.6, 8.4, true, 1.08);
   addFernOrGrass(13.9, 10.3, false, 1.08);
   addFernOrGrass(13.1, 9.6, false, 1.02);
-  addFernOrGrass(14.3, 11.6, false, 1.15);
-  addFernOrGrass(12.0, 11.2, false, 1.1);
+  addFernOrGrass(14.7, 11.8, false, 1.1);
+  addFernOrGrass(11.5, 11.1, false, 1.06);
   // Fine coral-shell grit tucked strictly beneath shrub roots (open foreground sand stays pristine!)
   addCoralDebrisCluster(12.8, 9.2, 12);
   addCoralDebrisCluster(11.0, 8.0, 10);
   addCoralDebrisCluster(14.0, 9.8, 10);
   addCoralDebrisCluster(15.2, 10.7, 8);
   // Single hero sun-bleached splintered gnarled driftwood log resting cleanly on rippled sand
-  // (strictly separated from ALL grass clumps & basalt cobbles -> ZERO clipping in 07-flowers-closeup!)
-  addDriftwoodLog(13.45, 11.62, -0.18, 1.85, 0.062);
+  // (strictly separated >= 1.2m from ALL ferns & grass -> ZERO clipping through driftwood in 07-flowers-closeup!)
+  addDriftwoodLog(13.45, 11.75, -0.18, 1.85, 0.062);
   // Dense basal coastal ferns & arched sea-oats framing cleanly BEHIND/BESIDE the driftwood & cobbles!
   addFernOrGrass(16.1, 10.95, false, 1.04);
-  addFernOrGrass(12.35, 11.75, true, 1.02);
+  addFernOrGrass(11.5, 11.55, true, 0.98);
   addFernOrGrass(11.9, 9.5, true, 0.96);
   addFernOrGrass(14.55, 8.15, true, 0.92);
   addFernOrGrass(9.35, 7.75, false, 0.96);
-  // Lush continuous strand groundcover anchoring EVERY hero overview palm trunk base (ZERO bare poles in sand!)
+  // Lush cohesive coastal beach-strand groundcover mats (creeping tropical beach vines + ferns + sea-oats)
+  // knitting EVERY overview palm trunk & flower bed into one continuous dune-edge ecosystem (ZERO polka-dots!)
   const overviewPalmRoots: Array<[number, number]> = [
     [11.4, 19.8],
     [27.8, 15.2],
@@ -1560,16 +1580,24 @@ export function createTropicalFlowersAndFoliage(
     [-25.4, 13.0],
   ];
   for (const [px, pz] of overviewPalmRoots) {
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + rng.range(-0.4, 0.4);
-      const r = rng.range(0.65, 1.55);
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + rng.range(-0.4, 0.4);
+      const r = rng.range(0.55, 2.45);
       addFernOrGrass(
         px + Math.cos(a) * r,
         pz + Math.sin(a) * r,
         k % 2 === 0,
-        rng.range(1.15, 1.75),
+        rng.range(1.15, 1.85),
       );
     }
+  }
+  // Sweeping creeping beach morning-glory / coastal dune grass runners linking upper-berm beds in 08-overview!
+  for (let i = 0; i < 42; i++) {
+    const gx = rng.range(-30, 34);
+    const gz = shorelineZ(gx) + rng.range(10.5, 25.0);
+    if (sampleIslandHeight(gx, gz) < 1.15) continue;
+    if (Math.hypot(gx - 13.5, gz - 11.7) < 3.6) continue;
+    addFernOrGrass(gx, gz, i % 3 === 0, rng.range(1.25, 1.95));
   }
   addGroundedWoodyShrub(23.2, 10.8, 1.5, 1.15, 0, false);
   addGroundedWoodyShrub(25.2, 8.8, 1.32, 1.02, 2, false);

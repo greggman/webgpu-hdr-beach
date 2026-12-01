@@ -96,44 +96,51 @@ function buildFracturedBoulderGeometry(
     tris = next;
   }
 
-  // Generate 18 sharp volcanic basalt cleavage planes (crisp chiseled Seychelles/Kauai crags!)
+  // Generate 22 sharp volcanic basalt cleavage planes + stepped horizontal shelf fractures (ZERO clay pillows!)
   const rng = new SeededRng(seed * 997 + 17);
   const planes: Array<{n: [number, number, number]; d: number}> = [];
-  for (let i = 0; i < 18; i++) {
-    const n = vec3Normalize([
-      rng.range(-1, 1),
-      rng.range(-0.45, 1.0),
-      rng.range(-1, 1),
-    ]);
-    planes.push({n, d: rng.range(0.7, 0.94)});
+  for (let i = 0; i < 22; i++) {
+    const isShelf = i < 5;
+    const n = vec3Normalize(
+      isShelf
+        ? [rng.range(-0.35, 0.35), rng.range(0.75, 1.0), rng.range(-0.35, 0.35)]
+        : [rng.range(-1, 1), rng.range(-0.4, 0.85), rng.range(-1, 1)],
+    );
+    planes.push({
+      n,
+      d: isShelf ? rng.range(0.64, 0.86) : rng.range(0.66, 0.92),
+    });
   }
 
   const ox = seed * 13.7;
   const oz = seed * 7.3;
   const displaced: Array<[number, number, number]> = rawPos.map(([x, y, z]) => {
-    // 1. Sharp angular planar cleavage facets with tight weathered bevels (k = 0.045)
-    let r = 1.14;
+    // 1. Razor-crisp angular planar cleavage facets with tight volcanic edges (k = 0.012!)
+    let r = 1.18;
     for (const pl of planes) {
       const proj = vec3Dot([x, y, z], pl.n);
       if (proj > 0.14) {
         const planeR = pl.d / proj;
-        const k = 0.045;
+        const k = 0.012;
         const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (planeR - r)) / k));
         r = planeR * (1 - h) + r * h - k * h * (1 - h);
       }
     }
 
-    // 2. Angular volcanic ridges + subtle non-periodic basalt fractures
-    const macro = fbm2D(x * 1.9 + ox, z * 1.9 + y * 1.5 + oz, 4);
-    const crag = ridgedFbm2D(x * 3.6 - ox, y * 3.4 + z * 2.9 + oz, 4);
-    const micro = ridgedFbm2D(x * 7.2 + oz, z * 7.2 - y * 5.8 + ox, 3);
-    r = r * (0.82 + 0.22 * crag + 0.07 * micro + 0.08 * (macro - 0.5));
+    // 2. Stepped horizontal volcanic basalt strata ledges + angular fractured ridges
+    const strataStep = Math.sin(y * 9.5 + x * 2.1 + oz) * 0.032;
+    const macro = fbm2D(x * 2.1 + ox, z * 2.1 + y * 1.6 + oz, 4);
+    const crag = ridgedFbm2D(x * 4.2 - ox, y * 3.8 + z * 3.4 + oz, 4);
+    const micro = ridgedFbm2D(x * 8.4 + oz, z * 8.4 - y * 6.5 + ox, 3);
+    r =
+      r *
+      (0.8 + 0.25 * crag + 0.09 * micro + 0.08 * (macro - 0.5) + strataStep);
 
     // 3. Smooth C-infinity flared grounding skirt (ZERO discontinuous step / ZERO folded normals!)
     const baseT = Math.max(0, Math.min(1, (-y - 0.15) / 0.85));
     const smoothBase = baseT * baseT * (3 - 2 * baseT);
-    const radialFlare = 1.0 + 0.12 * smoothBase;
-    const sy = y * (0.76 - 0.16 * smoothBase);
+    const radialFlare = 1.0 + 0.16 * smoothBase;
+    const sy = y * (0.74 - 0.16 * smoothBase);
 
     return [x * r * radialFlare, sy * r, z * r * radialFlare];
   });
@@ -229,9 +236,15 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-16.2, -4.6, 0.48],
     [-14.5, -5.2, 0.36],
     [-17.4, -5.4, 0.42],
-    // Hero botanical close-up triplanar fractured basalt cobbles (cleanly clear of ferns & deeply embedded!)
+    // Hero botanical close-up triplanar fractured basalt cobbles + grounded talus scree pebbles!
     [15.65, 10.62, 0.24],
     [15.98, 10.22, 0.16],
+    [15.32, 10.78, 0.075],
+    [15.86, 10.48, 0.058],
+    [16.12, 10.35, 0.052],
+    [15.48, 10.42, 0.064],
+    [15.72, 10.92, 0.048],
+    [14.95, 10.85, 0.055],
   ];
   for (const [cx, cz, cr] of cobbles) {
     addBoulder(

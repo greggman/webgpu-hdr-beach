@@ -176,8 +176,8 @@ fn volcanoMassif(
     0.26 * pow(mainSpine, 0.75) * smoothstep(0.12, 0.48, r) +
     0.16 * pow(amphitheaterGully, 0.82) * smoothstep(0.18, 0.62, r);
 
-  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0052 + 1.7, z * 0.0052 - 2.3), 5);
-  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.0145 - 4.1, z * 0.0145 + 3.7), 3);
+  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0048 + 1.7, z * 0.0048 - 2.3), 4);
+  let ridgeDetail = fbm2D(vec2<f32>(x * 0.0115 - 4.1, z * 0.0115 + 3.7), 3);
   let rawProfile = pow(envelope, select(0.78, 0.68, isMonolith));
   let shoulder = select(
     rawProfile / (1.0 + 0.85 * rawProfile * rawProfile),
@@ -186,7 +186,7 @@ fn volcanoMassif(
   );
   let escBias = 0.84 + 0.24 * smoothstep(-0.6, 0.7, asymX + warp * 0.5);
   let scaleM = select(1.32, 1.26, isMonolith);
-  let baseH = maxHeight * scaleM * shoulder * escBias * gullies * (0.46 + 0.42 * ridgeMacro + 0.16 * ridgeDetail);
+  let baseH = maxHeight * scaleM * shoulder * escBias * gullies * (0.46 + 0.42 * ridgeMacro + 0.15 * ridgeDetail);
 
   return max(0.0, baseH);
 }
@@ -229,6 +229,11 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
   }
 
   let coveMask = smoothstep(95.0, 225.0, length(vec2<f32>(x, z)));
+  let farSpurs =
+    smoothstep(-105.0, -215.0, z) *
+    (1.0 - smoothstep(-310.0, -450.0, z)) *
+    (0.5 + 0.5 * sin(x * 0.019 + fbm2D(vec2<f32>(x * 0.008, z * 0.008), 3) * 3.8)) *
+    14.0;
   let ridgeDistZ = (z + 650.0 - sin(x * 0.0034 + 0.4) * 120.0) / 230.0;
   let ridgeSpanX = max(0.0, abs(x + 140.0) - 520.0) / 280.0;
   let ridgeEnv = exp(-(ridgeDistZ * ridgeDistZ * 1.05 + ridgeSpanX * ridgeSpanX * 1.25));
@@ -246,7 +251,7 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
   let pFarRight = volcanoMassif(x, z, 435.0, -830.0, 295.0, 215.0, 155.0, false);
   let pRear = volcanoMassif(x, z, -240.0, 225.0, 185.0, 92.0, 74.0, false);
   let peaks = max(max(max(calderaSaddle, pHero), max(pWest, pEast)), max(pFarRight, pRear)) * coveMask;
-  h += peaks;
+  h += peaks + farSpurs * coveMask;
   return h;
 }
 
@@ -329,17 +334,20 @@ fn cs_bake_rock_pbr(@builtin(global_invocation_id) id: vec3<u32>) {
     tileFbm2D(uv + vec2<f32>(0.1, 0.3), 4.0, 4),
     tileFbm2D(uv + vec2<f32>(0.7, 0.2), 4.0, 4)
   ) * 0.14;
-  // Angular fractured basalt Voronoi blocks + vertical volcanic erosion flutes + micro-granite pitting
-  let vorBlock = tileVoronoi2D(uv + warp * 0.85, 6.0);
-  let vorCrack = smoothstep(0.02, 0.18, vorBlock.y);
+  // Sharp angular fractured volcanic basalt plates + stepped strata crevices + vesicular micro-pitting!
+  let vorBlock = tileVoronoi2D(uv + warp * 0.72, 5.0);
+  let vorSub = tileVoronoi2D(uv - warp * 0.45 + vec2<f32>(0.31, 0.17), 11.0);
+  let vorCrack = smoothstep(0.012, 0.11, vorBlock.y);
+  let subCrack = smoothstep(0.015, 0.12, vorSub.y);
+  let bevelStep = clamp(vorBlock.x * 1.15, 0.0, 1.0);
   let ridged0 = tileRidged2D(uv + warp, 5.0, 4);
   let ridged1 = tileRidged2D(vec2<f32>(uv.x * 2.0, uv.y * 0.5) - warp * 0.4, 8.0, 4);
-  let microPit = tileFbm2D(uv, 40.0, 4);
-  let fissure = clamp(vorCrack * 0.65 + smoothstep(0.08, 0.44, ridged0) * 0.45, 0.0, 1.0);
+  let microPit = tileFbm2D(uv, 44.0, 4);
+  let fissure = clamp(vorCrack * 0.58 + subCrack * 0.28 + smoothstep(0.06, 0.36, ridged0) * 0.22, 0.0, 1.0);
 
-  let height = clamp(ridged0 * 0.34 + ridged1 * 0.28 + vorCrack * 0.20 + microPit * 0.18, 0.0, 1.0);
-  let rough = clamp(0.76 + 0.16 * (1.0 - vorCrack) + 0.12 * (1.0 - microPit), 0.58, 0.98);
-  let moss = smoothstep(0.42, 0.80, tileFbm2D(uv + vec2<f32>(0.4, 0.8), 6.0, 4));
+  let height = clamp(vorCrack * 0.34 + subCrack * 0.18 + ridged0 * 0.22 + (1.0 - bevelStep) * 0.12 + ridged1 * 0.08 + microPit * 0.06, 0.0, 1.0);
+  let rough = clamp(0.74 + 0.18 * (1.0 - vorCrack) + 0.10 * (1.0 - microPit), 0.56, 0.98);
+  let moss = smoothstep(0.38, 0.78, tileFbm2D(uv + vec2<f32>(0.4, 0.8), 6.0, 4));
   textureStore(outU8A, vec2<i32>(id.xy), vec4<f32>(height, fissure, rough, moss));
 }
 
@@ -375,15 +383,17 @@ fn cs_bake_foam(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Weathered Sun-Bleached Coconut Palm Bark (deep sculpted annular leaf-scar rings)
+// 5. Weathered Sun-Bleached Coconut Palm Bark (organic fibrous bark & irregular scars — ZERO zebra stripes!)
 // ---------------------------------------------------------------------------
 fn barkHeight(uv: vec2<f32>) -> f32 {
-  let warp = tileFbm2D(uv, 4.0, 3) * 0.055;
-  let ringPhase = fract(uv.y * 16.0 + warp * 3.0);
-  let ringScar = smoothstep(0.0, 0.20, ringPhase) * smoothstep(1.0, 0.28, ringPhase);
-  let fibers = tileFbm2D(vec2<f32>(uv.x * 3.4, uv.y * 0.32), 18.0, 4);
-  let fine = tileFbm2D(uv, 40.0, 3);
-  return clamp(ringScar * 0.54 + fibers * 0.30 + fine * 0.16, 0.0, 1.0);
+  let warp = tileFbm2D(uv, 4.0, 3) * 0.085;
+  let freqMod = sin(uv.y * 6.2831853 * 3.0) * 0.38 + sin(uv.y * 6.2831853 * 7.0) * 0.14;
+  let ringPhase = fract(uv.y * 14.0 + freqMod + warp * 4.2);
+  let ringScar = smoothstep(0.0, 0.26, ringPhase) * smoothstep(1.0, 0.32, ringPhase);
+  let vertCracks = tileFbm2D(vec2<f32>(uv.x * 5.0, uv.y * 0.45), 16.0, 4);
+  let patchWeather = tileFbm2D(uv + vec2<f32>(0.37, 0.61), 8.0, 4);
+  let fine = tileFbm2D(uv, 44.0, 3);
+  return clamp(ringScar * 0.28 + vertCracks * 0.38 + patchWeather * 0.20 + fine * 0.14, 0.0, 1.0);
 }
 
 @compute @workgroup_size(8, 8, 1)
@@ -440,16 +450,16 @@ fn cs_bake_palm_frond(@builtin(global_invocation_id) id: vec3<u32>) {
   let leafLocal = fract(leafCoord) - 0.5;
 
   let rnd = hash22(vec2<f32>(leafIdx, side * 7.3 + 3.1));
-  let leafMaxV = envelope * (0.82 + 0.26 * rnd.x);
-  // Occasional delicate natural wind-split gaps
-  let missingGap = smoothstep(0.03, 0.07, rnd.y);
+  let leafMaxV = envelope * (0.74 + 0.34 * rnd.x);
+  // Natural wind-split leaflet gaps break mechanical comb silhouettes!
+  let missingGap = smoothstep(0.05, 0.11, rnd.y);
 
   let alongLeaf = clamp((absV - rachisHalfW * 0.45) / max(0.02, leafMaxV - rachisHalfW * 0.45), 0.0, 1.2);
-  let halfLeafWidth = mix(0.50, 0.05, pow(clamp(alongLeaf, 0.0, 1.0), 1.38)) * smoothstep(0.0, 0.04, alongLeaf);
+  let halfLeafWidth = mix(0.46, 0.04, pow(clamp(alongLeaf, 0.0, 1.0), 1.28)) * smoothstep(0.0, 0.05, alongLeaf);
   let leafEdgeDist = abs(leafLocal) - halfLeafWidth;
   let leafAlpha =
-    smoothstep(0.09, -0.07, leafEdgeDist) *
-    smoothstep(1.02, 0.86, alongLeaf) *
+    smoothstep(0.11, -0.09, leafEdgeDist) *
+    smoothstep(1.02, 0.84, alongLeaf) *
     smoothstep(0.02, 0.07, u) *
     missingGap;
 

@@ -104,28 +104,38 @@ fn sampleRockTriplanar(wp: vec3<f32>, n: vec3<f32>, scale: f32) -> vec4<f32> {
   return sx * w.x + sy * w.y + sz * w.z;
 }
 
-// Analytical triplanar normal perturbation (ZERO 2x2 screen-quad dpdx/dpdy checkerboard aliasing,
-// ZERO gold fireflies in 01/05, ZERO white frost noise in 06-night, ZERO black-pepper stipple in 02/03!)
-fn sampleRockGradTriplanar(wp: vec3<f32>, n: vec3<f32>, scale: f32) -> vec3<f32> {
+// Properly normalized mip-aware analytical triplanar normal perturbation:
+// Crisp chiseled volcanic basalt fracture edges (ZERO Play-Doh clay, ZERO 2x2 quad fireflies or stippling!)
+fn sampleRockGradTriplanar(wp: vec3<f32>, n: vec3<f32>, scale: f32, footprint: f32) -> vec3<f32> {
   var w = pow(abs(n), vec3<f32>(4.5));
   w /= max(0.001, w.x + w.y + w.z);
-  let e = 0.0045;
+  let lod = clamp(log2(max(1.0, footprint * scale * 512.0)), 0.0, 5.0);
+  let e = max(0.0032, footprint * scale * 0.85);
+  let inv2e = 0.0045 / max(0.0025, e);
+
   let uvX = wp.zy * scale;
-  let gxU = textureSample(rockPbrTex, repeatSampler, uvX + vec2<f32>(e, 0.0)).r - textureSample(rockPbrTex, repeatSampler, uvX - vec2<f32>(e, 0.0)).r;
-  let gxV = textureSample(rockPbrTex, repeatSampler, uvX + vec2<f32>(0.0, e)).r - textureSample(rockPbrTex, repeatSampler, uvX - vec2<f32>(0.0, e)).r;
+  let gxU = (textureSampleLevel(rockPbrTex, repeatSampler, uvX + vec2<f32>(e, 0.0), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvX - vec2<f32>(e, 0.0), lod).r) * inv2e;
+  let gxV = (textureSampleLevel(rockPbrTex, repeatSampler, uvX + vec2<f32>(0.0, e), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvX - vec2<f32>(0.0, e), lod).r) * inv2e;
   let gradX = vec3<f32>(0.0, gxV, gxU);
 
   let uvY = wp.xz * scale;
-  let gyU = textureSample(rockPbrTex, repeatSampler, uvY + vec2<f32>(e, 0.0)).r - textureSample(rockPbrTex, repeatSampler, uvY - vec2<f32>(e, 0.0)).r;
-  let gyV = textureSample(rockPbrTex, repeatSampler, uvY + vec2<f32>(0.0, e)).r - textureSample(rockPbrTex, repeatSampler, uvY - vec2<f32>(0.0, e)).r;
+  let gyU = (textureSampleLevel(rockPbrTex, repeatSampler, uvY + vec2<f32>(e, 0.0), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvY - vec2<f32>(e, 0.0), lod).r) * inv2e;
+  let gyV = (textureSampleLevel(rockPbrTex, repeatSampler, uvY + vec2<f32>(0.0, e), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvY - vec2<f32>(0.0, e), lod).r) * inv2e;
   let gradY = vec3<f32>(gyU, 0.0, gyV);
 
   let uvZ = wp.xy * scale;
-  let gzU = textureSample(rockPbrTex, repeatSampler, uvZ + vec2<f32>(e, 0.0)).r - textureSample(rockPbrTex, repeatSampler, uvZ - vec2<f32>(e, 0.0)).r;
-  let gzV = textureSample(rockPbrTex, repeatSampler, uvZ + vec2<f32>(0.0, e)).r - textureSample(rockPbrTex, repeatSampler, uvZ - vec2<f32>(0.0, e)).r;
+  let gzU = (textureSampleLevel(rockPbrTex, repeatSampler, uvZ + vec2<f32>(e, 0.0), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvZ - vec2<f32>(e, 0.0), lod).r) * inv2e;
+  let gzV = (textureSampleLevel(rockPbrTex, repeatSampler, uvZ + vec2<f32>(0.0, e), lod).r -
+             textureSampleLevel(rockPbrTex, repeatSampler, uvZ - vec2<f32>(0.0, e), lod).r) * inv2e;
   let gradZ = vec3<f32>(gzU, gzV, 0.0);
 
-  return gradX * w.x + gradY * w.y + gradZ * w.z;
+  let raw = gradX * w.x + gradY * w.y + gradZ * w.z;
+  return raw - n * dot(raw, n);
 }
 
 fn applyNightPurkinje(col: vec3<f32>, night: f32) -> vec3<f32> {
@@ -179,57 +189,62 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let fineAa = (1.0 - smoothstep(0.006, 0.045, footprint)) * (1.0 - smoothstep(2.0, 14.0, camDist));
   let medAa = 1.0 - smoothstep(0.03, 0.22, footprint);
 
+  // Crisp multi-scale fractured volcanic basalt normals (chiseled Voronoi cleavage facets, ZERO clay pillows!)
   let ndvBase = max(0.0, dot(baseN, V));
-  let grazingSafe = smoothstep(0.16, 0.52, ndvBase);
-  let gMed = sampleRockGradTriplanar(wp, baseN, 0.72) * 1.85 * medAa;
-  let gFine = sampleRockGradTriplanar(wp, baseN, 4.8) * 1.35 * fineAa;
-  let N = normalize(baseN - (gMed + gFine) * grazingSafe);
+  let grazingSafe = smoothstep(0.14, 0.48, ndvBase);
+  let gMacro = sampleRockGradTriplanar(wp, baseN, 0.24, footprint) * 5.2;
+  let gMed = sampleRockGradTriplanar(wp, baseN, 0.78, footprint) * 6.8 * medAa;
+  let gFine = sampleRockGradTriplanar(wp, baseN, 3.6, footprint) * 4.4 * fineAa;
+  // Horizontal basalt strata ledge normal accent
+  let strataNormal = vec3<f32>(0.0, cos(wp.y * 8.5 + rMacro.r * 4.2) * 0.24 * medAa, 0.0);
+  let N = normalize(baseN - clamp((gMacro + gMed + gFine), vec3<f32>(-1.35), vec3<f32>(1.35)) * grazingSafe + strataNormal * grazingSafe);
 
   let dNdx = dpdx(N);
   let dNdy = dpdy(N);
   let rockNormVar = clamp(dot(dNdx, dNdx) + dot(dNdy, dNdy), 0.0, 0.65);
 
-  // 3-Zone Stratified Tropical Volcanic Basalt (rich charcoal-brown cleavage facets + ochre iron-oxide veins!)
-  let darkBasalt = mix(vec3<f32>(0.026, 0.024, 0.025), vec3<f32>(0.048, 0.041, 0.035), in.tint);
-  let slateFace = mix(vec3<f32>(0.088, 0.084, 0.082), vec3<f32>(0.148, 0.132, 0.116), in.tint);
-  var albedo = mix(darkBasalt, slateFace, rMacro.r * 0.34 + rMed.r * 0.32 + rMicro.r * 0.20 + rFine.r * 0.14);
+  // High-contrast Stratified Volcanic Basalt (deep charcoal-obsidian fractures, oxidized rust/ochre strata, pale weathered caps!)
+  let darkBasalt = mix(vec3<f32>(0.020, 0.019, 0.021), vec3<f32>(0.042, 0.036, 0.030), in.tint);
+  let slateFace = mix(vec3<f32>(0.105, 0.098, 0.092), vec3<f32>(0.185, 0.160, 0.132), in.tint);
+  var albedo = mix(darkBasalt, slateFace, rMacro.r * 0.36 + rMed.r * 0.32 + rMicro.r * 0.20 + rFine.r * 0.12);
 
-  // Warm iron-oxide rust / volcanic ochre mineral veining inside fractured joints & crevices!
-  let ironStain = (1.0 - smoothstep(0.18, 0.56, rMacro.g)) * smoothstep(0.35, 0.85, rMed.a);
-  albedo = mix(albedo, vec3<f32>(0.18, 0.105, 0.056), ironStain * 0.52);
+  // Warm oxidized iron-oxide volcanic rust & mineral banding along basalt strata & fracture joints!
+  let strataMask = smoothstep(0.30, 0.78, sin(wp.y * 4.2 + rMacro.r * 4.0) * 0.5 + 0.5);
+  let ironStain = clamp((1.0 - smoothstep(0.16, 0.58, rMacro.g)) * 0.85 + strataMask * smoothstep(0.32, 0.82, rMed.a) * 0.55, 0.0, 1.0);
+  albedo = mix(albedo, vec3<f32>(0.21, 0.115, 0.055), ironStain * 0.56);
 
-  // Crisp fractured crevice occlusion & close-up vesicular volcanic basalt pores
-  let creviceAo = mix(0.22, 1.0, rMacro.g * 0.38 + rMed.g * 0.34 + rFine.g * 0.28);
+  // Deep sharp Voronoi fracture crevice occlusion (breaks flat grey clay silhouette completely!)
+  let creviceAo = mix(0.14, 1.08, rMacro.g * 0.44 + rMed.g * 0.34 + rMicro.g * 0.22);
   albedo *= creviceAo;
 
-  // Zone 3: Salt-weathered pale sunlit upper rock cap strictly on tall headland boulders (wp.y > 1.7m, NOT small cobbles!)
-  let capMask = smoothstep(0.58, 0.90, baseN.y) * smoothstep(1.65, 2.8, wp.y);
-  albedo = mix(albedo, vec3<f32>(0.22, 0.20, 0.175), capMask * smoothstep(0.38, 0.84, rMacro.r) * 0.42);
-  let lichenMask = capMask * smoothstep(0.58, 0.88, rMed.a);
-  albedo = mix(albedo, vec3<f32>(0.095, 0.112, 0.052), lichenMask * 0.38);
+  // Zone 3: Sun-bleached coral-lichen crust & trapped cream windblown sand on upward ledges!
+  let capMask = smoothstep(0.54, 0.88, baseN.y) * smoothstep(0.65, 1.9, wp.y);
+  albedo = mix(albedo, vec3<f32>(0.28, 0.25, 0.21), capMask * smoothstep(0.42, 0.86, rMacro.r) * 0.46);
+  let lichenMask = capMask * smoothstep(0.56, 0.86, rMed.a);
+  albedo = mix(albedo, vec3<f32>(0.11, 0.135, 0.062), lichenMask * 0.40);
 
-  // Zone 2: Muted dark olive coastal sea-algae strictly at wet tidal splash band (wp.y 0.12..0.48m — ZERO bright green on dry rocks!)
-  let algaeBand = exp(-pow((wp.y - 0.30) / 0.14, 2.0)) * smoothstep(0.38, 0.78, rMed.a);
-  albedo = mix(albedo, vec3<f32>(0.018, 0.044, 0.016), algaeBand * 0.62);
-  let barnacleSpeck = exp(-pow((wp.y - 0.28) / 0.12, 2.0)) * smoothstep(0.76, 0.92, rMicro.r);
-  albedo = mix(albedo, vec3<f32>(0.32, 0.31, 0.27), barnacleSpeck * 0.36);
+  // Zone 2: Dark olive coastal marine algae & pale barnacle belt strictly at intertidal splash line (0.08..0.52m)
+  let algaeBand = exp(-pow((wp.y - 0.32) / 0.16, 2.0)) * smoothstep(0.32, 0.76, rMed.a);
+  albedo = mix(albedo, vec3<f32>(0.016, 0.046, 0.014), algaeBand * 0.72);
+  let barnacleSpeck = exp(-pow((wp.y - 0.30) / 0.12, 2.0)) * smoothstep(0.72, 0.90, rMicro.r);
+  albedo = mix(albedo, vec3<f32>(0.36, 0.34, 0.29), barnacleSpeck * 0.44);
 
-  // Zone 1: Glossy dark wet volcanic intertidal collar (0.0..0.62m above sea level)
-  let wetBand = 1.0 - smoothstep(0.10, 0.62 + rMacro.r * 0.18, wp.y);
-  albedo *= mix(1.0, 0.32, wetBand);
+  // Zone 1: Unmistakable dark obsidian-wet glossy volcanic intertidal collar (0.0..0.72m above waterline!)
+  let wetBand = 1.0 - smoothstep(0.12, 0.72 + rMacro.r * 0.22, wp.y);
+  albedo *= mix(1.0, 0.24, wetBand);
 
-  // Tight coral-sand drift micro-skirt & strong basal contact AO grounding cobbles into beach sand
+  // Grounding wind-banked coral-sand dust collar + deep basal contact AO skirt anchoring every boulder into sand!
   let terrainUv = clamp((wp.xz - frame.terrainBounds.xy) * frame.terrainBounds.z, vec2<f32>(0.001), vec2<f32>(0.999));
   let groundY = textureSampleLevel(heightfieldTex, clampSampler, terrainUv, 0.0).r;
   let heightAboveSand = max(0.0, wp.y - groundY);
-  let sandApron = (1.0 - smoothstep(0.0, 0.032 + rMicro.r * 0.018, heightAboveSand)) * smoothstep(0.0, 0.55, 1.0 - baseN.y) * (1.0 - wetBand * 0.85);
-  albedo = mix(albedo, vec3<f32>(0.42, 0.37, 0.31), sandApron * 0.58);
-  let contactAo = mix(0.26, 1.0, smoothstep(0.0, 0.20, heightAboveSand));
+  let sandApron = (1.0 - smoothstep(0.0, 0.065 + rMicro.r * 0.032, heightAboveSand)) * smoothstep(-0.1, 0.65, 1.0 - baseN.y) * (1.0 - wetBand * 0.88);
+  albedo = mix(albedo, vec3<f32>(0.54, 0.48, 0.40), sandApron * 0.68);
+  let contactAo = mix(0.22, 1.0, smoothstep(0.0, 0.24, heightAboveSand));
 
-  // Silky Toksvig-filtered volcanic basalt roughness (dry 0.74-0.96, wet 0.22 -> ZERO firefly or frost aliasing!)
-  let dryRough = clamp(0.76 + (rMed.b - 0.5) * 0.22 + lichenMask * 0.10, 0.72, 0.96);
-  let baseRough = mix(dryRough, 0.22, wetBand);
-  let roughness = clamp(sqrt(baseRough * baseRough + rockNormVar * 1.6), 0.22, 0.98);
+  // Crisp dry basalt (0.72..0.96) vs glossy wet tidal splash basalt (0.16..0.22)!
+  let dryRough = clamp(0.74 + (rMed.b - 0.5) * 0.24 + lichenMask * 0.10, 0.70, 0.96);
+  let baseRough = mix(dryRough, 0.16, wetBand);
+  let roughness = clamp(sqrt(baseRough * baseRough + rockNormVar * 1.4), 0.16, 0.98);
   let ndv = max(0.001, dot(N, V));
   let f0 = vec3<f32>(0.035);
 
@@ -272,25 +287,26 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let skyHPeak = max(skyHRaw.r, max(skyHRaw.g, skyHRaw.b));
   let skyUp = select(skyUpRaw, skyUpRaw * (2.4 / skyUpPeak), skyUpPeak > 2.4);
   let skyH = select(skyHRaw, skyHRaw * (2.4 / skyHPeak), skyHPeak > 2.4);
-  // Cool zenith twilight sky-fill preserves cool-vs-warm shadow contrast on boulders!
-  let coolTwilight = skyUp * mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.84, 1.32), frame.exposureParams.y);
-  let skyIrrad = mix(mix(skyH, coolTwilight, frame.exposureParams.y * 0.55), coolTwilight, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let sunsetFill = mix(0.22, 0.34, frame.exposureParams.y);
-  let sandBounce = vec3<f32>(0.30, 0.24, 0.18) * (sunInt * 0.032 + 0.008) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
+  // Balanced hemisphere ambient (warm mauve-taupe at twilight; deep velvety moonlit silhouette at night — ZERO chalky grey!)
+  let golden = frame.exposureParams.y;
+  let twilightFill = mix(skyH, skyUp, 0.38) * mix(vec3<f32>(1.0), vec3<f32>(1.02, 0.90, 0.96), golden);
+  let skyIrrad = mix(skyH, twilightFill, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+  let sunsetFill = mix(mix(0.22, 0.30, golden), 0.068, night);
+  let sandBounce = vec3<f32>(0.34, 0.28, 0.21) * (sunInt * 0.038 + 0.006) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * (1.0 - night);
   let diffIbl = albedo * (skyIrrad * sunsetFill + sandBounce) * creviceAo * contactAo;
 
   let R = reflect(-V, N);
   let reflDir = normalize(vec3<f32>(R.x, max(0.04, R.y), R.z));
   let envRaw = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb;
   let envPeak = max(envRaw.r, max(envRaw.g, envRaw.b));
-  let envSpec = select(envRaw, envRaw * (3.0 / envPeak), envPeak > 3.0);
-  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.0) * mix(0.18, 1.25, wetBand) * contactAo * grazingSafe;
-  // Crisp cool silver-blue moonlight rim & subtle ambient lift on night coastal rocks (sculpts silhouettes cleanly!)
-  let nightRim = frame.moonColorNight.rgb * pow(1.0 - ndv, 3.2) * mix(0.014, 0.055, wetBand) * night * contactAo;
-  let nightFloor = vec3<f32>(0.0022, 0.0036, 0.0062) * (0.45 + 0.55 * creviceAo) * night * contactAo;
+  let envSpec = select(envRaw, envRaw * (2.6 / envPeak), envPeak > 2.6);
+  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.0) * mix(0.16, 1.45, wetBand) * contactAo * grazingSafe * mix(1.0, 0.32, night);
+  // Restrained deep-indigo nocturnal rim & subtle floor (eliminates frosty pale-grey rock outline in 06-night!)
+  let nightRim = frame.moonColorNight.rgb * pow(1.0 - ndv, 3.8) * mix(0.003, 0.018, wetBand) * night * contactAo;
+  let nightFloor = vec3<f32>(0.0005, 0.0010, 0.0020) * (0.45 + 0.55 * creviceAo) * night * contactAo;
 
   var color = direct + diffIbl + specIbl + nightRim + nightFloor;
-  color = applyNightPurkinje(color, night);
+  color = applyNightPurkinje(color, night) * mix(1.0, 0.52, night);
 
   // Atmospheric aerial perspective
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);

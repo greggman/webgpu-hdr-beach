@@ -424,18 +424,18 @@ export function createCoconutPalms(
       }
     }
 
-    // --- B. Prominent Hanging Clusters of 12-16 Green & Golden-Brown Coconuts ---
+    // --- B. Prominent Hanging Clusters of 12-16 Glossy Green & Golden-Amber Coconuts ---
     const crownCenter = p3;
     const coconutCount = 12 + Math.floor(spec.seed % 5);
     for (let c = 0; c < coconutCount; c++) {
       const ca = (c / coconutCount) * Math.PI * 2 + spec.seed;
-      const dist = 0.34 + (c % 2) * 0.15;
+      const dist = 0.42 + (c % 2) * 0.16;
       const cx = crownCenter[0] + Math.cos(ca) * dist;
-      const cy = crownCenter[1] - 0.44 - (c % 3) * 0.17;
+      const cy = crownCenter[1] - 0.52 - (c % 3) * 0.21;
       const cz = crownCenter[2] + Math.sin(ca) * dist;
-      const rx = 0.215;
-      const ry = 0.27;
-      const rz = 0.215;
+      const rx = 0.235;
+      const ry = 0.295;
+      const rz = 0.235;
       const cBase = woodVerts.length / 12;
       const latSteps = 5;
       const lonSteps = 8;
@@ -480,57 +480,61 @@ export function createCoconutPalms(
     }
 
     // --- C. Lush Asymmetric 4-Tier Wind-Sculpted Coconut Crowns ---
-    // Breaks symmetrical umbrella spokes with strong trade-wind lean, varied 0-4 golden-ochre dried lower fronds
-    // per tree (so no two palms look like cloned identical rings!), upright chartreuse young spears & per-tree crown radius!
+    // Breaks clone symmetry with wide per-tree crown radius (0.78..1.28x), organic lateral wind sweep,
+    // genuinely drooping withered straw-tan lower fronds hugging the upper trunk, & upright central spears!
     const goldenAngle = 2.39996323;
     const agedCount =
       spec.height > 9.5
-        ? Math.min(4, Math.floor(rng.range(0, 4.6)))
-        : Math.min(2, Math.floor(rng.range(0, 2.6)));
+        ? Math.min(4, Math.floor(rng.range(0, 4.4)))
+        : Math.min(2, Math.floor(rng.range(0, 2.4)));
     const spearCount = rng.int(2, 4);
-    const crownRadiusScale = rng.range(0.84, 1.2);
-    const crownTiltYaw = spec.leanAngle + rng.range(-0.95, 0.95);
+    const crownRadiusScale = rng.range(0.78, 1.28);
+    const treeDroopStyle = rng.range(0.82, 1.24);
+    const crownTiltYaw = spec.leanAngle + rng.range(-1.1, 1.1);
     const tradeWindYaw = Math.PI * 1.18;
     for (let f = 0; f < spec.frondCount; f++) {
       const tier = f / Math.max(1, spec.frondCount - 1);
       const isAgedLower = f < agedCount;
       const isYoungSpear = f >= spec.frondCount - spearCount;
-      let yaw = f * goldenAngle + spec.seed * 1.7 + rng.range(-0.65, 0.65);
+      let yaw = f * goldenAngle + spec.seed * 1.7 + rng.range(-0.72, 0.72);
       if (!isAgedLower && !isYoungSpear) {
-        yaw += Math.sin(tradeWindYaw - yaw) * 0.34;
+        yaw += Math.sin(tradeWindYaw - yaw) * 0.38;
       }
-      const asym = 1.0 + 0.32 * Math.cos(yaw - crownTiltYaw);
+      const asym = 1.0 + 0.34 * Math.cos(yaw - crownTiltYaw);
       const frondLen =
         (isYoungSpear
-          ? rng.range(2.7, 3.7) * lerp(0.85, 1.15, (spec.height - 6) / 12)
+          ? rng.range(2.6, 3.8) * lerp(0.82, 1.18, (spec.height - 6) / 12)
           : isAgedLower
-            ? rng.range(3.3, 4.5) * lerp(0.85, 1.15, (spec.height - 6) / 12)
-            : lerp(3.5, 5.7, Math.sin(tier * Math.PI * 0.86)) *
-              lerp(0.84, 1.22, (spec.height - 6) / 12) *
+            ? rng.range(2.8, 3.9) * lerp(0.82, 1.16, (spec.height - 6) / 12)
+            : lerp(3.4, 5.8, Math.sin(tier * Math.PI * 0.86)) *
+              lerp(0.82, 1.24, (spec.height - 6) / 12) *
               asym *
-              rng.range(0.84, 1.18)) * crownRadiusScale;
+              rng.range(0.8, 1.2)) * crownRadiusScale;
       const halfWidth =
         frondLen *
         (isAgedLower
-          ? rng.range(0.24, 0.3)
+          ? rng.range(0.16, 0.21)
           : isYoungSpear
-            ? 0.25
-            : rng.range(0.32, 0.4));
+            ? 0.24
+            : rng.range(0.3, 0.39));
 
-      // Gracefully sweeping fountain-arched fronds across EVERY tier (central plumes curve naturally — ZERO stiff triangles!)
+      // Withered dried fronds droop steeply downward hugging upper trunk (ZERO rigid orange sideways fans!)
       const launchPitch = isAgedLower
-        ? rng.range(-0.22, 0.06)
+        ? rng.range(-0.88, -0.52)
         : isYoungSpear
-          ? rng.range(0.66, 0.96)
+          ? rng.range(0.68, 1.02)
           : tier < 0.36
-            ? lerp(-0.14, 0.22, tier / 0.36) + rng.range(-0.14, 0.14)
-            : lerp(0.22, 0.68, (tier - 0.36) / 0.54) + rng.range(-0.14, 0.14);
+            ? lerp(-0.18, 0.24, tier / 0.36) + rng.range(-0.16, 0.16)
+            : lerp(0.24, 0.7, (tier - 0.36) / 0.54) + rng.range(-0.16, 0.16);
       const droopAmount = isAgedLower
-        ? rng.range(2.4, 3.1)
+        ? rng.range(3.3, 4.3)
         : isYoungSpear
-          ? rng.range(1.55, 2.15)
-          : lerp(3.15, 1.35, Math.pow(tier, 0.85)) * rng.range(0.84, 1.2);
-      const rollTwist = rng.range(-0.72, 0.72);
+          ? rng.range(1.45, 2.2) * treeDroopStyle
+          : lerp(3.2, 1.28, Math.pow(tier, 0.85)) *
+            rng.range(0.8, 1.24) *
+            treeDroopStyle;
+      const rollTwist = rng.range(-0.82, 0.82);
+      const sideCurve = rng.range(-0.42, 0.42);
 
       const fDirX = Math.cos(yaw);
       const fDirZ = Math.sin(yaw);
@@ -555,11 +559,16 @@ export function createCoconutPalms(
           Math.sin(launchPitch) * horiz -
           droopAmount * Math.pow(u, 2.05) * (frondLen * 0.28);
 
+        const lateralBend = sideCurve * u * u * frondLen * 0.22;
         const cx =
-          crownCenter[0] + fDirX * horiz * Math.cos(launchPitch * 0.45);
+          crownCenter[0] +
+          fDirX * horiz * Math.cos(launchPitch * 0.45) +
+          rightX * lateralBend;
         const cy = crownCenter[1] + 0.06 + archY;
         const cz =
-          crownCenter[2] + fDirZ * horiz * Math.cos(launchPitch * 0.45);
+          crownCenter[2] +
+          fDirZ * horiz * Math.cos(launchPitch * 0.45) +
+          rightZ * lateralBend;
 
         const uNext = Math.min(1, u + 0.04);
         const horizNext = uNext * frondLen;
