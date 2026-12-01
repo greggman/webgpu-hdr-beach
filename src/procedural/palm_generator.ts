@@ -257,9 +257,9 @@ export function createCoconutPalms(
   addPalm(6.0, 19.2, 15.6, -2.18, 5.6, 0.64, 32);
   addPalm(1.0, 16.4, 7.6, -1.05, 4.4, 0.56, 26);
 
-  // 3. Natural Diverse Backshore Grove & Feathered Ridge Palms (clothing BOTH left & right ridges!)
+  // 3. Natural Diverse Backshore Grove & Feathered Ridge Palms (clothing BOTH left & right ridges + curving overview far-left bay!)
   const zones: Array<[number, number, number, number, number]> = [
-    [-96, -34, 4, 52, 34], // Clothes left hillside & headland in overview!
+    [-112, -34, 4, 54, 52], // Clothes entire curving left hillside & far-left bay transition in 08-overview!
     [-34, -8, 14, 54, 26], // Deep lush multi-tier backshore behind hero grove
     [-8, 18, 18, 50, 16],
     [22, 96, 3, 46, 42], // Clothes right headland ridge in sunrise with real feathery palms!

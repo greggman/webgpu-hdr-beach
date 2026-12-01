@@ -512,11 +512,11 @@ fn fs_sky_dome(in: VsOut) -> @location(0) vec4<f32> {
   // Focused amber-gold Mie aureole & balanced golden-hour solar disc
   // (keeps 04-golden-hour cleanly in ~16-24 maxLum envelope without washing out upper-left palm silhouettes!)
   let mieCorona =
-    exp(-sunAng * 30.0) * mix(16.0, 15.5, golden) +
-    exp(-sunAng * 11.5) * mix(1.8, 2.7, golden) +
-    exp(-sunAng * 4.8) * mix(0.18, 0.42, golden);
-  let sunTint = mix(vec3<f32>(1.0, 0.94, 0.84), vec3<f32>(1.0, 0.82, 0.58), golden);
-  let sunDiscGain = mix(240.0, 118.0, golden * smoothstep(0.10, 0.26, sunDir.y));
+    exp(-sunAng * 32.0) * mix(16.0, 12.2, golden) +
+    exp(-sunAng * 12.0) * mix(1.8, 2.2, golden) +
+    exp(-sunAng * 5.0) * mix(0.18, 0.34, golden);
+  let sunTint = mix(vec3<f32>(1.0, 0.94, 0.84), vec3<f32>(1.0, 0.80, 0.52), golden);
+  let sunDiscGain = mix(240.0, 74.0, golden * smoothstep(0.09, 0.25, sunDir.y));
   let sunRadiance = sunTrans * sunTint * (sunDiscGain * sunDisc + mieCorona) * sunVis;
   sky += sunRadiance;
 

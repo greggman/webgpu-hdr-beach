@@ -219,21 +219,18 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
   };
 
   // 1. Foreground-right fractured basalt boulders + deeply embedded coastal cobbles framing the botanical bed
-  //    (Shifted slightly left so bright turquoise lagoon opens cleanly behind hero Bird-of-Paradise in 02 & 04!)
-  addBoulder(9.2, 4.4, 1.72, 1.05, 1.38, 0.52);
-  addBoulder(11.1, 5.4, 0.92, 0.52, 0.84, 0.58);
-  addBoulder(8.2, 5.4, 0.78, 0.44, 0.7, 0.66);
+  //    (Shifted cleanly clear of 03-noon bottom border & opening turquoise lagoon behind Bird-of-Paradise in 02 & 04!)
+  addBoulder(8.6, 5.2, 1.65, 1.0, 1.32, 0.56);
+  addBoulder(10.6, 6.0, 0.88, 0.48, 0.8, 0.62);
+  addBoulder(7.9, 6.2, 0.72, 0.38, 0.65, 0.68);
   addBoulder(26.8, 7.6, 2.45, 1.52, 1.95, 0.56);
-  // Natural deeply buried basalt cobbles anchoring hero boulders smoothly into coral sand (ZERO pasted cutout rocks!)
+  // Natural deeply buried basalt cobbles tucked tightly against hero headland boulders (ZERO orphan black dots on open wet sand!)
   const cobbles: Array<[number, number, number]> = [
-    [9.4, 5.1, 0.34],
-    [11.3, 4.9, 0.28],
-    [11.6, 5.5, 0.22],
-    [12.8, 6.2, 0.32],
-    [13.1, 5.5, 0.19],
-    [9.6, 5.3, 0.24],
-    [10.9, 3.7, 0.26],
-    [12.5, 5.4, 0.25],
+    [8.2, 5.5, 0.32],
+    [9.4, 5.6, 0.26],
+    [10.1, 6.2, 0.24],
+    [10.8, 6.3, 0.28],
+    [9.8, 5.2, 0.22],
     [-16.2, -4.6, 0.48],
     [-14.5, -5.2, 0.36],
     [-17.4, -5.4, 0.42],
@@ -246,18 +243,15 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-19.6, -4.8, 0.32],
     [-23.5, -3.2, 0.44],
     [-16.6, -6.5, 0.28],
-    // Hero botanical close-up deeply buried rounded volcanic basalt stones tucked beside fern clump (80% buried — ZERO pasted shards!)
-    [15.46, 10.64, 0.22],
-    [15.78, 10.42, 0.13],
   ];
   for (const [cx, cz, cr] of cobbles) {
     addBoulder(
       cx,
       cz,
       cr * rng.range(1.0, 1.35),
-      cr * rng.range(0.28, 0.42),
+      cr * rng.range(0.24, 0.36),
       cr * rng.range(0.92, 1.26),
-      0.8,
+      0.86,
     );
   }
 

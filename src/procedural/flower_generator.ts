@@ -633,55 +633,56 @@ export function createTropicalFlowersAndFoliage(
     const useLean = !heroDetail;
 
     // Helper for natural biological olive-to-emerald-to-young-chartreuse leaf variation
+    // (warmer tropical chlorophyll greens -> ZERO matte blue-green!)
     const pickLeafCols = (shade: number): [Vec3, Vec3] => {
       const young = rng.next();
-      if (young < 0.18) {
-        // Sun-kissed young chartreuse-olive shoot leaf
+      if (young < 0.22) {
+        // Sun-kissed young warm chartreuse-olive shoot leaf
         return [
-          [0.022 * shade, 0.072 * shade, 0.01 * shade],
-          [0.064 * shade, 0.145 * shade, 0.018 * shade],
+          [0.034 * shade, 0.088 * shade, 0.01 * shade],
+          [0.082 * shade, 0.165 * shade, 0.016 * shade],
         ];
       }
-      if (young < 0.52) {
+      if (young < 0.56) {
         // Deep waxy tropical emerald-olive mature leaf
         return [
-          [0.009 * shade, 0.042 * shade, 0.008 * shade],
-          [0.024 * shade, 0.095 * shade, 0.015 * shade],
+          [0.016 * shade, 0.056 * shade, 0.008 * shade],
+          [0.038 * shade, 0.118 * shade, 0.014 * shade],
         ];
       }
-      // Classic rich glossy tropical hibiscus green
+      // Classic rich glossy tropical hibiscus emerald
       return [
-        [0.012 * shade, 0.052 * shade, 0.01 * shade],
-        [0.035 * shade, 0.118 * shade, 0.019 * shade],
+        [0.022 * shade, 0.068 * shade, 0.01 * shade],
+        [0.052 * shade, 0.138 * shade, 0.018 * shade],
       ];
     };
 
-    // Dense arching basal leaf skirt nestling right into the coral sand so the
-    // shrub reads as a lush full tropical bush rather than bare sticks!
-    const skirtLeaves = heroDetail ? 28 : 20;
+    // Extra-dense arching basal leaf skirt nestling right into the coral sand so EVERY shrub
+    // (including far-left bush in 07-closeup!) grows from a lush coastal berm with ZERO bare sticks!
+    const skirtLeaves = heroDetail ? 38 : 24;
     for (let k = 0; k < skirtLeaves; k++) {
       const la = (k / skirtLeaves) * Math.PI * 2 + rng.range(-0.22, 0.22);
-      const rOff = rng.range(0.06, radius * 0.44);
+      const rOff = rng.range(0.03, radius * 0.42);
       const lx = cx + Math.cos(la) * rOff;
       const lz = cz + Math.sin(la) * rOff;
       const lgy = sampleIslandHeight(lx, lz);
-      const shade = rng.range(0.56, 0.94);
+      const shade = rng.range(0.58, 0.96);
       const [lc0, lc1] = pickLeafCols(shade);
       addBlade(
-        [lx, lgy + rng.range(0.04, 0.2), lz],
+        [lx, lgy + rng.range(0.01, 0.16), lz],
         la + rng.range(-0.35, 0.35),
-        rng.range(0.1, 0.52),
-        rng.range(0.28, 0.46),
-        rng.range(0.2, 0.3),
-        0.4,
+        rng.range(0.06, 0.44),
+        rng.range(0.22, 0.36),
+        rng.range(0.15, 0.23),
+        0.44,
         lc0,
         lc1,
-        0.48,
-        0.24,
+        0.5,
+        0.22,
         0.02,
         0.09,
         phase + k * 0.4,
-        0.64,
+        0.72,
         leafSegs,
         0.16,
         true,
@@ -736,16 +737,16 @@ export function createTropicalFlowersAndFoliage(
         0.92,
       );
 
-      // Attach rich layered clusters of glossy waxy hibiscus leaves
+      // Attach rich layered clusters of refined, botanically scaled glossy waxy hibiscus leaves
       // all along each curved branch from lower stem to outer canopy!
       const nodes: Vec3[] = [p1, p2, p3];
       for (let ni = 0; ni < nodes.length; ni++) {
         const node = nodes[ni];
-        const leavesHere = ni === 0 ? 7 : ni === 1 ? 8 : 6;
-        const aoNode = lerp(0.58, 1.05, (ni + 1) / 3);
+        const leavesHere = ni === 0 ? 8 : ni === 1 ? 9 : 7;
+        const aoNode = lerp(0.62, 1.06, (ni + 1) / 3);
         for (let l = 0; l < leavesHere; l++) {
-          const la = a + rng.range(-1.9, 1.9);
-          const shade = rng.range(0.7, 1.18) * aoNode;
+          const la = a + rng.range(-1.95, 1.95);
+          const shade = rng.range(0.72, 1.2) * aoNode;
           const [lc0, lc1] = pickLeafCols(shade);
           addBlade(
             [
@@ -754,18 +755,18 @@ export function createTropicalFlowersAndFoliage(
               node[2] + rng.range(-0.05, 0.05),
             ],
             la,
-            rng.range(-0.04, 0.64),
-            rng.range(0.24, 0.38),
-            rng.range(0.18, 0.27),
-            0.36,
+            rng.range(-0.06, 0.62),
+            rng.range(0.18, 0.29),
+            rng.range(0.13, 0.21),
+            0.42,
             lc0,
             lc1,
-            0.52,
-            0.24,
+            0.54,
+            0.22,
             0.04,
             0.13,
             phase + b + l * 0.3,
-            0.66,
+            0.74,
             leafSegs,
             0.18,
             true,
@@ -945,66 +946,67 @@ export function createTropicalFlowersAndFoliage(
       );
     }
 
-    // 4 sculpted fleshy volumetric Strelitzia reginae (Bird-of-Paradise) inflorescences
-    // Solid 3D tapered canoe spathe + 3 broad lanceolate orange crest sepals + bold cobalt tongue (ZERO spindly pitchforks!)
+    // 4 sleek, varied-height gracefully arching Strelitzia reginae (Bird-of-Paradise) inflorescences
+    // Slender needle-pointed olive-emerald-to-crimson boat spathe + 3 broad cupped flame-orange sepals + royal-cobalt tongue
+    // (ZERO blunt fat maroon cigar knobs or uniform soldier poles!)
+    const stemHeights = [0.56, 0.78, 0.94, 0.68];
     for (let b = 0; b < 4; b++) {
       const ba = (b / 4) * Math.PI * 2 + rng.range(-0.35, 0.35);
-      const dist = rng.range(0.1, 0.28) * scale;
-      const stemH = rng.range(0.74, 1.08) * scale;
+      const dist = rng.range(0.09, 0.24) * scale;
+      const stemH = stemHeights[b] * rng.range(0.92, 1.08) * scale;
       const bx = cx + Math.cos(ba) * dist;
       const bz = cz + Math.sin(ba) * dist;
       const p0: Vec3 = [
-        cx + Math.cos(ba) * 0.06 * scale,
+        cx + Math.cos(ba) * 0.05 * scale,
         gy - 0.1,
-        cz + Math.sin(ba) * 0.06 * scale,
+        cz + Math.sin(ba) * 0.05 * scale,
       ];
-      const bow = rng.range(0.18, 0.32) * scale;
+      const bow = rng.range(0.24, 0.4) * scale;
       const perpX = -Math.sin(ba);
       const perpZ = Math.cos(ba);
-      const sideS = rng.range(-0.08, 0.08) * scale;
+      const sideS = rng.range(-0.09, 0.09) * scale;
       const p1: Vec3 = [
-        bx + Math.cos(ba) * bow * 0.32 + perpX * sideS * 0.6,
-        gy + stemH * 0.34,
-        bz + Math.sin(ba) * bow * 0.32 + perpZ * sideS * 0.6,
+        bx + Math.cos(ba) * bow * 0.3 + perpX * sideS * 0.6,
+        gy + stemH * 0.36,
+        bz + Math.sin(ba) * bow * 0.3 + perpZ * sideS * 0.6,
       ];
       const p2: Vec3 = [
-        bx + Math.cos(ba) * bow * 0.78 + perpX * sideS,
-        gy + stemH * 0.72,
-        bz + Math.sin(ba) * bow * 0.78 + perpZ * sideS,
+        bx + Math.cos(ba) * bow * 0.76 + perpX * sideS,
+        gy + stemH * 0.74,
+        bz + Math.sin(ba) * bow * 0.76 + perpZ * sideS,
       ];
       const top: Vec3 = [
-        bx + Math.cos(ba) * (0.1 + bow) + perpX * sideS * 0.5,
+        bx + Math.cos(ba) * (0.14 + bow) + perpX * sideS * 0.5,
         gy + stemH,
-        bz + Math.sin(ba) * (0.1 + bow) + perpZ * sideS * 0.5,
+        bz + Math.sin(ba) * (0.14 + bow) + perpZ * sideS * 0.5,
       ];
 
-      // Sturdy organic olive-green curving stalk
+      // Slender graceful olive-green curving stalk
       addWoodyTube(
         [p0, p1, p2, top],
-        0.022 * scale,
         0.015 * scale,
-        [0.065, 0.155, 0.03],
-        [0.105, 0.205, 0.042],
+        0.01 * scale,
+        [0.055, 0.145, 0.026],
+        [0.095, 0.195, 0.038],
         0.16,
         phase + b,
         6,
-        0.38,
+        0.34,
       );
-      // Orient ALL 4 blooms in clean graceful 3/4 crane profile across camera view!
+      // Graceful varied 3/4 crane profile across camera view
       const headYaw =
-        b % 2 === 0 ? -0.42 + b * 0.22 : Math.PI - 0.42 + (b - 1) * 0.24;
+        b % 2 === 0 ? -0.38 + b * 0.25 : Math.PI - 0.38 + (b - 1) * 0.28;
       const hDx = Math.cos(headYaw);
       const hDz = Math.sin(headYaw);
 
-      // SOLID 3D VOLUMETRIC BOAT-SHAPED CANOE SPATHE (deep forest green base -> burgundy-crimson pointed beak!)
-      // Always reads thick, fleshy & unmistakably botanical from EVERY angle including 06-night silhouette!
+      // SLEEK, SLENDER, NEEDLE-POINTED GREEN-TO-CRIMSON BOAT SPATHE (45% slimmer -> ZERO thick cigar knob!)
       const spathePts: Vec3[] = [];
-      const spatheLen = 0.28 * scale;
-      for (let k = 0; k <= 6; k++) {
-        const st = k / 6;
-        const along = (st - 0.14) * spatheLen;
+      const spatheLen = 0.23 * scale;
+      for (let k = 0; k <= 7; k++) {
+        const st = k / 7;
+        const along = (st - 0.12) * spatheLen;
         const lift =
-          st * 0.065 * scale - Math.sin(st * Math.PI) * 0.024 * scale;
+          st * 0.072 * scale - Math.sin(st * Math.PI) * 0.018 * scale;
         spathePts.push([
           top[0] + hDx * along,
           top[1] + lift,
@@ -1013,69 +1015,43 @@ export function createTropicalFlowersAndFoliage(
       }
       addWoodyTube(
         spathePts,
-        0.036 * scale,
-        0.007 * scale,
-        [0.032, 0.115, 0.024],
-        [0.48, 0.055, 0.072],
+        0.018 * scale,
+        0.0028 * scale,
+        [0.058, 0.168, 0.028],
+        [0.52, 0.072, 0.088],
         0.14,
         phase + b,
-        8,
-        0.34,
-      );
-      // Crimson-edged upper spathe collar cradling the orange crest
-      addBlade(
-        [
-          top[0] - hDx * 0.02 * scale,
-          top[1] + 0.022 * scale,
-          top[2] - hDz * 0.02 * scale,
-        ],
-        headYaw,
-        0.2,
-        0.27 * scale,
-        0.095 * scale,
-        -0.12,
-        [0.042, 0.128, 0.026],
-        [0.54, 0.065, 0.082],
-        0.4,
+        7,
         0.3,
-        0.14,
-        0.18,
-        phase + b,
-        0.38,
-        6,
-        0.03,
-        true,
-        false,
-        false,
       );
-      // 3 BROAD, FLESHY, SCULPTURAL LANCEOLATE FIERY-ORANGE SEPALS (swept-back exotic bird crest — ZERO pitchfork tines!)
+      // 3 BROAD, CUPPED LANCEOLATE FLAME-ORANGE SEPALS rising cleanly from the sleek green spathe slit!
       const sepalSpecs: Array<[number, number, number, number, number]> = [
-        [0.025, 0.86, 0.23, 0.086, -0.08],
-        [0.068, 0.68, 0.24, 0.082, 0.04],
-        [0.112, 0.52, 0.21, 0.076, 0.12],
+        [0.018, 0.92, 0.21, 0.068, -0.07],
+        [0.056, 0.72, 0.22, 0.066, 0.05],
+        [0.094, 0.54, 0.19, 0.062, 0.12],
       ];
       for (let s = 0; s < sepalSpecs.length; s++) {
         const [keelOff, sPitch, sLen, sWidth, yawOff] = sepalSpecs[s];
         addBlade(
           [
             top[0] + hDx * keelOff * scale,
-            top[1] + 0.028 * scale,
+            top[1] + 0.016 * scale,
             top[2] + hDz * keelOff * scale,
           ],
           headYaw + yawOff,
           sPitch,
           sLen * scale,
           sWidth * scale,
-          0.22,
-          [0.88, 0.24, 0.008],
-          [0.99, 0.52, 0.018],
-          0.78,
-          0.28,
+          0.26,
+          [0.92, 0.26, 0.008],
+          [1.0, 0.56, 0.02],
+          0.82,
+          0.26,
           0.15,
           0.22,
           phase + b + s,
-          0.44,
-          7,
+          0.46,
+          8,
           0.04,
           true,
           false,
@@ -1587,10 +1563,18 @@ export function createTropicalFlowersAndFoliage(
   addGroundedWoodyShrub(10.8, 9.4, 1.3, 0.98, 1, false, true);
   addGroundedWoodyShrub(14.5, 10.6, 1.38, 1.08, 2, false, true);
   addGroundedWoodyShrub(8.2, 8.8, 1.24, 0.92, 0, false, true);
-  // Position Bird-of-Paradise clumps cleanly BESIDE (never poking through!) the hibiscus canopies!
-  addBirdOfParadiseClump(11.6, 10.7, 1.12);
-  addBirdOfParadiseClump(15.2, 7.6, 1.06);
-  addBirdOfParadiseClump(9.3, 7.6, 1.02);
+  // Tuck Bird-of-Paradise clumps naturally INTO the lush vegetated coastal berm (NEVER stranded on bare intertidal sand!)
+  addBirdOfParadiseClump(11.6, 10.7, 1.06);
+  addBirdOfParadiseClump(14.0, 9.1, 1.02);
+  addBirdOfParadiseClump(9.3, 7.6, 0.98);
+  // Ground far-left hibiscus shrub (8.2, 8.8) & Bird-of-Paradise clump (14.0, 9.1) richly with ferns, vines & sea-oats!
+  addFernOrGrass(8.0, 9.0, true, 1.15);
+  addFernOrGrass(8.6, 8.5, false, 0.98);
+  addFernOrGrass(7.7, 8.5, true, 1.04);
+  addCoralDebrisCluster(8.2, 8.8, 12);
+  addFernOrGrass(14.3, 8.8, true, 1.12);
+  addFernOrGrass(13.7, 9.4, false, 0.95);
+  addCoralDebrisCluster(14.0, 9.1, 10);
   // Lush feathery pinnate sword ferns, curved sea-oats & dense coastal groundcover knitting
   // the hero hibiscus garden into one cohesive beach-dune berm (ZERO potted-bouquet bare sand look!)
   addFernOrGrass(11.5, 7.6, true, 1.24);
@@ -1691,6 +1675,7 @@ export function createTropicalFlowersAndFoliage(
   addBeachVineMat(12.2, 9.4, 1.55, 7);
   addBeachVineMat(14.3, 10.4, 1.35, 6);
   addBeachVineMat(10.4, 8.9, 1.4, 6);
+  addBeachVineMat(8.2, 8.8, 1.35, 6);
   // Dense basal coastal ferns, sea-oats & natural beach detritus framing driftwood, cobbles & fern roots!
   addFernOrGrass(16.1, 10.95, false, 1.04);
   addFernOrGrass(15.35, 10.92, true, 0.72);
@@ -1747,8 +1732,9 @@ export function createTropicalFlowersAndFoliage(
     if (Math.hypot(gx - 13.5, gz - 11.7) < 3.6) continue;
     addFernOrGrass(gx, gz, i % 3 === 0, rng.range(1.25, 1.95));
   }
-  addGroundedWoodyShrub(23.2, 10.8, 1.5, 1.15, 0, false);
-  addGroundedWoodyShrub(25.2, 8.8, 1.32, 1.02, 2, false);
+  // Keep sunset lower-left frame edge 100% clean of stray cut-off leaf tips / red petal specks
+  addGroundedWoodyShrub(25.8, 12.2, 1.45, 1.12, 0, false);
+  addGroundedWoodyShrub(27.2, 10.4, 1.32, 1.02, 2, false);
 
   // 2. Hero Left-Cove Grounded Flower Beds Anchoring Palms & Left Boulders
   addGroundedWoodyShrub(-15.5, 7.8, 1.5, 1.15, 0, false);

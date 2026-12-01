@@ -369,19 +369,20 @@ fn cs_bake_rock_pbr(@builtin(global_invocation_id) id: vec3<u32>) {
     tileFbm2D(uv + vec2<f32>(0.1, 0.3), 4.0, 4),
     tileFbm2D(uv + vec2<f32>(0.7, 0.2), 4.0, 4)
   ) * 0.14;
-  // Sharp angular fractured volcanic basalt plates + stepped strata crevices + vesicular micro-pitting!
-  let vorBlock = tileVoronoi2D(uv + warp * 0.72, 5.0);
-  let vorSub = tileVoronoi2D(uv - warp * 0.45 + vec2<f32>(0.31, 0.17), 11.0);
-  let vorCrack = smoothstep(0.012, 0.11, vorBlock.y);
-  let subCrack = smoothstep(0.015, 0.12, vorSub.y);
-  let bevelStep = clamp(vorBlock.x * 1.15, 0.0, 1.0);
-  let ridged0 = tileRidged2D(uv + warp, 5.0, 4);
-  let ridged1 = tileRidged2D(vec2<f32>(uv.x * 2.0, uv.y * 0.5) - warp * 0.4, 8.0, 4);
-  let microPit = tileFbm2D(uv, 44.0, 4);
-  let fissure = clamp(vorCrack * 0.58 + subCrack * 0.28 + smoothstep(0.06, 0.36, ridged0) * 0.22, 0.0, 1.0);
+  // Anisotropic stratified volcanic basalt flow ledges + irregular warped cleavage seams + porous vesicular pitting
+  // (100% ELIMINATES uniform isotropic cracked-mud Voronoi tiles on elevated 08-overview boulders!)
+  let anisoUv = vec2<f32>(uv.x, uv.y * 2.0);
+  let vorBlock = tileVoronoi2D(uv + warp * 0.95, 4.0);
+  let vorCrack = smoothstep(0.015, 0.14, vorBlock.y);
+  let ridgedFlow = tileRidged2D(anisoUv + warp * vec2<f32>(0.85, 1.35), 5.0, 4);
+  let ridgedStrata = tileRidged2D(vec2<f32>(uv.x * 2.0, uv.y * 4.0) - warp * 0.55, 6.0, 4);
+  let ridgedCross = tileRidged2D(vec2<f32>(uv.x * 3.0, uv.y) + warp * 0.70, 8.0, 4);
+  let microPit = tileFbm2D(uv, 48.0, 4);
+  let fineGrain = tileFbm2D(uv + vec2<f32>(0.23, 0.77), 96.0, 3);
+  let fissure = clamp(vorCrack * 0.26 + smoothstep(0.08, 0.44, ridgedFlow) * 0.44 + smoothstep(0.10, 0.48, ridgedStrata) * 0.30, 0.0, 1.0);
 
-  let height = clamp(vorCrack * 0.34 + subCrack * 0.18 + ridged0 * 0.22 + (1.0 - bevelStep) * 0.12 + ridged1 * 0.08 + microPit * 0.06, 0.0, 1.0);
-  let rough = clamp(0.74 + 0.18 * (1.0 - vorCrack) + 0.10 * (1.0 - microPit), 0.56, 0.98);
+  let height = clamp(ridgedFlow * 0.34 + ridgedStrata * 0.24 + ridgedCross * 0.14 + vorCrack * 0.14 + microPit * 0.09 + fineGrain * 0.05, 0.0, 1.0);
+  let rough = clamp(0.76 + 0.14 * (1.0 - fissure) + 0.10 * (1.0 - microPit), 0.58, 0.98);
   let moss = smoothstep(0.38, 0.78, tileFbm2D(uv + vec2<f32>(0.4, 0.8), 6.0, 4));
   textureStore(outU8A, vec2<i32>(id.xy), vec4<f32>(height, fissure, rough, moss));
 }
@@ -477,20 +478,19 @@ fn cs_bake_palm_frond(@builtin(global_invocation_id) id: vec3<u32>) {
     smoothstep(0.03, 0.20, u) *
     pow(clamp(1.0 - max(0.0, (u - 0.28) / 0.72), 0.0, 1.0), 0.50);
 
-  // Lush full overlapping coconut palm leaflets (32 rich feathered pairs -> ZERO sparse starfish look in overview!)
-  let baseSweep = absV * mix(0.14, 0.30, u) + absV * absV * 0.15;
-  let approxIdx = floor((u - baseSweep) * 32.0);
-  let rndPre = hash22(vec2<f32>(approxIdx, side * 7.3 + 3.1));
-  let sweep = baseSweep + (rndPre.x - 0.5) * 0.044 * absV;
-  let leafCoord = (u - sweep) * 32.0 + select(0.0, 0.42, side < 0.0);
+  // Lush full overlapping coconut palm leaflets (smooth continuous sweep eliminates nested-V chevron artifacts at frond tips!)
+  let baseSweep = absV * mix(0.12, 0.24, u) + absV * absV * 0.09;
+  let sweep = baseSweep + sin(u * 16.0 + side * 1.7) * 0.008 * absV;
+  let leafCoord = (u - sweep) * 30.0 + select(0.0, 0.44, side < 0.0);
   let leafIdx = floor(leafCoord);
   let leafLocal = fract(leafCoord) - 0.5;
 
   let rnd = hash22(vec2<f32>(leafIdx, side * 7.3 + 3.1));
   let rnd2 = hash22(vec2<f32>(leafIdx * 1.9 + 5.0, side * 3.7 - 1.4));
   // Organic irregular wind-swept leaflet lengths, occasional wind-broken tips & natural split gaps (breaks uniform comb ribbons!)
-  let windTipTear = select(1.0, 0.62 + 0.24 * rnd2.x, rnd2.y < 0.22);
-  let leafMaxV = envelope * (0.68 + 0.40 * rnd.x) * windTipTear;
+  let windTipTear = select(1.0, 0.64 + 0.24 * rnd2.x, rnd2.y < 0.22);
+  let tipSmooth = 1.0 - smoothstep(0.86, 0.99, u);
+  let leafMaxV = envelope * (0.68 + 0.38 * rnd.x) * windTipTear * (0.25 + 0.75 * tipSmooth);
   // Natural wind-split leaflet gaps break mechanical comb silhouettes!
   let missingGap = smoothstep(0.08, 0.14, rnd.y);
 
