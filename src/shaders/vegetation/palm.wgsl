@@ -150,11 +150,12 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
   let matType = in.params.z;
   let cVar = in.params.w;
 
-  // Rugged sun-bleached silver-tan to weathered brown ringed coconut bark (clearly legible in 08-overview, NEVER crushed charcoal!)
-  let barkDark = mix(vec3<f32>(0.175, 0.152, 0.128), vec3<f32>(0.225, 0.195, 0.165), cVar);
-  let barkLight = mix(vec3<f32>(0.42, 0.375, 0.32), vec3<f32>(0.54, 0.485, 0.42), cVar);
-  var albedo = mix(barkDark, barkLight, barkSample.b * 0.58 + barkSample.a * 0.42);
-  var roughness = 0.92 - barkSample.b * 0.10;
+  // Organic weathered warm taupe-brown to sun-bleached coastal palm bark (softer bark rings, ZERO harsh grey zebra stripes!)
+  let barkDark = mix(vec3<f32>(0.165, 0.138, 0.112), vec3<f32>(0.22, 0.185, 0.15), cVar);
+  let barkLight = mix(vec3<f32>(0.34, 0.295, 0.245), vec3<f32>(0.44, 0.39, 0.335), cVar);
+  let weatherTone = barkSample.b * 0.44 + barkSample.a * 0.56;
+  var albedo = mix(barkDark, barkLight, weatherTone);
+  var roughness = 0.93 - barkSample.b * 0.08;
   var rootAo = 1.0;
 
   if (matType > 1.5) {
@@ -165,19 +166,21 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
     roughness = 0.26;
   } else if (matType > 0.75) {
     // Chunky fibrous dark brown crownshaft heart beneath fronds
-    albedo = vec3<f32>(0.078, 0.048, 0.022) * (0.68 + 0.40 * barkSample.b);
+    albedo = vec3<f32>(0.072, 0.044, 0.020) * (0.68 + 0.40 * barkSample.b);
     roughness = 0.94;
   } else {
-    // Organic weathered mossy/earthy root-bole transition grounding trunk cleanly into sand/humus!
+    // Warm earthy weathered fibrous root-bole & subtle coastal moss grounding trunk firmly into sand!
     let baseFactor = clamp(matType / 0.5, 0.0, 1.0);
-    let mossBase = (1.0 - smoothstep(0.0, 0.55, baseFactor)) * smoothstep(0.32, 0.76, barkSample.a);
-    albedo = mix(albedo, vec3<f32>(0.16, 0.18, 0.11), mossBase * 0.45);
-    rootAo = mix(0.58, 1.0, smoothstep(0.0, 0.65, baseFactor));
+    let boleRoot = 1.0 - smoothstep(0.0, 0.62, baseFactor);
+    albedo = mix(albedo, vec3<f32>(0.145, 0.118, 0.088), boleRoot * 0.58);
+    let mossBase = boleRoot * smoothstep(0.38, 0.78, barkSample.a);
+    albedo = mix(albedo, vec3<f32>(0.12, 0.145, 0.082), mossBase * 0.38);
+    rootAo = mix(0.54, 1.0, smoothstep(0.0, 0.72, baseFactor));
   }
 
-  let bumpX = (barkSample.r * 2.0 - 1.0) * 0.48;
-  let bumpY = (barkSample.g * 2.0 - 1.0) * 0.62;
-  let N = normalize(baseN + vec3<f32>(bumpX, bumpY * 0.55, bumpY));
+  let bumpX = (barkSample.r * 2.0 - 1.0) * 0.36;
+  let bumpY = (barkSample.g * 2.0 - 1.0) * 0.42;
+  let N = normalize(baseN + vec3<f32>(bumpX, bumpY * 0.45, bumpY));
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
@@ -198,12 +201,13 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
     direct += (albedo / PI) * frame.moonColorNight.rgb * moonInt * ndl * shadow * 0.65;
   }
 
-  // Balanced sky + warm sunlit coral-sand bounce lifts shaded palm trunks in 08-overview to natural fibrous silver-tan
-  // while keeping backlit sunrise/sunset trunks cleanly sculpted silhouettes (ZERO pale fogged sticks in 01-sunrise!)
+  // Balanced sky + warm sunlit coral-sand bounce lifts shaded palm trunks in 08-overview to natural warm taupe
+  // while deep twilight grove shadow keeps far-right 01-sunrise background trunks darkly grounded (ZERO pale cylinders!)
   let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, 2.2);
   let skyH = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.15, N.z))), 0.0).rgb, 2.2);
   let skyIrrad = mix(skyH, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let goldenSil = mix(1.0, 0.26, frame.exposureParams.y);
+  let groveShadowDamp = mix(1.0, 0.45, smoothstep(18.0, 48.0, camDist) * frame.exposureParams.y);
+  let goldenSil = mix(1.0, 0.18, frame.exposureParams.y) * groveShadowDamp;
   let sandBounce = vec3<f32>(0.44, 0.39, 0.31) * (sunInt * 0.072 + 0.006) * (0.45 + 0.55 * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0)) * goldenSil * (1.0 - night);
   let ao = (0.62 + 0.38 * barkSample.b) * rootAo;
   var color = direct + albedo * (skyIrrad * 0.34 * goldenSil + sandBounce) * ao;
@@ -212,7 +216,7 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
   let hazeRaw = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
   let hazeSky = clampPeak(hazeRaw, 1.45);
-  let fog = clamp(1.0 - exp(-max(0.0, camDist - 42.0) * 0.00044), 0.0, 0.80);
+  let fog = clamp(1.0 - exp(-max(0.0, camDist - 55.0) * 0.00038), 0.0, 0.78);
   color = mix(color, hazeSky, fog);
 
   if (in.clipPlane < 0.0) {
@@ -237,25 +241,28 @@ fn fs_palm_frond(
   let tn = (normSss.xy * 2.0 - 1.0) * 0.36;
   let N = normalize(baseN + vec3<f32>(tn.x, tn.y * 0.35, tn.y));
 
-  // Wide organic botanical crown variety across trees (deep dark pine-emerald elders, lush mid-emerald,
-  // sunlit warm golden-olive palms, bright chartreuse spears, & weathered golden-brown dead fronds!)
-  let isDry = smoothstep(0.84, 0.90, in.params.w);
-  let isSpear = smoothstep(0.70, 0.78, in.params.w) * (1.0 - isDry);
-  let treeHue = clamp(in.params.w / 0.68, 0.0, 1.0);
-  let deepElder = vec3<f32>(0.14, 0.44, 0.20);
-  let midEmerald = vec3<f32>(0.42, 0.68, 0.20);
-  let warmSunOlive = vec3<f32>(0.84, 0.88, 0.24);
+  // Wide organic botanical crown variety across trees (deep pine-emerald elders, lush mid-emerald,
+  // sunlit warm olive palms, bright chartreuse spears, yellowing golden-straw & weathered tan-brown lower fronds!)
+  let isDry = smoothstep(0.86, 0.90, in.params.w);
+  let isYellowing = smoothstep(0.78, 0.80, in.params.w) * (1.0 - isDry);
+  let isSpear = smoothstep(0.69, 0.72, in.params.w) * (1.0 - smoothstep(0.77, 0.79, in.params.w));
+  let treeHue = clamp(in.params.w / 0.66, 0.0, 1.0);
+  let deepElder = vec3<f32>(0.14, 0.44, 0.18);
+  let midEmerald = vec3<f32>(0.42, 0.68, 0.18);
+  let warmSunOlive = vec3<f32>(0.88, 0.90, 0.22);
   let baseGreen = select(
     mix(deepElder, midEmerald, treeHue * 2.0),
     mix(midEmerald, warmSunOlive, (treeHue - 0.5) * 2.0),
     treeHue > 0.5
   );
-  let spearCol = vec3<f32>(0.90, 1.12, 0.28);
+  let spearCol = vec3<f32>(0.90, 1.12, 0.26);
+  let yellowCol = vec3<f32>(0.24, 0.21, 0.048) * (0.78 + 0.44 * albedoAlpha.g * 3.0);
   let greenTint = mix(baseGreen, spearCol, isSpear * 0.70);
-  let dryCol = vec3<f32>(0.34, 0.24, 0.115) * (0.72 + 0.48 * albedoAlpha.g * 3.0);
-  let albedo = mix(albedoAlpha.rgb * greenTint, dryCol, isDry);
-  let sssThickness = normSss.b * (1.0 - isDry * 0.72);
-  let roughness = mix(clamp(normSss.a * 0.80, 0.24, 0.42), 0.86, isDry);
+  let dryCol = vec3<f32>(0.30, 0.20, 0.088) * (0.72 + 0.48 * albedoAlpha.g * 3.0);
+  var albedo = mix(albedoAlpha.rgb * greenTint, yellowCol, isYellowing * 0.82);
+  albedo = mix(albedo, dryCol, isDry);
+  let sssThickness = normSss.b * (1.0 - isDry * 0.72 - isYellowing * 0.22);
+  let roughness = mix(clamp(normSss.a * 0.80, 0.24, 0.42), 0.86, max(isDry, isYellowing * 0.45));
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);

@@ -239,28 +239,28 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
   }
 
   // Low jagged volcanic sea-stack reef islet (craggy twin spires, ZERO smooth turtle-shell dome!)
-  let stackDx = (x - 118.0) / 30.0;
-  let stackDz = (z + 245.0) / 24.0;
+  let stackDx = (x - 118.0) / 28.0;
+  let stackDz = (z + 245.0) / 22.0;
   let stackR2 = stackDx * stackDx + stackDz * stackDz;
-  if (stackR2 < 4.5) {
-    let stackEnv = exp(-stackR2 * 1.45) * (1.0 - smoothstep(1.5, 4.5, stackR2));
-    let spireProfile = pow(max(0.0, stackEnv), 1.65);
-    let twinRidge = 0.58 + 0.42 * abs(sin(stackDx * 2.4 + stackDz * 1.8 + 0.5));
-    let stackCrag = 0.46 + 0.72 * ridgedFbm2D(vec2<f32>(x * 0.048 + 1.3, z * 0.048 - 0.8), 4);
-    h += 24.0 * spireProfile * stackCrag * twinRidge;
+  if (stackR2 < 4.2) {
+    let stackEnv = exp(-stackR2 * 1.55) * (1.0 - smoothstep(1.4, 4.2, stackR2));
+    let spireProfile = pow(max(0.0, stackEnv), 1.75);
+    let twinRidge = 0.56 + 0.44 * abs(sin(stackDx * 2.6 + stackDz * 1.9 + 0.5));
+    let stackCrag = 0.44 + 0.74 * ridgedFbm2D(vec2<f32>(x * 0.052 + 1.3, z * 0.052 - 0.8), 4);
+    h += 21.0 * spireProfile * stackCrag * twinRidge;
   }
 
   let coveMask = smoothstep(95.0, 225.0, length(vec2<f32>(x, z)));
   let coastWarp = fbm2D(vec2<f32>(x * 0.0085 + 1.3, z * 0.0085 - 2.4), 3) * 3.8;
   let farHeadlandWave = 0.5 + 0.5 * sin(x * 0.0155 + coastWarp) * cos(x * 0.0068 - 0.6);
   let farSpurNoise = ridgedFbm2D(vec2<f32>(x * 0.018 + 2.1, z * 0.018 - 1.3), 4);
-  let farSpurCrag = ridgedFbm2D(vec2<f32>(x * 0.046 - 1.4, z * 0.046 + 2.7), 3);
+  let farSpurCrag = ridgedFbm2D(vec2<f32>(x * 0.048 - 1.4, z * 0.048 + 2.7), 3);
   let farSpurs =
-    (1.0 - smoothstep(-215.0, -105.0, z - (farHeadlandWave - 0.5) * 115.0)) *
-    smoothstep(-520.0, -340.0, z) *
+    (1.0 - smoothstep(-258.0, -142.0, z - (farHeadlandWave - 0.5) * 96.0)) *
+    smoothstep(-530.0, -350.0, z) *
     (0.32 + 0.68 * farHeadlandWave) *
-    36.0 *
-    (0.38 + 0.52 * farSpurNoise + 0.24 * farSpurCrag);
+    38.0 *
+    (0.30 + 0.48 * farSpurNoise + 0.36 * farSpurCrag);
   let foothillZ = (z + 390.0 - sin(x * 0.0075 + 0.9) * 65.0) / 105.0;
   let foothillEnv = exp(-(foothillZ * foothillZ * 1.15));
   var foothillRange = 0.0;
@@ -282,8 +282,8 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
 
   let pHero = volcanoMassif(x, z, -305.0, -600.0, 290.0, 205.0, 305.0, 0.28, true);
   let pWest = volcanoMassif(x, z, -625.0, -520.0, 315.0, 225.0, 198.0, -0.22, false);
-  let pEast = volcanoMassif(x, z, 30.0, -765.0, 325.0, 215.0, 224.0, -0.35, false);
-  let pFarRight = volcanoMassif(x, z, 415.0, -815.0, 310.0, 215.0, 168.0, 0.18, false);
+  let pEast = volcanoMassif(x, z, 30.0, -765.0, 310.0, 200.0, 242.0, -0.35, true);
+  let pFarRight = volcanoMassif(x, z, 415.0, -815.0, 300.0, 205.0, 184.0, 0.18, true);
   let pRear = volcanoMassif(x, z, -240.0, 225.0, 185.0, 92.0, 74.0, 0.05, false);
   let peaks = max(max(max(calderaSaddle, foothillRange), max(pHero, pWest)), max(max(pEast, pFarRight), pRear)) * coveMask;
   h += peaks + farSpurs * coveMask;
@@ -418,18 +418,19 @@ fn cs_bake_foam(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Rugged Ring-Scarred Coconut Palm Bark (tactile horizontal leaf scars + vertical bark fibers!)
+// 5. Rugged Organic Weathered Coconut Palm Bark (irregular warped leaf scars + vertical bark fibers -> ZERO zebra stripes!)
 // ---------------------------------------------------------------------------
 fn barkHeight(uv: vec2<f32>) -> f32 {
-  let warp = tileFbm2D(uv, 4.0, 3) * 0.095;
-  let freqMod = sin(uv.y * 6.2831853 * 3.0) * 0.36 + sin(uv.y * 6.2831853 * 7.0) * 0.14;
-  let ringPhase = fract(uv.y * 16.0 + freqMod + warp * 4.2);
-  // Tactile stepped horizontal coconut palm leaf-scar ridges with recessed dark shadow grooves!
-  let ringScar = smoothstep(0.0, 0.20, ringPhase) * (1.0 - smoothstep(0.28, 0.92, ringPhase));
+  let warp = tileFbm2D(uv, 4.0, 3) * 0.145 + tileFbm2D(uv + vec2<f32>(0.53, 0.19), 9.0, 3) * 0.055;
+  let freqMod = sin(uv.y * 6.2831853 * 2.0) * 0.42 + sin(uv.y * 6.2831853 * 5.0 + 1.1) * 0.24;
+  let ringPhase = fract(uv.y * 13.0 + freqMod + warp * 6.8);
+  // Subtle irregular weathered leaf-scar indentations (natural organic palm bark, NOT regular zebra rings!)
+  let ringBreak = 0.45 + 0.55 * tileFbm2D(uv + vec2<f32>(0.17, 0.83), 6.0, 3);
+  let ringScar = smoothstep(0.0, 0.24, ringPhase) * (1.0 - smoothstep(0.32, 0.88, ringPhase)) * ringBreak;
   let vertCracks = tileRidged2D(vec2<f32>(uv.x * 5.0, uv.y * 0.5), 14.0, 4);
   let patchWeather = tileFbm2D(uv + vec2<f32>(0.37, 0.61), 8.0, 4);
   let fine = tileFbm2D(uv, 44.0, 3);
-  return clamp(ringScar * 0.44 + vertCracks * 0.28 + patchWeather * 0.16 + fine * 0.12, 0.0, 1.0);
+  return clamp(ringScar * 0.22 + vertCracks * 0.36 + patchWeather * 0.26 + fine * 0.16, 0.0, 1.0);
 }
 
 @compute @workgroup_size(8, 8, 1)

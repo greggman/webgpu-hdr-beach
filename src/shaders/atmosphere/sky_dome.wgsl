@@ -228,42 +228,44 @@ fn sampleCloudDensity(pos: vec3<f32>, heightFrac: f32, cheap: bool) -> f32 {
   let wind = frame.windParams.xy * frame.cameraPosTime.w * 14.0;
   let p = vec3<f32>(pos.x + wind.x, pos.y, pos.z + wind.y);
 
-  // Majestic cohesive trade-wind cumulus banks (~30 km tile) framing the bay skyline organically
-  // (avoids isolated small overhead round bubble puffs while wispy cirrus graces the upper sky!)
+  // Majestic asymmetric trade-wind cumulus banks (~30 km tile) with mesoscale sky-break modulation
+  // (breaks up uniform edge-to-edge horizon cloud walls into towering clusters & open cobalt breaks!)
   let weatherUv = fract(p.xz * 0.000028 + vec2<f32>(0.50, 0.50));
   let weather = textureSampleLevel(weatherTex, repeatSampler, weatherUv, 0.0);
-  // Suppress tiny isolated cotton-ball crumbs while preserving grand cohesive cumulus banks!
-  let coverage = smoothstep(0.08, 0.86, weather.r);
-  let cloudType = weather.g;
+  let asymBank = 0.5 + 0.5 * sin(p.x * 0.000062 - p.z * 0.000028 + 0.45);
+  let rawCov = smoothstep(0.08, 0.86, weather.r);
+  let coverage = clamp(rawCov * mix(0.68, 1.18, asymBank), 0.0, 1.0);
+  let cloudType = clamp(weather.g * mix(0.62, 1.24, asymBank), 0.0, 1.0);
   if (coverage < 0.02) {
     return 0.0;
   }
 
-  // Crisp flat convective LCL condensation floor + towering sculpted cauliflower cumulus congestus turrets!
-  let topHeight = mix(0.48, 0.99, cloudType);
+  // Crisp flat convective LCL condensation floor + varied asymmetric towering cumulus congestus turrets!
+  let topHeight = mix(0.36, 0.99, cloudType);
   let heightGrad =
     smoothstep(0.0, 0.032, heightFrac) *
-    (1.0 - smoothstep(topHeight * 0.54, topHeight, heightFrac));
+    (1.0 - smoothstep(topHeight * 0.52, topHeight, heightFrac));
   if (heightGrad < 0.005) {
     return 0.0;
   }
 
-  let baseUvw = fract(p * vec3<f32>(0.000138, 0.000215, 0.000138));
+  let baseUvw = fract(p * vec3<f32>(0.000142, 0.000218, 0.000142));
   let baseNoise = textureSampleLevel(cloudBaseTex, repeatSampler, baseUvw, 0.0);
   // Curl-warped turbulent Perlin-FBM cloud body + crisp fine billow wisps (ZERO spherical Worley bubbles!)
-  var d = baseNoise.r * 0.56 + baseNoise.g * 0.26 + baseNoise.b * 0.14 + baseNoise.a * 0.08;
+  var d = baseNoise.r * 0.54 + baseNoise.g * 0.27 + baseNoise.b * 0.15 + baseNoise.a * 0.09;
 
   // Remap by weather coverage for distinct separated cumulus towers & sweeping open cobalt sky!
-  let threshold = mix(0.76, 0.35, coverage);
+  let threshold = mix(0.76, 0.34, coverage);
   d = clamp((d - threshold) / max(0.14, 1.0 - threshold), 0.0, 1.0) * heightGrad;
 
   if (!cheap && d > 0.00001) {
-    let detailUvw = fract(p * 0.00182 + vec3<f32>(0.0, -frame.cameraPosTime.w * 0.0016, 0.0));
+    let detailUvw = fract(p * 0.00192 + vec3<f32>(0.0, -frame.cameraPosTime.w * 0.0016, 0.0));
     let detail = textureSampleLevel(cloudDetailTex, repeatSampler, detailUvw, 0.0);
-    // Crisp billowing fibrous FBM edge erosion (sculpted sunlit cumulus edges, ZERO soft cotton blur or Worley circles!)
-    let detailFbm = detail.r * 0.50 + detail.g * 0.34 + detail.b * 0.16;
-    let detailMod = mix(detailFbm, 1.0 - detailFbm, clamp(heightFrac * 1.8, 0.0, 1.0));
-    let erodeStrength = smoothstep(0.0, 0.28, d) * 0.44;
+    // Crisp billowing fibrous FBM edge erosion (sculpts crisp turbulent cloud tops in 01-sunrise & daytime!)
+    let detailFbm = detail.r * 0.48 + detail.g * 0.34 + detail.b * 0.18;
+    let detailMod = mix(detailFbm, 1.0 - detailFbm, clamp(heightFrac * 1.85, 0.0, 1.0));
+    let topWisp = mix(0.42, 0.54, smoothstep(0.45, 0.92, heightFrac));
+    let erodeStrength = smoothstep(0.0, 0.28, d) * topWisp;
     d = max(0.0, d - (1.0 - detailMod) * erodeStrength);
   }
 
@@ -507,11 +509,13 @@ fn fs_sky_dome(in: VsOut) -> @location(0) vec4<f32> {
   let sunRadius = 0.0125;
   let limb = sqrt(max(0.0, 1.0 - min(1.0, (sunAng / sunRadius) * (sunAng / sunRadius))));
   let sunDisc = (1.0 - smoothstep(sunRadius * 0.70, sunRadius * 1.28, sunAng)) * (0.75 + 0.25 * limb);
+  // Focused amber-gold Mie aureole (prevents washed-out pale-cream blob in 04-golden-hour while keeping crisp HDR solar gleam!)
   let mieCorona =
-    exp(-sunAng * 26.0) * mix(16.0, 26.0, golden) +
-    exp(-sunAng * 9.5) * mix(1.9, 4.8, golden) +
-    exp(-sunAng * 3.8) * mix(0.22, 1.15, golden);
-  let sunRadiance = sunTrans * vec3<f32>(1.0, 0.93, 0.82) * (240.0 * sunDisc + mieCorona) * sunVis;
+    exp(-sunAng * 28.0) * mix(16.0, 24.0, golden) +
+    exp(-sunAng * 10.5) * mix(1.8, 3.6, golden) +
+    exp(-sunAng * 4.4) * mix(0.18, 0.56, golden);
+  let sunTint = mix(vec3<f32>(1.0, 0.94, 0.84), vec3<f32>(1.0, 0.84, 0.62), golden);
+  let sunRadiance = sunTrans * sunTint * (240.0 * sunDisc + mieCorona) * sunVis;
   sky += sunRadiance;
 
   // 4. Organic Curl-Warped High-Altitude Cirrus Veil (zero zenith pinch, zero straight laser lines!)

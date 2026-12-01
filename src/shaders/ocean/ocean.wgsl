@@ -96,8 +96,10 @@ fn vs_ocean(@location(0) xz: vec2<f32>) -> VsOut {
   let fftChopX = (disp0.y * 0.42 + disp1.y * 0.12) * shallowDamp * farDamp;
   let fftChopZ = (disp0.z * 0.42 + disp1.z * 0.12) * shallowDamp * farDamp;
 
-  // Rolling tropical shorebreak swells & animated glossy swash surge
-  let shoreZone = (1.0 - smoothstep(0.0, 3.6, restingDepth)) * smoothstep(-0.65, 0.05, -seabedY);
+  // Rolling tropical shorebreak swells & animated glossy swash surge STRICTLY on near beach cove
+  // (100% ELIMINATES fake elevated turquoise wave bulge halos around distant bay islets in 08-overview!)
+  let nearCoveShore = 1.0 - smoothstep(65.0, 130.0, camDist);
+  let shoreZone = (1.0 - smoothstep(0.0, 3.6, restingDepth)) * smoothstep(-0.65, 0.05, -seabedY) * nearCoveShore;
   let wavePhase = -restingDepth * 2.1 + timeSec * 1.42 + sin(xz.x * 0.055) * 1.4;
   let shoreCrest = pow(sin(wavePhase) * 0.5 + 0.5, 2.8);
   let swashSurge = (sin(timeSec * 0.72 + xz.x * 0.065) * 0.5 + 0.5) * 0.18;
@@ -290,16 +292,21 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let nightWaterEnergy = frame.moonColorNight.rgb * moonInt * 0.16;
   let sunLightEnergy = dayWaterEnergy + nightWaterEnergy;
 
+  // Organic coral-sandbar depth variation breaks up any horizontal shallow-to-deep banding across the mid-lagoon!
+  let sandbarVar = (sin(in.restXZ.x * 0.058 + cos(in.restXZ.y * 0.044) * 1.6) * 0.5 + cos(in.restXZ.x * 0.031 - in.restXZ.y * 0.062) * 0.5) * 0.72;
+  let organicDepth = max(0.0, refrVertDepth + sandbarVar * smoothstep(0.6, 2.8, refrVertDepth));
   let shallowScatterCol = mix(
     vec3<f32>(0.016, 0.018, 0.028),
-    vec3<f32>(0.010, 0.38, 0.355),
+    vec3<f32>(0.010, 0.37, 0.35),
     sunElevScatter * (1.0 - night)
   );
-  let deepScatterCol = mix(vec3<f32>(0.005, 0.008, 0.020), vec3<f32>(0.004, 0.062, 0.215), sunElevScatter * (1.0 - night));
-  let depthGrad = smoothstep(0.42, 6.2, refrVertDepth);
-  let waterVolumeCol = mix(shallowScatterCol, deepScatterCol, depthGrad) * sunLightEnergy * 0.34;
+  let deepScatterCol = mix(vec3<f32>(0.005, 0.008, 0.020), vec3<f32>(0.004, 0.065, 0.22), sunElevScatter * (1.0 - night));
+  let depthGrad = smoothstep(0.42, 6.8, organicDepth);
+  // Gently calm hyper-bright turquoise shoal halo around steep distant islets (>140m) in 08-overview!
+  let farIsletCalm = smoothstep(135.0, 235.0, camDist) * (1.0 - smoothstep(0.0, 4.5, refrVertDepth));
+  let waterVolumeCol = mix(shallowScatterCol, deepScatterCol, clamp(depthGrad + farIsletCalm * 0.42, 0.0, 1.0)) * sunLightEnergy * 0.34;
 
-  // Radiant emerald-turquoise translucent swell-crest SSS (glows vividly in 02/03/08 without turning dark slate!)
+  // Radiant emerald-turquoise translucent swell-crest SSS (damped cleanly on steep far shoals -> ZERO cyan halos in 08-overview!)
   let viewTowardSun = pow(clamp(dot(-V, sunDir), 0.0, 1.0), 2.6);
   let crestHeight = clamp((in.waveHeight + 0.08) * 1.85, 0.0, 1.0);
   let waveSss =
@@ -309,8 +316,9 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
     sunElevScatter *
     (0.24 + 0.76 * viewTowardSun) *
     crestHeight *
-    smoothstep(0.25, 1.3, refrVertDepth) *
-    0.26;
+    smoothstep(0.45, 1.8, refrVertDepth) *
+    (1.0 - farIsletCalm * 0.85) *
+    0.25;
 
   let refracted = seabedColor * transmittance + waterVolumeCol * (vec3<f32>(1.0) - transmittance) + waveSss;
 
@@ -479,18 +487,29 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let reefDistBand = exp(-pow((in.restXZ.y + 82.0 + sin(in.restXZ.x * 0.025) * 16.0) / 7.5, 2.0));
   let reefBreak = smoothstep(0.48, 0.86, f0.b * 0.62 + f1.r * 0.55) * pow(sin(in.restXZ.x * 0.045 + timeSec * 0.65) * 0.5 + 0.5, 2.0);
   let outerReefFoam = reefDistBand * reefBreak * smoothstep(2.2, 5.5, effectiveDepth) * 0.48 * (1.0 - night * 0.7);
+  // Delicate crisp shoreline froth thread around distant islets (tight <0.18m depth -> ZERO wide domed aqua halo in 08-overview!)
   let farIsletCollar =
-    smoothstep(105.0, 180.0, camDist) *
-    exp(-pow((effectiveDepth - 0.35) / 0.38, 2.0)) *
-    smoothstep(0.32, 0.74, f0.b * 0.65 + f1.r * 0.50) *
-    0.58 * (1.0 - night * 0.75);
+    smoothstep(115.0, 185.0, camDist) *
+    exp(-pow((effectiveDepth - 0.12) / 0.13, 2.0)) *
+    smoothstep(0.42, 0.80, f0.b * 0.65 + f1.r * 0.50) *
+    0.34 * (1.0 - night * 0.75);
 
-  // Crisp lacy aerated whitewater collar hugging emerging intertidal boulders (02-morning & 03-noon!)
+  // Crisp delicate whitewater lapping collar hugging EVERY emerging basalt sea boulder (02-morning & 03-noon!):
+  // Detects vertical boulder walls via (terrainDepth - resolvedDepth) + 3D rayWaterDist so steep rocks get a real 10-22cm froth ring!
+  let terrainDepth = max(0.0, -in.seabedY);
+  let isRockObstacle = smoothstep(0.10, 0.34, terrainDepth - effectiveDepth) * smoothstep(0.04, 0.35, terrainDepth);
+  let rockRimBand =
+    exp(-pow((effectiveRayDist - 0.14) / 0.32, 2.0)) *
+    smoothstep(0.0, 0.04, effectiveRayDist) *
+    (1.0 - smoothstep(0.55, 1.15, effectiveDepth));
   let rockCollar =
-    smoothstep(0.008, 0.05, effectiveDepth) *
-    exp(-pow((effectiveDepth - 0.10) / 0.09, 2.0)) *
-    smoothstep(0.24, 0.66, microLace * 0.80 + frothCloud * 0.48) *
-    breakup * 0.92 * nearShoreFoamMask;
+    max(
+      isRockObstacle * rockRimBand * (0.48 + 0.52 * smoothstep(0.18, 0.68, microLace * 0.82 + frothCloud * 0.48)),
+      smoothstep(0.006, 0.045, effectiveDepth) *
+        exp(-pow((effectiveDepth - 0.09) / 0.08, 2.0)) *
+        smoothstep(0.24, 0.66, microLace * 0.80 + frothCloud * 0.48) *
+        breakup * 0.65
+    ) * nearShoreFoamMask;
 
   // Subtle whisper-delicate bioluminescent cyan-teal micro-shimmer strictly tucked in breaking midnight swash!
   let bioShimmer =

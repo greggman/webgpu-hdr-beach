@@ -247,13 +247,13 @@ export function createCoconutPalms(
   addPalm(-12.2, 15.2, 7.2, -2.28, 2.4, 0.44, 25);
   addPalm(-25.4, 13.0, 12.4, -0.58, 3.8, 0.46, 29);
 
-  // 2. Hero Right-Side & Cove Framing Palms (varied heights from 6.4m juveniles to 17.6m elders, varied leans & organic crown sizes!)
-  addPalm(11.4, 19.8, 15.2, -1.95, 3.2, 0.46, 32);
-  addPalm(27.8, 15.2, 17.6, -1.62, 2.6, 0.42, 34);
-  addPalm(30.4, 4.8, 8.6, -1.35, 5.0, 0.58, 27);
-  addPalm(34.8, 11.4, 13.2, -2.18, 3.6, 0.48, 30);
-  addPalm(21.8, 22.0, 6.8, -1.18, 3.2, 0.5, 24);
-  addPalm(6.2, 19.0, 16.4, -2.12, 4.2, 0.52, 32);
+  // 2. Hero Right-Side & Cove Framing Palms (graceful organic curves, varied heights, ZERO stiff straight sticks or crossing X-trunks in 08-overview!)
+  addPalm(11.4, 19.8, 15.2, -1.85, 4.6, 0.56, 32);
+  addPalm(26.6, 16.4, 17.2, -1.78, 4.4, 0.54, 34);
+  addPalm(30.6, 4.8, 8.6, -1.22, 5.2, 0.6, 27);
+  addPalm(36.4, 12.2, 13.0, -1.32, 4.6, 0.54, 30);
+  addPalm(21.4, 22.8, 7.2, -1.52, 3.6, 0.54, 24);
+  addPalm(6.0, 19.2, 16.4, -2.18, 4.8, 0.58, 32);
   addPalm(1.0, 16.4, 7.6, -1.05, 4.4, 0.56, 26);
 
   // 3. Natural Diverse Backshore Grove & Feathered Ridge Palms (clothing BOTH left & right ridges!)
@@ -380,6 +380,7 @@ export function createCoconutPalms(
     const trunkSegs = 12;
     const baseVertIdx = woodVerts.length / 12;
 
+    const groundY = sampleIslandHeight(spec.x, spec.z);
     for (let r = 0; r <= trunkRings; r++) {
       const t = r / trunkRings;
       const center = cubicBezier(p0, p1, p2, p3, t);
@@ -388,35 +389,40 @@ export function createCoconutPalms(
       const sideA = vec3Normalize(vec3Cross(tang, refUp));
       const sideB = vec3Cross(tang, sideA);
 
-      // Generous flared fibrous root-buttress bole anchoring deeply into sand/soil + chunky crownshaft bulb!
-      const rootFlare = Math.exp(-Math.max(0, t - 0.06) * 5.8) * 0.52;
+      // Authentic flared fibrous root-buttress bole centered RIGHT AT visible ground surface (groundY..groundY+1.5m)
+      // so EVERY overview & beach palm grips the sand with a sculpted flared root collar (NOT a straight pipe!)
+      const aboveGround = center[1] - groundY;
+      const rootFlare =
+        Math.exp(-Math.max(0, aboveGround + 0.12) * 1.38) * 0.36;
       const crownSwell = Math.exp(-Math.pow((1 - t) * 8.5, 2)) * 0.16;
-      // Tactile 3D horizontal palm leaf-scar annular growth rings (~0.36m spacing -> clearly readable in 07 & 08!)
-      const ringEnv = Math.min(1, t * 8.0) * Math.min(1, (1.0 - t) * 11.0);
-      const ringPhase = (t * spec.height) / 0.36;
-      const ringRelief = Math.sin(ringPhase * Math.PI * 2.0) * 0.022 * ringEnv;
-      const ringSlope = Math.cos(ringPhase * Math.PI * 2.0) * 0.36 * ringEnv;
+      // Subtle organic leaf-scar undulations with natural wobble (kills rigid mechanical accordion/zebra stripes!)
+      const ringEnv = Math.min(1, t * 7.0) * Math.min(1, (1.0 - t) * 10.0);
+      const ringPhase =
+        (t * spec.height) / 0.4 + Math.sin(r * 0.72 + spec.seed) * 0.18;
+      const ringRelief = Math.sin(ringPhase * Math.PI * 2.0) * 0.011 * ringEnv;
+      const ringSlope = Math.cos(ringPhase * Math.PI * 2.0) * 0.18 * ringEnv;
 
       const baseRadiusHere =
-        lerp(spec.baseRadius, spec.baseRadius * 0.38, Math.pow(t, 0.72)) +
+        lerp(spec.baseRadius, spec.baseRadius * 0.4, Math.pow(t, 0.74)) +
         rootFlare +
         crownSwell +
         ringRelief;
 
       const windWeight = t * t * 0.68;
-      // Smooth continuous baseFactor (0..0.5) eliminates sharp painted dark collar; >0.92 = fibrous crown heart!
-      const matType = t > 0.92 ? 1.0 : Math.min(0.5, t * 4.5);
+      // Ground-anchored fibrous root weathering & mossy bole shading right at visible sand level!
+      const matType =
+        t > 0.92 ? 1.0 : Math.min(0.5, Math.max(0.0, aboveGround / 2.2) * 0.5);
 
       for (let s = 0; s <= trunkSegs; s++) {
         const u = s / trunkSegs;
         const a = u * Math.PI * 2;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
-        // Sculpted 6-lobe exposed aerial root-buttress fluting anchoring bole into sand!
+        // Sculpted 7-lobe exposed aerial fibrous root-buttress fluting gripping coral sand!
         const rootFlute =
-          Math.exp(-t * 8.2) *
-          0.12 *
-          (0.5 + 0.5 * Math.sin(a * 6.0 + spec.seed));
+          Math.exp(-Math.max(0, aboveGround + 0.15) * 1.75) *
+          0.11 *
+          (0.5 + 0.5 * Math.sin(a * 7.0 + spec.seed));
         const radius = baseRadiusHere + rootFlute;
         const rxN = sideA[0] * ca + sideB[0] * sa;
         const ryN = sideA[1] * ca + sideB[1] * sa;
@@ -512,19 +518,21 @@ export function createCoconutPalms(
     }
 
     // --- C. Lush Wildly Varied Asymmetric 4-Tier Wind-Sculpted Coconut Crowns ---
-    // True per-tree botanical individuality + organic wind-kinked withered lower fronds (ZERO stiff vertical curtains in 08-overview!)
+    // True per-tree botanical individuality + sun-bleached yellowing & weathered tan-brown drooping lower fronds!
     const goldenAngle = 2.39996323;
-    const agedCount = spec.height > 9.0 ? rng.int(2, 4) : rng.int(0, 2);
+    const agedCount = spec.height > 8.5 ? rng.int(2, 4) : rng.int(1, 2);
+    const yellowingCount = rng.int(2, 4);
     const spearCount = rng.int(2, 5);
-    const crownRadiusScale = rng.range(0.72, 1.34);
+    const crownRadiusScale = rng.range(0.74, 1.32);
     const treeDroopStyle = rng.range(0.76, 1.32);
     const crownTiltYaw = spec.leanAngle + rng.range(-1.3, 1.3);
     const tradeWindYaw = Math.PI * 1.18;
-    // Per-tree hue personality: deep jungle-emerald (0.05) -> lush emerald (0.35) -> sun-warmed golden-olive (0.64)!
-    const treeHueBias = rng.range(0.04, 0.62);
+    // Per-tree hue personality: deep jungle-emerald (0.04) -> lush emerald (0.32) -> sun-warmed golden-olive (0.60)!
+    const treeHueBias = rng.range(0.04, 0.6);
     for (let f = 0; f < spec.frondCount; f++) {
       const tier = f / Math.max(1, spec.frondCount - 1);
       const isAgedLower = f < agedCount;
+      const isYellowingLower = !isAgedLower && f < agedCount + yellowingCount;
       const isYoungSpear = f >= spec.frondCount - spearCount;
       let yaw = f * goldenAngle + spec.seed * 1.7 + rng.range(-0.82, 0.82);
       if (!isAgedLower && !isYoungSpear) {
@@ -535,7 +543,7 @@ export function createCoconutPalms(
         (isYoungSpear
           ? rng.range(2.5, 3.9) * lerp(0.8, 1.18, (spec.height - 5) / 13)
           : isAgedLower
-            ? rng.range(2.0, 3.1) * lerp(0.82, 1.14, (spec.height - 5) / 13)
+            ? rng.range(2.6, 3.8) * lerp(0.84, 1.16, (spec.height - 5) / 13)
             : lerp(3.2, 5.9, Math.sin(tier * Math.PI * 0.86)) *
               lerp(0.78, 1.26, (spec.height - 5) / 13) *
               asym *
@@ -543,31 +551,35 @@ export function createCoconutPalms(
       const halfWidth =
         frondLen *
         (isAgedLower
-          ? rng.range(0.16, 0.22)
+          ? rng.range(0.18, 0.25)
           : isYoungSpear
             ? 0.24
             : rng.range(0.28, 0.4));
 
-      // Withered dried fronds kink & sweep organically sideways/outward (ZERO straight vertical brown curtain combs!)
+      // Withered & yellowing lower fronds sweep organically outward & downward (visible crown age diversity in 08-overview!)
       const launchPitch = isAgedLower
-        ? rng.range(-0.34, 0.08)
-        : isYoungSpear
-          ? rng.range(0.68, 1.06)
-          : tier < 0.36
-            ? lerp(-0.22, 0.24, tier / 0.36) + rng.range(-0.18, 0.18)
-            : lerp(0.24, 0.72, (tier - 0.36) / 0.54) + rng.range(-0.18, 0.18);
+        ? rng.range(-0.28, 0.14)
+        : isYellowingLower
+          ? rng.range(-0.14, 0.22)
+          : isYoungSpear
+            ? rng.range(0.68, 1.06)
+            : tier < 0.36
+              ? lerp(-0.22, 0.24, tier / 0.36) + rng.range(-0.18, 0.18)
+              : lerp(0.24, 0.72, (tier - 0.36) / 0.54) + rng.range(-0.18, 0.18);
       const droopAmount = isAgedLower
-        ? rng.range(2.1, 3.1)
-        : isYoungSpear
-          ? rng.range(1.4, 2.2) * treeDroopStyle
-          : lerp(3.2, 1.24, Math.pow(tier, 0.85)) *
-            rng.range(0.76, 1.28) *
-            treeDroopStyle;
+        ? rng.range(2.2, 3.2)
+        : isYellowingLower
+          ? rng.range(2.0, 2.9)
+          : isYoungSpear
+            ? rng.range(1.4, 2.2) * treeDroopStyle
+            : lerp(3.2, 1.24, Math.pow(tier, 0.85)) *
+              rng.range(0.76, 1.28) *
+              treeDroopStyle;
       const rollTwist = isAgedLower
-        ? rng.range(-1.35, 1.35)
+        ? rng.range(-1.15, 1.15)
         : rng.range(-0.88, 0.88);
       const sideCurve = isAgedLower
-        ? rng.range(-1.15, 1.15)
+        ? rng.range(-0.95, 0.95)
         : rng.range(-0.48, 0.48);
 
       const fDirX = Math.cos(yaw);
@@ -577,19 +589,22 @@ export function createCoconutPalms(
 
       const segs = 14;
       const fBase = frondVerts.length / 12;
-      // Distinct per-tree hue + natural crown age gradation (0.86..0.96 dried golden-brown, 0.72..0.82 lime-chartreuse spears,
-      // treeHueBias ± 0.12 varied emerald-olive crowns -> 100% breaks uniform kelly-green clone look in 08-overview!)
+      // Distinct per-tree hue + natural crown age gradation:
+      // 0.88..0.98 = weathered tan-brown aged fronds, 0.79..0.85 = sun-bleached golden-straw yellowing fronds,
+      // 0.70..0.77 = bright lime-chartreuse new spears, 0.0..0.66 = varied emerald-to-olive mature fronds!
       const frondColorVar = isAgedLower
-        ? 0.86 + rng.range(0.0, 0.1)
-        : isYoungSpear
-          ? 0.72 + rng.range(0.0, 0.1)
-          : Math.max(
-              0.0,
-              Math.min(
-                0.68,
-                treeHueBias + rng.range(-0.12, 0.14) + tier * 0.08,
-              ),
-            );
+        ? 0.88 + rng.range(0.0, 0.1)
+        : isYellowingLower
+          ? 0.79 + rng.range(0.0, 0.06)
+          : isYoungSpear
+            ? 0.7 + rng.range(0.0, 0.07)
+            : Math.max(
+                0.0,
+                Math.min(
+                  0.66,
+                  treeHueBias + rng.range(-0.12, 0.14) + tier * 0.08,
+                ),
+              );
       const frondPhase = windPhase + f * 0.73;
 
       for (let i = 0; i <= segs; i++) {

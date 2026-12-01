@@ -73,17 +73,17 @@ export function sampleIslandHeight(x: number, z: number): number {
   }
 
   // 3. Low jagged volcanic sea-stack reef islet in the sunrise/overview bay (craggy twin spires, ZERO smooth turtle-shell dome!)
-  const stackDx = (x - 118) / 30;
-  const stackDz = (z + 245) / 24;
+  const stackDx = (x - 118) / 28;
+  const stackDz = (z + 245) / 22;
   const stackR2 = stackDx * stackDx + stackDz * stackDz;
-  if (stackR2 < 4.5) {
-    const stackEnv = Math.exp(-stackR2 * 1.45) * smoothstep(4.5, 1.5, stackR2);
-    const spireProfile = Math.pow(Math.max(0, stackEnv), 1.65);
+  if (stackR2 < 4.2) {
+    const stackEnv = Math.exp(-stackR2 * 1.55) * smoothstep(4.2, 1.4, stackR2);
+    const spireProfile = Math.pow(Math.max(0, stackEnv), 1.75);
     const twinRidge =
-      0.58 + 0.42 * Math.abs(Math.sin(stackDx * 2.4 + stackDz * 1.8 + 0.5));
+      0.56 + 0.44 * Math.abs(Math.sin(stackDx * 2.6 + stackDz * 1.9 + 0.5));
     const stackCrag =
-      0.46 + 0.72 * ridgedFbm2D(x * 0.048 + 1.3, z * 0.048 - 0.8, 4);
-    h += 24.0 * spireProfile * stackCrag * twinRidge;
+      0.44 + 0.74 * ridgedFbm2D(x * 0.052 + 1.3, z * 0.052 - 0.8, 4);
+    h += 21.0 * spireProfile * stackCrag * twinRidge;
   }
 
   // 4. Iconic Moorea / Mount Otemanu / Na Pali Fluted Volcanic Caldera Massif across the bay
@@ -93,13 +93,13 @@ export function sampleIslandHeight(x: number, z: number): number {
   const farHeadlandWave =
     0.5 + 0.5 * Math.sin(x * 0.0155 + coastWarp) * Math.cos(x * 0.0068 - 0.6);
   const farSpurNoise = ridgedFbm2D(x * 0.018 + 2.1, z * 0.018 - 1.3, 4);
-  const farSpurCrag = ridgedFbm2D(x * 0.046 - 1.4, z * 0.046 + 2.7, 3);
+  const farSpurCrag = ridgedFbm2D(x * 0.048 - 1.4, z * 0.048 + 2.7, 3);
   const farSpurs =
-    smoothstep(-105, -215, z - (farHeadlandWave - 0.5) * 115) *
-    (1 - smoothstep(-340, -520, z)) *
+    smoothstep(-142, -258, z - (farHeadlandWave - 0.5) * 96) *
+    (1 - smoothstep(-350, -530, z)) *
     (0.32 + 0.68 * farHeadlandWave) *
-    36.0 *
-    (0.38 + 0.52 * farSpurNoise + 0.24 * farSpurCrag);
+    38.0 *
+    (0.3 + 0.48 * farSpurNoise + 0.36 * farSpurCrag);
   // Staggered foreground foothill ridges (z = -300..-460) giving true layered depth in front of rear massifs
   const foothillZ = (z + 390 - Math.sin(x * 0.0075 + 0.9) * 65) / 105;
   const foothillEnv = Math.exp(-(foothillZ * foothillZ * 1.15));
@@ -123,11 +123,11 @@ export function sampleIslandHeight(x: number, z: number): number {
     calderaSaddle = 152 * ridgeEnv * (0.46 + 0.54 * sc) * undul;
   }
 
-  // Broad multi-shoulder fluted basalt massifs (elongated serrated volcanic ridges, ZERO pinched witch-hat needles!)
+  // Broad multi-shoulder fluted basalt massifs (ALL hero & right-flank massifs craggily fluted like Moorea/Bora Bora!)
   const pHero = volcanoMassif(x, z, -305, -600, 290, 205, 305, 0.28, true);
   const pWest = volcanoMassif(x, z, -625, -520, 315, 225, 198, -0.22, false);
-  const pEast = volcanoMassif(x, z, 30, -765, 325, 215, 224, -0.35, false);
-  const pFarRight = volcanoMassif(x, z, 415, -815, 310, 215, 168, 0.18, false);
+  const pEast = volcanoMassif(x, z, 30, -765, 310, 200, 242, -0.35, true);
+  const pFarRight = volcanoMassif(x, z, 415, -815, 300, 205, 184, 0.18, true);
   const pRear = volcanoMassif(x, z, -240, 225, 185, 92, 74, 0.05, false);
 
   const peaks =

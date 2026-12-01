@@ -232,10 +232,19 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [13.1, 5.5, 0.19],
     [9.6, 5.3, 0.24],
     [10.9, 3.7, 0.26],
-    [14.2, 6.1, 0.25],
+    [12.5, 5.4, 0.25],
     [-16.2, -4.6, 0.48],
     [-14.5, -5.2, 0.36],
     [-17.4, -5.4, 0.42],
+    // Natural volcanic basalt scree & weathered beach cobbles transitioning left headland boulders into coral sand (03-noon!)
+    [-18.8, -3.6, 0.54],
+    [-21.2, -2.2, 0.46],
+    [-17.0, -3.9, 0.34],
+    [-15.4, -4.1, 0.3],
+    [-13.8, -5.9, 0.38],
+    [-19.6, -4.8, 0.32],
+    [-23.5, -3.2, 0.44],
+    [-16.6, -6.5, 0.28],
     // Hero botanical close-up deeply buried rounded volcanic basalt stones tucked beside fern clump (80% buried — ZERO pasted shards!)
     [15.46, 10.64, 0.22],
     [15.78, 10.42, 0.13],
@@ -267,10 +276,10 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-33.5, 0.5, 5.2, 2.8, 4.0, 0.42],
     [-42.0, -2.5, 6.8, 3.6, 5.2, 0.42],
     [-51.0, -6.5, 8.0, 4.2, 6.0, 0.42],
-    // Craggy sea-stack basalt boulders crowning the offshore bay reef islet (angular silhouette in 01-sunrise & 08-overview!)
-    [114.0, -242.0, 10.5, 9.5, 9.0, 0.34],
-    [126.0, -248.0, 8.5, 7.5, 8.0, 0.34],
-    [106.0, -252.0, 7.5, 6.2, 7.0, 0.36],
+    // Low grounded basalt reef shelves on the distant offshore bay islet (ZERO hooked spike silhouette in 01-sunrise!)
+    [114.0, -242.0, 9.5, 4.4, 8.2, 0.52],
+    [125.0, -247.0, 8.0, 3.8, 7.2, 0.54],
+    [106.0, -251.0, 7.2, 3.2, 6.4, 0.56],
   ];
   for (const [x, z, sx, sy, sz, sink] of leftOutcrop) {
     addBoulder(x, z, sx, sy, sz, sink);
@@ -297,12 +306,13 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     const x = clusterLeft ? rng.range(-48, -11) : rng.range(16, 56);
     const zBase = shorelineZ(x);
     const z = zBase + rng.range(-9, 12);
-    // Keep camera positions, hero flower bed, sunset lower frame & right-edge crop cleanly clear
+    // Keep camera positions, hero flower bed, sunset lower-left wet sand & right-edge crop cleanly clear
     if (Math.hypot(x - 14.2, z - 8.5) < 4.5) continue;
     if (Math.hypot(x - 19.0, z - 11.5) < 4.2) continue;
     if (Math.hypot(x - 21.0, z - 7.0) < 4.8) continue;
+    if (Math.hypot(x - 15.2, z - 2.6) < 4.5) continue;
     if (Math.hypot(x + 8.5, z - 7.2) < 3.8) continue;
-    if (x >= 16.0 && x <= 26.0 && z >= -18.0 && z <= 6.5) continue;
+    if (x >= 13.0 && x <= 26.0 && z >= -18.0 && z <= 6.5) continue;
     const s = rng.range(0.45, 2.0);
     addBoulder(
       x,

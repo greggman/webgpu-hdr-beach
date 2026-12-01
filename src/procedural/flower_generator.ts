@@ -835,29 +835,30 @@ export function createTropicalFlowersAndFoliage(
     }
     const phase = rng.range(0, 50);
 
-    // Organic ground-rooting leaf-litter & dried coastal grass mulch skirt hiding all sand-stalk junctions!
-    for (let m = 0; m < 16; m++) {
-      const ma = (m / 16) * Math.PI * 2 + rng.range(-0.25, 0.25);
-      const mr = rng.range(0.06, 0.36) * scale;
+    // Organic ground-rooting fibrous basal leaf-sheath crown + dried brown mulch skirt hiding ALL sand-stalk junctions!
+    for (let m = 0; m < 22; m++) {
+      const ma = (m / 22) * Math.PI * 2 + rng.range(-0.22, 0.22);
+      const mr = rng.range(0.04, 0.34) * scale;
       const mx = cx + Math.cos(ma) * mr;
       const mz = cz + Math.sin(ma) * mr;
       const mgy = sampleIslandHeight(mx, mz);
+      const isSheath = m < 10;
       addBlade(
-        [mx, mgy - 0.015, mz],
-        ma + rng.range(-0.4, 0.4),
-        rng.range(0.06, 0.24),
-        rng.range(0.28, 0.56) * scale,
-        rng.range(0.045, 0.095) * scale,
-        0.58,
-        [0.14, 0.095, 0.045],
-        [0.24, 0.175, 0.085],
-        0.22,
-        0.84,
+        [mx, mgy + (isSheath ? 0.01 : 0.025), mz],
+        ma + rng.range(-0.35, 0.35),
+        isSheath ? rng.range(0.52, 0.92) : rng.range(0.16, 0.38),
+        (isSheath ? rng.range(0.24, 0.42) : rng.range(0.32, 0.58)) * scale,
+        (isSheath ? rng.range(0.065, 0.11) : rng.range(0.038, 0.072)) * scale,
+        isSheath ? 0.34 : 0.66,
+        isSheath ? [0.068, 0.095, 0.028] : [0.15, 0.105, 0.048],
+        isSheath ? [0.11, 0.145, 0.042] : [0.26, 0.195, 0.092],
+        0.24,
+        isSheath ? 0.54 : 0.86,
         0.0,
         0.05,
         phase + m,
-        0.12,
-        4,
+        0.16,
+        5,
         0.08,
         false,
         false,
@@ -982,25 +983,56 @@ export function createTropicalFlowersAndFoliage(
         0.38,
       );
       // Sculpted 7-segment horizontal curved boat-shaped dark olive-to-crimson Bird-of-Paradise spathe bract!
-      // Orient bloom head at graceful 3/4 tangential angle so iconic crane silhouette reads clearly from every camera!
-      const headYaw = ba + 0.72 + (b % 2 === 0 ? 0.18 : -0.18);
+      // Orient ALL 4 blooms tangentially across camera view so EVERY stalk showcases the iconic green-crimson canoe spathe!
+      const headYaw =
+        b % 2 === 0 ? -0.45 + b * 0.22 : Math.PI - 0.45 + (b - 1) * 0.24;
+      // Thick curved boat-keel spathe (both lower canoe keel + upper crimson-rimmed lip for 3D solidity from every angle!)
       addBlade(
-        top,
+        [
+          top[0] - Math.cos(headYaw) * 0.05 * scale,
+          top[1] - 0.01 * scale,
+          top[2] - Math.sin(headYaw) * 0.05 * scale,
+        ],
         headYaw,
-        0.06,
-        0.33 * scale,
-        0.095 * scale,
-        -0.2,
-        [0.048, 0.125, 0.028],
-        [0.52, 0.075, 0.085],
-        0.44,
+        0.04,
+        0.38 * scale,
+        0.115 * scale,
+        -0.22,
+        [0.032, 0.105, 0.022],
+        [0.48, 0.062, 0.078],
+        0.38,
         0.28,
         0.14,
         0.18,
         phase + b,
+        0.36,
+        7,
+        0.04,
+        true,
+        false,
+        false,
+      );
+      addBlade(
+        [
+          top[0] - Math.cos(headYaw) * 0.03 * scale,
+          top[1] + 0.008 * scale,
+          top[2] - Math.sin(headYaw) * 0.03 * scale,
+        ],
+        headYaw,
+        0.14,
+        0.34 * scale,
+        0.082 * scale,
+        -0.14,
+        [0.055, 0.138, 0.026],
+        [0.58, 0.085, 0.095],
+        0.42,
+        0.28,
+        0.14,
+        0.18,
+        phase + b + 1.1,
         0.38,
         7,
-        0.05,
+        0.04,
         true,
         false,
         false,
@@ -1106,36 +1138,38 @@ export function createTropicalFlowersAndFoliage(
         );
       }
     } else {
-      // Lush 32-blade tightly rooted coastal sea-oats & dune-grass fountain tuft (ZERO hollow center gap!)
-      const blades = 32;
+      // Fine gracefully curved multi-width coastal sea-oats & beach-dune grass tuft (ZERO thick ribbon spikes!)
+      const blades = 42;
       for (let i = 0; i < blades; i++) {
-        const isCore = i < 10;
-        const a = (i / blades) * Math.PI * 2 + rng.range(-0.32, 0.32);
-        const rOff = rng.range(0.0, isCore ? 0.025 : 0.06) * scale;
+        const isCore = i < 12;
+        const a = (i / blades) * Math.PI * 2 + rng.range(-0.34, 0.34);
+        const rOff = rng.range(0.0, isCore ? 0.025 : 0.075) * scale;
         const bx = cx + Math.cos(a) * rOff;
         const bz = cz + Math.sin(a) * rOff;
         const bgy = sampleIslandHeight(bx, bz);
         const len =
-          (isCore ? rng.range(0.28, 0.56) : rng.range(0.42, 0.86)) * scale;
-        const width = rng.range(0.02, 0.03) * scale;
-        const dryStraw = rng.next() < 0.28;
+          (isCore ? rng.range(0.26, 0.54) : rng.range(0.42, 0.88)) * scale;
+        const width = rng.range(0.01, 0.019) * scale;
+        const dryStraw = rng.next() < 0.34;
         const baseC: Vec3 = dryStraw
-          ? [0.16, 0.125, 0.048]
-          : [0.045, 0.078, 0.02];
-        const tipC: Vec3 = dryStraw ? [0.34, 0.28, 0.12] : [0.13, 0.185, 0.045];
+          ? [0.165, 0.122, 0.046]
+          : [0.036, 0.076, 0.016];
+        const tipC: Vec3 = dryStraw
+          ? [0.36, 0.285, 0.115]
+          : [0.125, 0.182, 0.038];
         addBlade(
           [bx, bgy - 0.04, bz],
           a,
-          isCore ? rng.range(0.75, 1.25) : rng.range(0.45, 1.05),
+          isCore ? rng.range(0.68, 1.15) : rng.range(0.38, 0.96),
           len,
           width,
-          rng.range(0.5, 0.72),
+          rng.range(0.56, 0.84),
           baseC,
           tipC,
-          0.42,
+          0.44,
           0.42,
           0.0,
-          0.3,
+          0.32,
           phase + i * 0.37,
           0.24,
           8,
@@ -1566,8 +1600,11 @@ export function createTropicalFlowersAndFoliage(
   addCoralDebrisCluster(11.0, 8.0, 10);
   addCoralDebrisCluster(14.0, 9.8, 10);
   addCoralDebrisCluster(15.2, 10.7, 8);
-  // Single hero sun-bleached deeply embedded gnarled driftwood log resting firmly in coral sand!
-  addDriftwoodLog(13.45, 11.75, -0.18, 1.85, 0.068);
+  // Substantial weathered gnarled coastal driftwood log nestled naturally into the sea-oats & fern border
+  // (replaces ambiguous small grey sand sliver with unmistakable grounded beach driftwood + coastal grass!)
+  addDriftwoodLog(13.85, 11.45, -0.24, 1.95, 0.092);
+  addFernOrGrass(13.15, 11.65, false, 0.78);
+  addFernOrGrass(14.45, 11.35, true, 0.82);
   // Connected creeping tropical beach morning-glory (Ipomoea) runner vines hugging sand around shrub roots
   // (paired leaves attached directly along real 3D green runner stems — ZERO detached floating leaves on bare sand!)
   const addBeachVineMat = (
@@ -1645,9 +1682,13 @@ export function createTropicalFlowersAndFoliage(
   addCoralDebrisCluster(15.62, 10.52, 14);
   addCoralDebrisCluster(13.45, 11.75, 14);
   addCoralDebrisCluster(11.5, 11.55, 10);
-  // Natural weathered half-buried driftwood branch & coastal sea-oats tuft gently anchoring lower-left dry beach in 03-noon!
-  addDriftwoodLog(8.0, 4.4, 0.48, 1.35, 0.048);
-  addFernOrGrass(8.3, 4.9, false, 0.76);
+  // Natural weathered half-buried driftwood branch, bleached coral rubble & coastal sea-oats grounding lower-left dry beach in 03-noon!
+  addDriftwoodLog(8.0, 4.4, 0.48, 1.45, 0.065);
+  addFernOrGrass(8.3, 4.9, false, 0.82);
+  addCoralDebrisCluster(7.8, 4.5, 14);
+  // Grounded upper-berm beach strand accents breaking up lower-left dry beach in 03-noon (clear of 01-sunrise wet swash!)
+  addDriftwoodLog(5.4, 5.8, -0.36, 1.55, 0.062);
+  addCoralDebrisCluster(5.7, 5.9, 12);
   addFernOrGrass(11.5, 11.55, true, 0.98);
   addFernOrGrass(11.9, 9.5, true, 0.96);
   addFernOrGrass(14.55, 8.15, true, 0.92);
@@ -1820,9 +1861,10 @@ export function createTropicalFlowersAndFoliage(
       if (x > -88 && x < -18 && zOff < 36.0) continue;
       // Keep narrow sunlit right sunrise ridge crest completely clear of tall canopy trunks!
       if (x > 20 && x < 82 && zOff < 29.0) continue;
-      // Keep overview camera & foreground beach completely free of large canopy trees!
-      if (Math.hypot(x - 52.0, z - 44.0) < 30.0) continue;
-      if (Math.hypot(x - 32.0, z - 26.0) < 22.0) continue;
+      // Keep overview camera, bottom-left overview edge & foreground beach completely free of chunky broadleaf canopy trees!
+      if (Math.hypot(x - 52.0, z - 44.0) < 38.0) continue;
+      if (Math.hypot(x - 32.0, z - 26.0) < 30.0) continue;
+      if (x > -24.0 && z > 16.0) continue;
       if (Math.hypot(x - 19.0, z - 12.0) < 12.0) continue;
       if (Math.hypot(x + 8.5, z - 7.2) < 12.0) continue;
       addRainforestCanopyTree(x, z, rng.range(3.6, 6.2), rng.range(5.4, 9.6));

@@ -83,19 +83,19 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
   const shadowLightDir = useMoonShadow ? moonDir : sunDir;
 
   // Calibrated EV exposure curve:
-  // - Noon peak (sunY > 0.70, 12.4h -> 0.315): rich cobalt sky, vivid turquoise lagoon (p50Lum ~0.24, pctAbove1 ~5.5%)
-  // - Late-morning / overview (sunY ~0.48..0.68, 9.5h-11.2h -> 0.47..0.38): luminous sunlit beach & canopy (p50Lum ~0.12-0.16!)
-  // - Sunrise/Golden/Sunset (sunY 0.03..0.22 -> 0.49..0.47): vibrant golden cloud rims & wave trails (pctAbove1 ~3-6%)
+  // - Noon peak (sunY > 0.70, 11.2h-12.4h -> 0.352): radiant sunlit aerial overview + rich cobalt/turquoise noon (sand stays <0.90 SDR!)
+  // - Mid-morning (sunY ~0.42..0.70 -> 0.475..0.352): luminous sunlit beach & canopy
+  // - Sunrise/Golden/Sunset (sunY 0.03..0.22 -> 0.49..0.475): vibrant golden cloud rims & wave trails
   // - Night (~1.96): velvety midnight sapphire with crisp lunar maria & sparkling moonlit surf
-  let exposure = 0.315;
+  let exposure = 0.352;
   if (sunDir[1] > 0.7) {
-    exposure = 0.315;
+    exposure = 0.352;
   } else if (sunDir[1] > 0.42) {
     const t = smoothstep(0.42, 0.7, sunDir[1]);
-    exposure = lerp(0.47, 0.315, t);
+    exposure = lerp(0.475, 0.352, t);
   } else if (sunDir[1] > 0.03) {
     const t = smoothstep(0.03, 0.42, sunDir[1]);
-    exposure = lerp(0.49, 0.47, t);
+    exposure = lerp(0.49, 0.475, t);
   } else if (sunDir[1] > -0.1) {
     const t = smoothstep(-0.1, 0.03, sunDir[1]);
     exposure = lerp(1.24, 0.49, t);
