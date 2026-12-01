@@ -220,26 +220,34 @@ fn fs_flower(
     albedo = mix(albedo, min(albedo * 1.36 + vec3<f32>(0.04), vec3<f32>(0.94)), rimLighten * 0.42);
     roughness = clamp(roughness + (1.0 - throatVelvet) * 0.20, 0.26, 0.62);
   } else if (isDriftwood) {
-    // Authentic sun-bleached silver-taupe coastal driftwood with fine longitudinal fibrous wood grain
-    // (100% KILLS high-contrast black-and-white zebra/agate marble swirls in 07-flowers-closeup!)
+    // Organic weathered sun-bleached silver-taupe coastal driftwood with warped knots, irregular dry checks
+    // & dark damp-sand underside (100% eliminates uniform parallel ribbed stripes in 07-flowers-closeup!)
     let logT = -u - 2.0;
-    let grainShift = sin(logT * 1.9 + v * 1.6) * 0.045 + sin(logT * 4.3 - v * 2.8) * 0.018;
+    let knotDist = length(vec2<f32>(fract(logT * 0.48 + 0.25) - 0.5, v * 0.85));
+    let knotWarp = exp(-knotDist * knotDist * 14.0) * 0.28;
+    let grainShift =
+      sin(logT * 2.1 + v * 2.4) * 0.095 +
+      cos(logT * 4.7 - v * 3.6) * 0.048 +
+      sin(logT * 9.3 + v * 6.2) * 0.018 +
+      knotWarp;
     let fiberCoord = v + grainShift;
-    let coarseFiber = sin(fiberCoord * 42.0 + sin(logT * 1.6) * 0.45) * 0.5 + 0.5;
-    let fineFiber = sin(fiberCoord * 128.0 + logT * 3.2) * 0.5 + 0.5;
-    // Fine parallel hairline dry sun-checks along the wood grain (subtle warm dark taupe, NEVER thick jet-black stripes!)
-    let hairCheck = pow(max(0.0, sin(fiberCoord * 24.0 + 0.7)), 14.0) * (0.55 + 0.45 * sin(logT * 2.4 + v * 3.0));
-    let medCheck = pow(max(0.0, cos(fiberCoord * 52.0 - 1.3)), 10.0) * 0.55;
+    let coarseFiber = sin(fiberCoord * 24.0 + sin(logT * 2.8 + v * 2.0) * 1.4) * 0.5 + 0.5;
+    let fineFiber = sin(fiberCoord * 78.0 + sin(logT * 6.4 - v * 4.5) * 1.9) * 0.5 + 0.5;
+    let crossSplit = sin(logT * 14.5 + v * 5.2) * cos(logT * 7.8 - v * 8.4) * 0.5 + 0.5;
+    // Irregular broken longitudinal dry wood checks & weathered cracks (organic, non-periodic!)
+    let checkBreak = smoothstep(0.28, 0.78, sin(logT * 3.4 + v * 2.6) * 0.5 + 0.5);
+    let hairCheck = pow(max(0.0, sin(fiberCoord * 16.0 + 0.7 + crossSplit * 1.1)), 12.0) * checkBreak;
+    let medCheck = pow(max(0.0, cos(fiberCoord * 36.0 - 1.3 + crossSplit * 0.9)), 10.0) * (0.45 + 0.55 * crossSplit);
     let weatherMottle = sin(logT * 3.7 + v * 4.1) * cos(logT * 2.1 - v * 2.7) * 0.5 + 0.5;
-    let barkGrad = (cos(fiberCoord * 42.0 + sin(logT * 1.6) * 0.45) * 0.58 + (fineFiber - 0.5) * 0.62) * tbnWeight;
-    nPerturb = surfB * barkGrad + surfT * ((weatherMottle - 0.5) * 0.22 * tbnWeight);
+    let barkGrad = (cos(fiberCoord * 24.0 + sin(logT * 2.8) * 1.4) * 0.42 + (fineFiber - 0.5) * 0.56 - hairCheck * 0.85) * tbnWeight;
+    nPerturb = surfB * barkGrad + surfT * ((crossSplit - 0.5) * 0.34 * tbnWeight);
 
-    let sunBleach = smoothstep(-0.25, 0.68, baseN.y);
-    let silverAsh = vec3<f32>(0.48, 0.43, 0.36);
-    let warmTaupe = vec3<f32>(0.21, 0.17, 0.13);
-    albedo = mix(warmTaupe, silverAsh, sunBleach) * mix(0.76, 1.14, coarseFiber * 0.46 + fineFiber * 0.34 + weatherMottle * 0.20);
-    albedo = mix(albedo, vec3<f32>(0.08, 0.065, 0.052), clamp(hairCheck * 0.68 + medCheck * 0.42, 0.0, 0.72));
-    roughness = clamp(0.92 + hairCheck * 0.05 - fineFiber * 0.03, 0.88, 0.98);
+    let sunBleach = smoothstep(-0.18, 0.72, baseN.y);
+    let silverAsh = vec3<f32>(0.54, 0.49, 0.42);
+    let warmTaupe = vec3<f32>(0.16, 0.125, 0.095);
+    albedo = mix(warmTaupe, silverAsh, sunBleach) * mix(0.72, 1.16, coarseFiber * 0.36 + fineFiber * 0.34 + weatherMottle * 0.18 + crossSplit * 0.12);
+    albedo = mix(albedo, vec3<f32>(0.075, 0.058, 0.044), clamp(hairCheck * 0.76 + medCheck * 0.44 + knotWarp * 0.65, 0.0, 0.78));
+    roughness = clamp(0.92 + hairCheck * 0.06 - fineFiber * 0.03, 0.88, 0.98);
   } else {
     let grain = 0.82 + 0.18 * sin(wp.x * 24.0 + wp.y * 40.0 + wp.z * 28.0);
     let micro = 0.90 + 0.10 * cos(wp.x * 74.0 - wp.z * 62.0 + wp.y * 52.0);
@@ -281,23 +289,23 @@ fn fs_flower(
     let coatScale = select(0.74, 0.16, isPetal);
     let spec = min(ggxD * fresH * sheen * coatScale, mix(1.45, 0.35, max(golden, lowSunBack))) * max(0.0, rawNdl);
 
-    // Warm golden-chartreuse & crimson backlit translucent leaf/petal SSS (glows warmly in 04-golden-hour like backlit palms!)
+    // Warm golden-chartreuse & crimson backlit translucent leaf/petal SSS (physically view-dependent in 04-golden-hour!)
     let sunAbove = smoothstep(0.025, 0.16, sunDir.y);
     let backDir = normalize(sunDir + N * 0.24);
-    let backGlow = pow(clamp(dot(V, -backDir), 0.0, 1.0), 2.5);
+    let backGlow = pow(clamp(dot(V, -backDir), 0.0, 1.0), 3.1);
     let sssDayCol = select(vec3<f32>(1.65, 2.35, 0.38), vec3<f32>(2.15, 1.42, 0.82), isPetal);
-    let sssWarm = mix(sssDayCol, select(vec3<f32>(2.40, 2.35, 0.24), vec3<f32>(2.85, 0.92, 0.18), isPetal), max(golden, lowSunBack));
-    let thinEdge = select(0.32 + 0.68 * absV, smoothstep(0.18, 0.96, u), isPetal);
-    let rimGate = mix(1.0, 0.22 + pow(1.0 - ndv, 2.4) * 1.95, max(golden, lowSunBack));
+    let sssWarm = mix(sssDayCol, select(vec3<f32>(2.25, 2.15, 0.22), vec3<f32>(2.45, 0.86, 0.18), isPetal), max(golden, lowSunBack));
+    let thinEdge = select(0.32 + 0.68 * absV, smoothstep(0.24, 0.96, u), isPetal);
+    let rimGate = mix(1.0, 0.18 + pow(1.0 - ndv, 2.5) * 1.85, max(golden, lowSunBack));
     let petalDayBoost = select(1.18, 1.65, isPetal);
-    let sss = (albedo / PI) * sssWarm * (backGlow * 1.55 + max(0.0, -rawNdl) * select(0.42, 0.56, isPetal)) * sssWeight * thinEdge * rimGate * sunAbove * mix(petalDayBoost, select(0.54, 0.86, isPetal), max(golden, lowSunBack));
+    let sss = (albedo / PI) * sssWarm * (backGlow * 1.45 + max(0.0, -rawNdl) * select(0.38, 0.34, isPetal)) * sssWeight * thinEdge * rimGate * sunAbove * mix(petalDayBoost, select(0.46, 0.56, isPetal), max(golden, lowSunBack));
 
     // Cohesive backlit shadow coupling in 04-golden-hour & 05-sunset: shaded woody/interior faces stay dark & grounded
     // matching the volcanic basalt behind, while thin sunlit hibiscus petals & leaf edges glow with warm backlit SSS!
-    let backShadowDim = mix(1.0, select(0.026, 0.022, isPetal), lowSunBack);
-    let effShadow = mix(0.012, 1.0, shadow) * backShadowDim;
+    let backShadowDim = mix(1.0, select(0.024, 0.018, isPetal), lowSunBack);
+    let effShadow = mix(0.010, 1.0, shadow) * backShadowDim;
     direct += ((albedo / PI) * wrapNdl + vec3<f32>(spec)) * frame.sunColorInt.rgb * sunInt * effShadow;
-    let sssGate = smoothstep(0.14, 0.68, shadow) * mix(1.0, select(0.36, 0.42, isPetal), lowSunBack);
+    let sssGate = smoothstep(0.18, 0.74, shadow) * mix(1.0, select(0.34, 0.32, isPetal), lowSunBack);
     direct += sss * frame.sunColorInt.rgb * sunInt * sssGate;
   }
 

@@ -225,19 +225,26 @@ fn evalNightSky(dir: vec3<f32>, moonDir: vec3<f32>, night: f32, timeSec: f32) ->
 // Layer 1: Sweeping Billowing Trade-Wind Volumetric Cumulus Clouds
 // ---------------------------------------------------------------------------
 fn sampleCloudDensity(pos: vec3<f32>, heightFrac: f32, cheap: bool) -> f32 {
-  let wind = frame.windParams.xy * frame.cameraPosTime.w * 14.0;
+  // Smooth time-of-day cloud evolution driven by continuous solar/nocturnal ephemeris + wind
+  // (gives sunrise, morning, noon, golden hour, sunset & night organically distinct cloud formations!)
+  let todDrift = vec2<f32>(
+    frame.sunDirElev.x * 2200.0 + frame.moonColorNight.w * 2900.0,
+    frame.sunDirElev.y * 1250.0 - frame.sunDirElev.z * 950.0
+  );
+  let wind = frame.windParams.xy * frame.cameraPosTime.w * 14.0 + todDrift;
   let p = vec3<f32>(pos.x + wind.x, pos.y, pos.z + wind.y);
 
-  // Multi-corridor asymmetric trade-wind cumulus banks: breaks up uniform horizon walls AND sunrise diagonal cloud rolls
-  // into distinct towering sculptural clusters separated by open cobalt/twilight sky corridors!
-  let weatherUv = fract(p.xz * 0.000028 + vec2<f32>(0.50, 0.50));
+  // Multi-corridor asymmetric trade-wind cumulus banks: distinct towering sculptural cumulus domes
+  // separated by clean open cobalt/twilight sky corridors (ZERO constant-altitude horizontal wall!)
+  let weatherUv = fract(p.xz * 0.000030 + vec2<f32>(0.50, 0.50));
   let weather = textureSampleLevel(weatherTex, repeatSampler, weatherUv, 0.0);
   let corridorWave =
-    0.5 + 0.5 * sin(p.x * 0.000072 - p.z * 0.000038 + 0.55) * cos(p.x * 0.000034 + p.z * 0.000055 - 0.40);
-  let skyBreak = smoothstep(0.12, 0.78, corridorWave);
-  let rawCov = smoothstep(0.08, 0.86, weather.r);
-  let coverage = clamp(rawCov * mix(0.42, 1.24, skyBreak), 0.0, 1.0);
-  let cloudType = clamp(weather.g * mix(0.45, 1.28, skyBreak), 0.0, 1.0);
+    0.5 + 0.5 * sin(p.x * 0.000086 - p.z * 0.000046 + 0.55) * cos(p.x * 0.000044 + p.z * 0.000068 - 0.40);
+  let skyBreak = smoothstep(0.18, 0.80, corridorWave);
+  let rawCov = smoothstep(0.10, 0.88, weather.r);
+  let coverage = clamp(rawCov * mix(0.28, 1.32, skyBreak), 0.0, 1.0);
+  let towerBoost = smoothstep(0.45, 0.90, weather.g * skyBreak);
+  let cloudType = clamp(weather.g * mix(0.32, 1.35, skyBreak) + towerBoost * 0.25, 0.0, 1.0);
   if (coverage < 0.02) {
     return 0.0;
   }
@@ -348,7 +355,7 @@ fn raymarchClouds(
     vec3<f32>(0.06, 0.14, 0.38),
     useMoon
   );
-  let nightAmbScale = select(1.0, 0.016 + 0.984 * moonProx, useMoon);
+  let nightAmbScale = select(1.0, 0.048 + 0.952 * moonProx, useMoon);
 
   let cosLight = dot(rd, lightDir);
   // Dual-lobe Henyey-Greenstein: crisp blazing HDR silver linings near sun/moon + deep core contrast!

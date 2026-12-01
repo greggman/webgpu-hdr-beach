@@ -241,10 +241,12 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
      sin(in.restXZ.x * 4.2 + in.restXZ.y * 1.9 + timeSec * 2.2) * 0.034) * capFade * nightChopCalm;
 
   let steepCalm = mix(1.0, 0.72, smoothstep(0.22, 0.48, V.y));
-  // Patchy trade-wind gust variation breaks stretched parallel mid-bay wave stripes in 08-overview into organic lagoon ripples!
+  // Patchy trade-wind gust variation + cross-angled mid-bay capillary wavelet breaks up horizontal wave bands in 01, 03 & 08!
   let windGust = 0.72 + 0.48 * (sin(in.restXZ.x * 0.042 + cos(in.restXZ.y * 0.036) * 2.1) * 0.5 + 0.5);
-  let slopeX = (n0.x * 0.78 * macroFade + s1x * 0.58 * detailFade * nightCoveSmooth + (nCap0.x + nCap1.x) * 0.32 * capFade * nightChopCalm + microChopX) * (0.44 + 0.56 * shallowCalm) * (0.22 + 0.78 * distFilter) * steepCalm * windGust;
-  let slopeZ = (n0.y * 0.78 * macroFade + s1z * 0.58 * detailFade * nightCoveSmooth + (nCap0.y + nCap1.y) * 0.32 * capFade * nightChopCalm + microChopZ) * (0.44 + 0.56 * shallowCalm) * (0.22 + 0.78 * distFilter) * steepCalm * windGust;
+  let crossWave = sin(in.restXZ.x * 0.68 - in.restXZ.y * 0.54 + timeSec * 1.65) * 0.032 * detailFade;
+  let crossWaveZ = cos(in.restXZ.x * 0.52 + in.restXZ.y * 0.76 - timeSec * 1.45) * 0.032 * detailFade;
+  let slopeX = (n0.x * 0.78 * macroFade + s1x * 0.58 * detailFade * nightCoveSmooth + (nCap0.x + nCap1.x) * 0.34 * capFade * nightChopCalm + microChopX + crossWave) * (0.44 + 0.56 * shallowCalm) * (0.22 + 0.78 * distFilter) * steepCalm * windGust;
+  let slopeZ = (n0.y * 0.78 * macroFade + s1z * 0.58 * detailFade * nightCoveSmooth + (nCap0.y + nCap1.y) * 0.34 * capFade * nightChopCalm + microChopZ + crossWaveZ) * (0.44 + 0.56 * shallowCalm) * (0.22 + 0.78 * distFilter) * steepCalm * windGust;
 
   // Organic curved cross-swell shore ripples (breaks rigid parallel dark purple wave bar in 01-sunrise!)
   let nearBeachShore = 1.0 - smoothstep(55.0, 145.0, camDist);
@@ -502,38 +504,44 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
     smoothstep(0.42, 0.80, f0.b * 0.65 + f1.r * 0.50) *
     0.34 * (1.0 - night * 0.75);
 
-  // Crisp organic whitewater lapping foam & concentric ripple collar hugging EVERY emerging basalt sea boulder!
-  // Sized to the EXACT physical waterline radius of each boulder + grazing-safe vertical effectiveDepth obstacle collar!
-  let rockWarp = (f0.b - 0.5) * 0.34 + sin(timeSec * 1.25 + in.restXZ.x * 0.8) * 0.08;
-  let dRockA = length(in.restXZ - vec2<f32>(-12.8, -11.5)) - 1.82 + rockWarp;
-  let dRockB = length(in.restXZ - vec2<f32>(-8.5, -13.8)) - 1.32 + rockWarp * 0.85;
-  let dRockC = length(in.restXZ - vec2<f32>(-15.2, -5.8)) - 1.48 + rockWarp * 0.9;
-  let dRockD = length(in.restXZ - vec2<f32>(-18.0, -7.2)) - 2.35 + rockWarp;
-  let dRockE = length(in.restXZ - vec2<f32>(-22.5, -14.2)) - 2.65 + rockWarp;
+  // Crisp organic wave-broken whitewater splash foam hugging emerging basalt sea boulders
+  // (Anisotropic seaward surge + cellular breakup + nocturnal damping -> ZERO glowing white saucers in 06-night!)
+  let rockWarp = (f0.b - 0.5) * 0.48 + (f1.r - 0.5) * 0.24 + sin(timeSec * 1.25 + in.restXZ.x * 0.8) * 0.08;
+  let vRockA = in.restXZ - vec2<f32>(-12.8, -11.5);
+  let vRockB = in.restXZ - vec2<f32>(-8.5, -13.8);
+  let dRockA = length(vRockA) - 1.78 + rockWarp;
+  let dRockB = length(vRockB) - 1.30 + rockWarp * 0.85;
+  let dRockC = length(in.restXZ - vec2<f32>(-15.2, -5.8)) - 1.46 + rockWarp * 0.9;
+  let dRockD = length(in.restXZ - vec2<f32>(-18.0, -7.2)) - 2.32 + rockWarp;
+  let dRockE = length(in.restXZ - vec2<f32>(-22.5, -14.2)) - 2.62 + rockWarp;
   let minRockRing = min(min(dRockA, dRockB), min(min(dRockC, dRockD), dRockE));
+  let nearestRockV = select(vRockB, vRockA, dRockA < dRockB);
+  let seawardDir = dot(normalize(nearestRockV + vec2<f32>(1e-4, 0.0)), vec2<f32>(0.22, -0.97));
+  let splashLace = smoothstep(0.24, 0.72, microLace * 0.92 + frothCloud * 0.44) * smoothstep(0.18, 0.68, breakup);
+  let splashAsym = mix(0.28, 1.0, smoothstep(-0.55, 0.65, seawardDir));
   let worldRockCollar =
-    (exp(-pow((minRockRing - 0.10) / 0.28, 2.0)) * 1.45 +
-     exp(-pow((minRockRing - 0.62) / 0.18, 2.0)) * 0.52 * (0.5 + 0.5 * sin(minRockRing * 9.0 - timeSec * 2.2))) *
-    smoothstep(-0.35, 0.0, minRockRing) *
-    (0.45 + 0.55 * smoothstep(0.10, 0.52, microLace * 0.88 + frothCloud * 0.65)) *
-    (0.62 + 0.38 * breakup);
+    exp(-pow((minRockRing - 0.08) / 0.24, 2.0)) *
+    smoothstep(-0.28, 0.02, minRockRing) *
+    splashLace *
+    splashAsym *
+    1.15;
   let terrainDepth = max(0.0, -in.seabedY);
   let isRockObstacle = smoothstep(0.10, 0.32, terrainDepth - effectiveDepth) * smoothstep(0.04, 0.32, terrainDepth);
   let rockRimBand =
-    exp(-pow((effectiveDepth - 0.08) / 0.16, 2.0)) *
-    smoothstep(0.0, 0.02, effectiveDepth) *
-    (1.0 - smoothstep(0.35, 0.85, effectiveDepth));
+    exp(-pow((effectiveDepth - 0.07) / 0.13, 2.0)) *
+    smoothstep(0.0, 0.018, effectiveDepth) *
+    (1.0 - smoothstep(0.28, 0.70, effectiveDepth));
   let rockCollar =
     max(
       worldRockCollar,
       max(
-        isRockObstacle * rockRimBand * 1.35 * (0.52 + 0.48 * smoothstep(0.14, 0.62, microLace * 0.84 + frothCloud * 0.54)),
+        isRockObstacle * rockRimBand * 1.05 * splashLace * (0.45 + 0.55 * splashAsym),
         smoothstep(0.006, 0.045, effectiveDepth) *
           exp(-pow((effectiveDepth - 0.09) / 0.08, 2.0)) *
           smoothstep(0.24, 0.66, microLace * 0.80 + frothCloud * 0.48) *
           breakup * 0.65
       )
-    ) * nearShoreFoamMask;
+    ) * nearShoreFoamMask * mix(1.0, 0.16, night);
 
   // Subtle whisper-delicate bioluminescent cyan-teal micro-shimmer strictly tucked in breaking midnight swash!
   let bioShimmer =

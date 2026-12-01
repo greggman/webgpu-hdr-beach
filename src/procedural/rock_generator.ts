@@ -219,15 +219,15 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
   };
 
   // 1. Foreground-right fractured basalt boulders + deeply embedded coastal cobbles
-  //    (Shifted cleanly away from behind foreground hibiscus in 02 & 04 AND clear of 03-noon bottom border!)
-  addBoulder(7.4, 5.2, 1.55, 0.92, 1.25, 0.58);
-  addBoulder(6.2, 5.8, 0.88, 0.48, 0.78, 0.64);
+  //    (Shifted cleanly away from foreground hibiscus in 02/04 AND clear of 03-noon bottom border!)
+  addBoulder(4.2, 7.8, 1.5, 0.88, 1.2, 0.62);
+  addBoulder(3.2, 8.4, 0.86, 0.46, 0.76, 0.66);
   addBoulder(26.8, 7.6, 2.45, 1.52, 1.95, 0.58);
   // Natural deeply buried basalt cobbles tucked tightly against hero headland boulders (ZERO orphan black dots on open wet sand!)
   const cobbles: Array<[number, number, number]> = [
-    [6.8, 5.5, 0.3],
-    [7.9, 5.6, 0.25],
-    [5.8, 6.0, 0.24],
+    [3.8, 8.1, 0.3],
+    [4.7, 8.2, 0.25],
+    [2.8, 8.6, 0.24],
     [25.6, 7.9, 0.42],
     [27.8, 8.2, 0.38],
     [26.2, 6.8, 0.34],
@@ -285,12 +285,12 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     addBoulder(x, z, sx, sy, sz, sink);
   }
 
-  // 3. Far-right headland boulders (sunrise vista framing & rocky headland crest!)
+  // 3. Far-right headland boulders (grounded layered coastal basalt shelf for 01-sunrise — ZERO anvil hook silhouette!)
   const rightOutcrop: Array<[number, number, number, number, number]> = [
-    [35.0, -5.5, 4.8, 3.1, 4.2],
-    [40.5, -11.0, 6.5, 4.3, 5.4],
-    [31.5, -8.5, 2.4, 1.35, 2.1],
-    [47.0, -18.0, 7.2, 4.8, 6.0],
+    [35.0, -5.5, 5.4, 2.6, 4.4],
+    [40.5, -11.0, 7.6, 3.2, 5.8],
+    [31.5, -8.5, 2.5, 1.25, 2.2],
+    [47.0, -18.0, 7.4, 3.8, 6.0],
     [28.5, -12.5, 1.65, 0.88, 1.45],
     [62.0, -24.0, 8.2, 5.4, 6.8],
     [82.0, -32.0, 9.6, 6.2, 7.8],

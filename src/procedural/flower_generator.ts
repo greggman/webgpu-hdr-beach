@@ -108,30 +108,59 @@ export function createTropicalFlowersAndFoliage(
               (0.12 * Math.sin(t * Math.PI * 3.0 + phase) +
                 0.06 * Math.cos(t * Math.PI * 5.5 - phase * 1.3))
           : 1.0;
-      const endRound =
+      // Organic tapered & splintered ends on weathered driftwood (ZERO flat sliced cylinder caps!)
+      const endTaper =
         gnarl > 0
-          ? Math.min(1.0, Math.min(t / 0.16, (1.0 - t) / 0.16) * 0.72 + 0.28)
+          ? Math.pow(
+              Math.min(1.0, Math.min(t / 0.24, (1.0 - t) / 0.22)),
+              0.72,
+            ) *
+              0.88 +
+            0.12
           : 1.0;
-      const rad = lerp(rStart, rEnd, t) * knotSwell * endRound;
+      const rad = lerp(rStart, rEnd, t) * knotSwell * endTaper;
 
       const ringPts: Vec3[] = [];
       for (let s = 0; s <= radialSegs; s++) {
         const a = (s / radialSegs) * Math.PI * 2;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
-        // Subtle natural weathered longitudinal grain fluting (ZERO twisted ribbon artifacts!)
+        // Asymmetric gnarled oval cross-section + irregular wood-knot lobes & jagged end splinters
+        // (100% eliminates uniform parallel ribbed pipe look in 07-flowers-closeup!)
+        const endMask =
+          gnarl > 0
+            ? Math.max(0, 1.0 - Math.min(t / 0.2, (1.0 - t) / 0.18))
+            : 0.0;
+        const splinter =
+          endMask *
+          (0.42 * Math.sin(a * 3.0 + phase * 1.9) +
+            0.28 * Math.cos(a * 5.0 - phase * 1.3));
         const flute =
           gnarl > 0
             ? 1.0 +
+              0.18 * Math.cos(a * 2.0 + phase + t * 1.6) +
               gnarl *
-                (0.11 * Math.sin(a * 4.0 + t * 1.4 + phase) +
-                  0.06 * Math.cos(a * 7.0 - t * 1.1 + phase * 0.7))
+                (0.16 * Math.sin(a * 3.0 + t * 4.2 + phase) +
+                  0.1 * Math.cos(a * 5.0 - t * 5.6 + phase * 0.7)) +
+              splinter
             : 1.0;
-        const rHere = rad * flute;
+        const rHere = Math.max(rad * 0.18, rad * flute);
+        // Offset end vertices irregularly along tangent for natural broken splintered wood tips!
+        const endJitter =
+          gnarl > 0
+            ? endMask *
+              (t < 0.5 ? -1 : 1) *
+              rad *
+              (0.65 * Math.sin(a * 3.0 + phase) + 0.4 * Math.cos(a * 5.0))
+            : 0.0;
         const nx = sideA[0] * ca + sideB[0] * sa;
         const ny = sideA[1] * ca + sideB[1] * sa;
         const nz = sideA[2] * ca + sideB[2] * sa;
-        ringPts.push([p[0] + nx * rHere, p[1] + ny * rHere, p[2] + nz * rHere]);
+        ringPts.push([
+          p[0] + nx * rHere + tang[0] * endJitter,
+          p[1] + ny * rHere + tang[1] * endJitter,
+          p[2] + nz * rHere + tang[2] * endJitter,
+        ]);
       }
       gridPos.push(ringPts);
     }
@@ -628,7 +657,7 @@ export function createTropicalFlowersAndFoliage(
     const phase = rng.range(0, 60);
     // Natural weathered warm grey-brown hibiscus bark & olive-brown young twigs (NEVER near-black sticks!)
     const barkDark: Vec3 = [0.16, 0.125, 0.092];
-    const barkTwig: Vec3 = [0.13, 0.145, 0.078];
+    const barkTwig: Vec3 = [0.068, 0.098, 0.032];
     const leafSegs = heroDetail ? 10 : 6;
     const useLean = !heroDetail;
 
@@ -704,46 +733,52 @@ export function createTropicalFlowersAndFoliage(
       const sx = -Math.sin(a);
       const sz = Math.cos(a);
 
+      // Smooth organic 6-point S-curved woody branch (kills rigid straight dark center sticks in 07-flowers-closeup!)
       const p0: Vec3 = [
         cx + Math.cos(a) * rng.range(0.02, 0.08),
         gy - 0.1,
         cz + Math.sin(a) * rng.range(0.02, 0.08),
       ];
       const p1: Vec3 = [
-        cx + Math.cos(a) * bReach * 0.34 + sx * curveSide * 0.5,
-        gy + bHeight * 0.5,
-        cz + Math.sin(a) * bReach * 0.34 + sz * curveSide * 0.5,
+        cx + Math.cos(a) * bReach * 0.22 + sx * curveSide * 0.45,
+        gy + bHeight * 0.34,
+        cz + Math.sin(a) * bReach * 0.22 + sz * curveSide * 0.45,
+      ];
+      const p1b: Vec3 = [
+        cx + Math.cos(a) * bReach * 0.48 + sx * curveSide * 0.95,
+        gy + bHeight * 0.62,
+        cz + Math.sin(a) * bReach * 0.48 + sz * curveSide * 0.95,
       ];
       const p2: Vec3 = [
-        cx + Math.cos(a) * bReach * 0.72 + sx * curveSide,
+        cx + Math.cos(a) * bReach * 0.76 + sx * curveSide * 0.82,
         gy + bHeight * 0.84,
-        cz + Math.sin(a) * bReach * 0.72 + sz * curveSide,
+        cz + Math.sin(a) * bReach * 0.76 + sz * curveSide * 0.82,
       ];
       const p3: Vec3 = [
-        cx + Math.cos(a) * bReach + sx * curveSide * 0.7,
+        cx + Math.cos(a) * bReach + sx * curveSide * 0.48,
         gy + bHeight * 0.96,
-        cz + Math.sin(a) * bReach + sz * curveSide * 0.7,
+        cz + Math.sin(a) * bReach + sz * curveSide * 0.48,
       ];
 
       addWoodyTube(
-        [p0, p1, p2, p3],
-        0.0115,
-        0.0038,
+        [p0, p1, p1b, p2, p3],
+        0.011,
+        0.0036,
         barkDark,
         barkTwig,
         0.1,
         phase + b,
         5,
-        0.92,
+        0.84,
       );
 
       // Attach rich layered clusters of refined, botanically scaled glossy waxy hibiscus leaves
-      // all along each curved branch from lower stem to outer canopy!
-      const nodes: Vec3[] = [p1, p2, p3];
+      // all along each curved branch including mid-stem junctions (ZERO bare center sticks!)
+      const nodes: Vec3[] = [p1, p1b, p2, p3];
       for (let ni = 0; ni < nodes.length; ni++) {
         const node = nodes[ni];
-        const leavesHere = ni === 0 ? 8 : ni === 1 ? 9 : 7;
-        const aoNode = lerp(0.62, 1.06, (ni + 1) / 3);
+        const leavesHere = ni === 0 ? 6 : ni === 1 ? 8 : ni === 2 ? 8 : 6;
+        const aoNode = lerp(0.62, 1.06, (ni + 1) / 4);
         for (let l = 0; l < leavesHere; l++) {
           const la = a + rng.range(-1.95, 1.95);
           const shade = rng.range(0.72, 1.2) * aoNode;
@@ -1294,34 +1329,56 @@ export function createTropicalFlowersAndFoliage(
       0.58,
     );
 
-    // One grounded weathered broken side stub nestled flush onto the coral sand (zero hovering loop shadow!)
-    const fork = pts[8];
-    const bYaw = yaw + 0.52;
-    const bMidX = fork[0] + Math.cos(bYaw) * length * 0.1;
-    const bMidZ = fork[2] + Math.sin(bYaw) * length * 0.1;
-    const bTipX = fork[0] + Math.cos(bYaw + 0.28) * length * 0.18;
-    const bTipZ = fork[2] + Math.sin(bYaw + 0.28) * length * 0.18;
+    // Two gnarled weathered broken root-spurs & forked stubs nestled flush into the coral sand!
+    const forkA = pts[4];
+    const bYawA = yaw - 0.68;
+    const aMidX = forkA[0] + Math.cos(bYawA) * length * 0.14;
+    const aMidZ = forkA[2] + Math.sin(bYawA) * length * 0.14;
+    const aTipX = forkA[0] + Math.cos(bYawA - 0.32) * length * 0.26;
+    const aTipZ = forkA[2] + Math.sin(bYawA - 0.32) * length * 0.26;
+    addWoodyTube(
+      [
+        forkA,
+        [aMidX, sampleIslandHeight(aMidX, aMidZ) + radius * 0.12, aMidZ],
+        [aTipX, sampleIslandHeight(aTipX, aTipZ) - radius * 0.32, aTipZ],
+      ],
+      radius * 0.56,
+      radius * 0.12,
+      bleachedA,
+      bleachedB,
+      0.0,
+      phase + 1.3,
+      9,
+      0.95,
+      0.46,
+    );
+    const fork = pts[9];
+    const bYaw = yaw + 0.54;
+    const bMidX = fork[0] + Math.cos(bYaw) * length * 0.11;
+    const bMidZ = fork[2] + Math.sin(bYaw) * length * 0.11;
+    const bTipX = fork[0] + Math.cos(bYaw + 0.3) * length * 0.22;
+    const bTipZ = fork[2] + Math.sin(bYaw + 0.3) * length * 0.22;
     const bMid: Vec3 = [
       bMidX,
-      sampleIslandHeight(bMidX, bMidZ) + radius * 0.14,
+      sampleIslandHeight(bMidX, bMidZ) + radius * 0.1,
       bMidZ,
     ];
     const bTip: Vec3 = [
       bTipX,
-      sampleIslandHeight(bTipX, bTipZ) - radius * 0.18,
+      sampleIslandHeight(bTipX, bTipZ) - radius * 0.28,
       bTipZ,
     ];
     addWoodyTube(
       [fork, bMid, bTip],
-      radius * 0.44,
-      radius * 0.18,
+      radius * 0.46,
+      radius * 0.11,
       bleachedA,
       bleachedB,
       0.0,
       phase + 2.1,
-      8,
+      9,
       0.95,
-      0.34,
+      0.42,
     );
   };
 
@@ -1721,13 +1778,9 @@ export function createTropicalFlowersAndFoliage(
   addCoralDebrisCluster(15.62, 10.52, 14);
   addCoralDebrisCluster(13.45, 11.75, 14);
   addCoralDebrisCluster(11.5, 11.55, 10);
-  // Natural weathered half-buried driftwood branch, bleached coral rubble & coastal sea-oats grounding lower-left dry beach in 03-noon!
-  addDriftwoodLog(8.0, 4.4, 0.48, 1.45, 0.065);
-  addFernOrGrass(8.3, 4.9, false, 0.82);
-  addCoralDebrisCluster(7.8, 4.5, 14);
-  // Grounded upper-berm beach strand accents breaking up lower-left dry beach in 03-noon (clear of 01-sunrise wet swash!)
-  addDriftwoodLog(5.4, 5.8, -0.36, 1.55, 0.062);
-  addCoralDebrisCluster(5.7, 5.9, 12);
+  // Tucked coastal coral debris & sea-oats around relocated berm boulder [4.2, 7.8] (keeps 01-sunrise & 05-sunset open sand spotless!)
+  addFernOrGrass(4.6, 8.2, false, 0.85);
+  addCoralDebrisCluster(4.3, 8.0, 12);
   addFernOrGrass(11.5, 11.55, true, 0.98);
   addFernOrGrass(11.9, 9.5, true, 0.96);
   addFernOrGrass(14.55, 8.15, true, 0.92);
@@ -1759,6 +1812,36 @@ export function createTropicalFlowersAndFoliage(
         pz + Math.sin(a) * r,
         k % 2 === 0,
         rng.range(1.15, 1.85),
+      );
+    }
+    // Natural fallen sun-dried golden-brown coconut palm fronds resting flush on sand beneath overview palms!
+    for (let f = 0; f < 2; f++) {
+      const fa = rng.range(0, Math.PI * 2);
+      const fr = rng.range(0.6, 2.2);
+      const fx = px + Math.cos(fa) * fr;
+      const fz = pz + Math.sin(fa) * fr;
+      const fgy = sampleIslandHeight(fx, fz);
+      if (fgy < 1.05 || overlapsBoulder(fx, fz, 0.6)) continue;
+      addBlade(
+        [fx, fgy + 0.03, fz],
+        fa + rng.range(-0.6, 0.6),
+        0.04,
+        rng.range(1.65, 2.55),
+        rng.range(0.32, 0.48),
+        0.12,
+        [0.2, 0.14, 0.062],
+        [0.36, 0.25, 0.105],
+        0.15,
+        0.88,
+        0.0,
+        0.02,
+        px + f,
+        0.08,
+        6,
+        0.12,
+        false,
+        false,
+        true,
       );
     }
   }

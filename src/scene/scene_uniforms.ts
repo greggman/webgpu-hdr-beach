@@ -87,13 +87,13 @@ export function packFrameUniforms(
     Math.max(0.1, tod.shadowLightDir[1]),
     tod.shadowLightDir[2],
   ];
-  // Cascade 0: razor-sharp 4096x4096 beach cove covering ALL palms, flowers, rocks & dry sand
-  // including the entire elevated overview beach (4.1cm/texel -> ZERO blocky overview shadows!)
+  // Cascade 0: ultra-crisp 4096x4096 beach cove covering ALL foreground palms, flowers, rocks & wet/dry sand
+  // (3.1cm/texel -> razor-sharp botanical contact shadows & ZERO grazing shadow banding in 04/05!)
   computeCascadeMatrix(
-    [-6.0, 2.0, 12.0],
+    [-4.0, 2.0, 10.0],
     safeLightDir,
-    84.0,
-    260.0,
+    64.0,
+    240.0,
     shadowMapRes,
     tmpShadow0,
   );

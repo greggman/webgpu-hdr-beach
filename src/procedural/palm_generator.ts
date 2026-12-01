@@ -295,10 +295,11 @@ export function createCoconutPalms(
     }
   }
 
-  // 3B. Dedicated Silhouette Palms along Sunrise Right Headland (strict solid-ground verification -> ZERO floating trunks!)
+  // 3B. Dedicated Silhouette Palms along Sunrise Right Headland (strict solid-ground verification -> ZERO floating or rock-perched bonsai trunks!)
   for (let i = 0; i < 24; i++) {
     const x = rng.range(48, 132);
     const z = rng.range(-56, -6);
+    if (x > 50 && x < 98 && z < -12 && z > -46) continue;
     const gy = sampleIslandHeight(x, z);
     const gyMin = Math.min(
       sampleIslandHeight(x - 1.5, z),
@@ -393,9 +394,11 @@ export function createCoconutPalms(
     );
   }
   // Short juvenile palms breaking up trunk spacing on right sunrise headland slope & beach berm
+  // (Excludes rocky outcrop crest x in [32..78], z < 2 so ZERO miniature bonsai palms perch atop bare rock in 01-sunrise!)
   for (let i = 0; i < 16; i++) {
     const x = rng.range(22, 92);
     const z = shorelineZ(x) + rng.range(6.0, 26.0);
+    if (x > 32 && x < 78 && z < 4) continue;
     const gy = sampleIslandHeight(x, z);
     if (gy < 1.35 || gy > 16.0 || hitsBoulder(x, z, 0.85) || blocksCamera(x, z))
       continue;
