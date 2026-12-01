@@ -181,13 +181,14 @@ fn evalNightSky(dir: vec3<f32>, moonDir: vec3<f32>, night: f32, timeSec: f32) ->
   );
   let mwStars = starLayer(rotDir + vec3<f32>(2.2, 6.1, 3.8), 510.0, 0.885, timeSec) * band * 1.35;
 
-  var col = (stars + mwStars + mwColor * mwGlow * 1.85) * horizonFade * night;
-
   // High-detail procedural cratered gibbous Moon (calibrated peak radiance ~4.5-6.5 HDR so dark lunar maria stay razor-crisp!)
   let moonCos = dot(dir, moonDir);
   let moonVis = smoothstep(-0.03, 0.06, moonDir.y) * smoothstep(-0.01, 0.02, dir.y);
   let moonAngularRad = 0.0175;
   let ang = acos(clamp(moonCos, -1.0, 1.0));
+  // Natural optical lunar glare gently dims faint background stars within ~12 deg of the full moon!
+  let starMoonFade = mix(1.0, smoothstep(0.055, 0.24, ang), moonVis);
+  var col = (stars * starMoonFade + mwStars * starMoonFade + mwColor * mwGlow * 1.85) * horizonFade * night;
 
   if (ang < moonAngularRad && moonVis > 0.0) {
     let mUp = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(moonDir.y) > 0.95);
@@ -311,15 +312,14 @@ fn raymarchClouds(
     return vec4<f32>(0.0, 0.0, 0.0, 1.0);
   }
 
-  // Full-step per-pixel IGN jitter + 120-step march ELIMINATES concentric onion-skin banding in 08-overview!
-  let maxMarch = min(tEnd, tStart + 28000.0);
-  let coarseStep = (maxMarch - tStart) / 120.0;
-  let fineStep = coarseStep * 0.34;
-  let subJitter = ign(pixelPos);
-
   let night = frame.moonColorNight.w;
   let golden = frame.exposureParams.y;
   let useMoon = night > 0.65;
+  // Extra-fine nocturnal march steps ELIMINATE salt-and-pepper volumetric raymarch grain under bright moonlight in 06-night!
+  let maxMarch = min(tEnd, tStart + 28000.0);
+  let coarseStep = (maxMarch - tStart) / select(120.0, 185.0, useMoon);
+  let fineStep = coarseStep * select(0.34, 0.26, useMoon);
+  let subJitter = ign(pixelPos) * select(1.0, 0.52, useMoon);
   let lightDir = select(sunDir, moonDir, useMoon);
   let lightUp = smoothstep(-0.075, 0.085, lightDir.y);
 
@@ -368,7 +368,7 @@ fn raymarchClouds(
   var t = tStart + subJitter * coarseStep;
   var zeroStreak = 0;
 
-  for (var iter = 0; iter < 280; iter++) {
+  for (var iter = 0; iter < 340; iter++) {
     if (t >= maxMarch || transmittance < 0.015) {
       break;
     }

@@ -92,14 +92,14 @@ export function sampleIslandHeight(x: number, z: number): number {
   const coastWarp = fbm2D(x * 0.0085 + 1.3, z * 0.0085 - 2.4, 3) * 3.8;
   const farHeadlandWave =
     0.5 + 0.5 * Math.sin(x * 0.0155 + coastWarp) * Math.cos(x * 0.0068 - 0.6);
-  const farSpurNoise = ridgedFbm2D(x * 0.018 + 2.1, z * 0.018 - 1.3, 4);
-  const farSpurCrag = ridgedFbm2D(x * 0.048 - 1.4, z * 0.048 + 2.7, 3);
+  const farSpurNoise = ridgedFbm2D(x * 0.02 + 2.1, z * 0.02 - 1.3, 4);
+  const farSpurCrag = ridgedFbm2D(x * 0.058 - 1.4, z * 0.058 + 2.7, 3);
   const farSpurs =
     smoothstep(-142, -258, z - (farHeadlandWave - 0.5) * 96) *
     (1 - smoothstep(-350, -530, z)) *
-    (0.32 + 0.68 * farHeadlandWave) *
-    38.0 *
-    (0.3 + 0.48 * farSpurNoise + 0.36 * farSpurCrag);
+    (0.3 + 0.7 * farHeadlandWave) *
+    40.0 *
+    (0.22 + 0.48 * farSpurNoise + 0.48 * Math.pow(farSpurCrag, 1.35));
   // Staggered foreground foothill ridges (z = -300..-460) giving true layered depth in front of rear massifs
   const foothillZ = (z + 390 - Math.sin(x * 0.0075 + 0.9) * 65) / 105;
   const foothillEnv = Math.exp(-(foothillZ * foothillZ * 1.15));
@@ -124,7 +124,7 @@ export function sampleIslandHeight(x: number, z: number): number {
   }
 
   // Broad multi-shoulder fluted basalt massifs (ALL hero & right-flank massifs craggily fluted like Moorea/Bora Bora!)
-  const pHero = volcanoMassif(x, z, -305, -600, 290, 205, 305, 0.28, true);
+  const pHero = volcanoMassif(x, z, -305, -600, 290, 205, 264, 0.28, true);
   const pWest = volcanoMassif(x, z, -625, -520, 315, 225, 198, -0.22, false);
   const pEast = volcanoMassif(x, z, 30, -765, 310, 200, 242, -0.35, true);
   const pFarRight = volcanoMassif(x, z, 415, -815, 300, 205, 184, 0.18, true);
@@ -180,36 +180,37 @@ function volcanoMassif(
 
   // Bold Na Pali / Moorea cathedral-like radial V-erosion valleys & knife-edge buttress ribs!
   const gWarp = (fbm2D(x * 0.0062 + 2.1, z * 0.0062 - 1.4, 3) - 0.5) * 0.72;
-  const ribPrimary = Math.abs(Math.sin((angle + gWarp) * 4.5 + cx * 0.013));
+  const ribPrimary = Math.abs(Math.sin((angle + gWarp) * 5.0 + cx * 0.013));
   const ribSecondary = Math.abs(
-    Math.sin((angle + gWarp * 1.25) * 9.0 - cx * 0.021),
+    Math.sin((angle + gWarp * 1.25) * 10.0 - cx * 0.021),
   );
-  // Sharp crests with deeply carved V-ravines along mid/lower flanks (fades gently at crest so tops stay rugged!)
-  const fluteZone = smoothstep(0.16, 0.52, r) * (1 - smoothstep(1.35, 2.2, r));
+  // Sharp crests with deeply carved V-ravines along upper/mid/lower flanks!
+  const fluteZone = smoothstep(0.06, 0.38, r) * (1 - smoothstep(1.35, 2.2, r));
   const valleyCut =
     1.0 -
     fluteZone *
-      (0.32 * Math.pow(1.0 - ribPrimary, 1.55) +
-        0.16 * Math.pow(1.0 - ribSecondary, 1.7));
+      (0.38 * Math.pow(1.0 - ribPrimary, 1.48) +
+        0.21 * Math.pow(1.0 - ribSecondary, 1.62));
 
-  // Multi-octave craggy volcanic basalt arêtes & stepped cliff shoulders (ZERO pointed needle pinch!)
+  // Multi-octave craggy volcanic basalt arêtes & stepped cliff shoulders (ZERO smooth domes!)
   const ridgeMacro = ridgedFbm2D(x * 0.0064 + 1.7, z * 0.0064 - 2.3, 4);
-  const ridgeMid = ridgedFbm2D(x * 0.0145 - 3.2, z * 0.0145 + 2.7, 3);
+  const ridgeMid = ridgedFbm2D(x * 0.0155 - 3.2, z * 0.0155 + 2.7, 3);
+  const ridgeFine = ridgedFbm2D(x * 0.032 + 5.1, z * 0.032 - 4.3, 3);
   // Soft-shouldered profile: broad muscular volcanic massif with stepped craggy basalt summit teeth!
   const softEnv = Math.pow(envelope, isMonolith ? 0.72 : 0.84);
   const shoulder = softEnv / (0.68 + 0.62 * softEnv * softEnv);
   // Secondary asymmetric basalt tooth/crag along the ridge crest for authentic Bora Bora / Moorea twin-shoulder silhouette
   const crestUndul =
-    0.84 +
-    0.22 * Math.cos(u * 4.6 + cx * 0.017) +
-    0.1 * Math.sin(u * 9.2 - cz * 0.011);
+    0.82 +
+    0.26 * Math.cos(u * 5.2 + cx * 0.017) +
+    0.13 * Math.sin(u * 10.6 - cz * 0.011);
   const baseH =
     maxHeight *
     (isMonolith ? 1.06 : 1.08) *
     shoulder *
     valleyCut *
     crestUndul *
-    (0.56 + 0.34 * ridgeMacro + 0.14 * ridgeMid);
+    (0.5 + 0.34 * ridgeMacro + 0.14 * ridgeMid + 0.09 * ridgeFine);
   return Math.max(0, baseH);
 }
 

@@ -87,12 +87,12 @@ const STATIC_PRESETS: Record<
     target: [11.2, 1.45, 6.2],
     fovDeg: 45,
   },
-  // High unobstructed panoramic overlook framing palms gracefully along left/lower edges while opening
-  // the entire sweeping crescent beach, rocky headland, turquoise lagoon & volcanic peaks!
+  // High unobstructed panoramic overlook with full volcanic summit headroom, palms framing only the outer
+  // bottom-left edge, and the entire sweeping crescent white beach, rocky point & turquoise lagoon open!
   overview: {
-    eye: [45.0, 34.8, 34.2],
-    target: [-26.0, 3.5, -52.0],
-    fovDeg: 50,
+    eye: [46.5, 40.5, 27.5],
+    target: [-26.0, 10.5, -56.0],
+    fovDeg: 52,
   },
 };
 

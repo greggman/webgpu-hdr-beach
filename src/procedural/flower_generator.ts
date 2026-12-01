@@ -811,17 +811,45 @@ export function createTropicalFlowersAndFoliage(
         }
       }
 
-      // Attach lifelike scaled hibiscus blossoms nestled snugly amidst curved calyx leaves (ZERO bare lollipop sticks!)
-      if (b % 2 === 0 || rng.next() < 0.76) {
+      // Attach multi-stage hibiscus lifecycle: full open velvety blossoms, cupped half-open blooms & pointed spiral buds!
+      const stageRoll = rng.next();
+      if (heroDetail && stageRoll < 0.22) {
+        // Unopened crimson/amber twisted spiral hibiscus bud nestled inside green calyx sepals!
+        const budBase: Vec3 = [p3[0], p3[1] + 0.008, p3[2]];
+        const budMid: Vec3 = [
+          p3[0] + Math.cos(a) * 0.032,
+          p3[1] + 0.046,
+          p3[2] + Math.sin(a) * 0.032,
+        ];
+        const budTip: Vec3 = [
+          p3[0] + Math.cos(a) * 0.064,
+          p3[1] + 0.088,
+          p3[2] + Math.sin(a) * 0.064,
+        ];
+        addWoodyTube(
+          [budBase, budMid, budTip],
+          0.022,
+          0.004,
+          [0.025, 0.088, 0.016],
+          primaryVariant === 2 ? [0.88, 0.36, 0.02] : [0.76, 0.025, 0.045],
+          0.11,
+          phase + b,
+          6,
+          0.32,
+        );
+      } else if (b % 2 === 0 || stageRoll < 0.78) {
         const variant =
           rng.next() < 0.76 ? primaryVariant : (primaryVariant + 1) % 3;
         const bloomPt = b % 3 === 1 ? p2 : p3;
-        const bPitch = rng.range(0.02, 0.44);
+        const isHalfOpen = heroDetail && stageRoll > 0.62;
+        const bPitch = isHalfOpen
+          ? rng.range(0.32, 0.62)
+          : rng.range(0.02, 0.44);
         addHibiscusBloom(
           [bloomPt[0], bloomPt[1] + 0.015, bloomPt[2]],
           a + rng.range(-0.65, 0.65),
           bPitch,
-          rng.range(0.68, 0.94),
+          isHalfOpen ? rng.range(0.52, 0.66) : rng.range(0.7, 0.96),
           variant,
           phase + b * 1.1,
           heroDetail,
@@ -1696,10 +1724,73 @@ export function createTropicalFlowersAndFoliage(
   addCoralDebrisCluster(14.0, 9.8, 10);
   addCoralDebrisCluster(15.2, 10.7, 8);
   // Substantial weathered gnarled coastal driftwood log nestled naturally into the sea-oats & fern border
-  // (replaces ambiguous small grey sand sliver with unmistakable grounded beach driftwood + coastal grass!)
-  addDriftwoodLog(13.85, 11.45, -0.24, 1.95, 0.092);
+  // + fallen crimson/gold hibiscus petals, weathered coastal twigs & coral rubble grounding hero bush, driftwood & grass tufts!
+  addDriftwoodLog(13.85, 11.45, -0.24, 1.95, 0.098);
   addFernOrGrass(13.15, 11.65, false, 0.78);
   addFernOrGrass(14.45, 11.35, true, 0.82);
+  addCoralDebrisCluster(13.85, 11.45, 18);
+  addCoralDebrisCluster(14.75, 11.75, 12);
+  addCoralDebrisCluster(15.4, 10.6, 12);
+  addCoralDebrisCluster(16.05, 10.95, 10);
+  // Natural scattered fallen hibiscus petals & dry woody twigs resting flush on sand beneath the hero bush & driftwood!
+  for (let fp = 0; fp < 14; fp++) {
+    const fpx = rng.range(11.4, 15.6);
+    const fpz = rng.range(8.2, 11.9);
+    const fpy = sampleIslandHeight(fpx, fpz);
+    if (fpy < 1.0 || overlapsBoulder(fpx, fpz, 0.3)) continue;
+    const isTwig = fp % 3 === 0;
+    if (isTwig) {
+      const ta = rng.range(0, Math.PI * 2);
+      const tLen = rng.range(0.18, 0.36);
+      const tEndX = fpx + Math.cos(ta) * tLen;
+      const tEndZ = fpz + Math.sin(ta) * tLen;
+      addWoodyTube(
+        [
+          [fpx, fpy + 0.008, fpz],
+          [tEndX, sampleIslandHeight(tEndX, tEndZ) + 0.004, tEndZ],
+        ],
+        0.009,
+        0.005,
+        [0.24, 0.19, 0.14],
+        [0.32, 0.27, 0.21],
+        0.0,
+        fp,
+        5,
+        0.92,
+      );
+    } else {
+      const petalCol: Vec3 =
+        fp % 2 === 0 ? [0.76, 0.08, 0.07] : [0.88, 0.42, 0.06];
+      addBlade(
+        [fpx, fpy + 0.012, fpz],
+        rng.range(0, Math.PI * 2),
+        0.04,
+        rng.range(0.065, 0.095),
+        rng.range(0.048, 0.068),
+        0.08,
+        [petalCol[0] * 0.55, petalCol[1] * 0.55, petalCol[2] * 0.55],
+        petalCol,
+        0.48,
+        0.42,
+        0.0,
+        0.0,
+        fp,
+        0.18,
+        4,
+        0.06,
+        true,
+        true,
+        true,
+      );
+    }
+  }
+  // Natural coral-rubble & beach-grass grounding around rock-to-sand edges in 03-noon & foremost right leaning palm base in 01-sunrise!
+  addCoralDebrisCluster(-16.0, -4.4, 22);
+  addCoralDebrisCluster(-18.5, -3.5, 22);
+  addCoralDebrisCluster(-21.2, -2.5, 18);
+  addFernOrGrass(30.4, 5.2, false, 1.15);
+  addFernOrGrass(31.2, 4.9, true, 1.05);
+  addCoralDebrisCluster(30.6, 4.9, 16);
   // Connected creeping tropical beach morning-glory (Ipomoea) runner vines hugging sand around shrub roots
   // (paired leaves attached directly along real 3D green runner stems — ZERO detached floating leaves on bare sand!)
   const addBeachVineMat = (
