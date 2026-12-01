@@ -236,23 +236,23 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-16.2, -4.6, 0.48],
     [-14.5, -5.2, 0.36],
     [-17.4, -5.4, 0.42],
-    // Hero botanical close-up deeply half-buried weathered basalt stones (68% buried in sand!)
-    [15.72, 10.58, 0.24],
-    [16.05, 10.24, 0.16],
+    // Hero botanical close-up deeply buried rounded volcanic basalt stones tucked beside fern clump (80% buried — ZERO pasted shards!)
+    [15.46, 10.64, 0.22],
+    [15.78, 10.42, 0.13],
   ];
   for (const [cx, cz, cr] of cobbles) {
     addBoulder(
       cx,
       cz,
-      cr * rng.range(1.0, 1.38),
-      cr * rng.range(0.32, 0.46),
-      cr * rng.range(0.9, 1.28),
-      0.74,
+      cr * rng.range(1.0, 1.35),
+      cr * rng.range(0.28, 0.42),
+      cr * rng.range(0.92, 1.26),
+      0.8,
     );
   }
 
-  // 2. Dramatic left-cove rocky headland boulders + cleanly emerging wet dark tide-pool basalt stacks!
-  //    (Cleanly emerges 0.6-0.95m above sea level -> 100% KILLS glowing mint-green floating pancake in 02/03/07!)
+  // 2. Dramatic left-cove rocky headland boulders + cleanly emerging wet dark tide-pool basalt stacks
+  //    + rocky coastal ledges dressing the left headland slope behind palms (ZERO bare green hill behind rocks!)
   const leftOutcrop: Array<[number, number, number, number, number, number]> = [
     [-21.0, -4.5, 4.6, 3.2, 3.8, 0.34],
     [-25.5, -8.0, 6.2, 4.4, 5.0, 0.34],
@@ -263,6 +263,14 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     [-34.0, -18.5, 7.8, 5.2, 6.2, 0.34],
     [-12.8, -11.5, 2.25, 1.72, 1.95, 0.14],
     [-8.5, -13.8, 1.65, 1.42, 1.45, 0.12],
+    // Left coastal hill rocky basalt ledges breaking up exposed green slope behind left palms!
+    [-33.5, 0.5, 5.2, 2.8, 4.0, 0.42],
+    [-42.0, -2.5, 6.8, 3.6, 5.2, 0.42],
+    [-51.0, -6.5, 8.0, 4.2, 6.0, 0.42],
+    // Craggy sea-stack basalt boulders crowning the offshore bay reef islet (angular silhouette in 01-sunrise & 08-overview!)
+    [114.0, -242.0, 10.5, 9.5, 9.0, 0.34],
+    [126.0, -248.0, 8.5, 7.5, 8.0, 0.34],
+    [106.0, -252.0, 7.5, 6.2, 7.0, 0.36],
   ];
   for (const [x, z, sx, sy, sz, sink] of leftOutcrop) {
     addBoulder(x, z, sx, sy, sz, sink);

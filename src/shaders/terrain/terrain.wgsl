@@ -96,6 +96,48 @@ fn hash21(p: vec2<f32>) -> f32 {
   return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453123);
 }
 
+fn hash22(p: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>(
+    fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453),
+    fract(sin(dot(p, vec2<f32>(269.5, 183.3))) * 43758.5453)
+  );
+}
+
+// World-space Voronoi/Worley 3D tropical rainforest tree-crown canopy dome generator:
+// Returns (edgeGapAO, cellSeed, domeNormalX, domeNormalZ) so distant mountain foothills & islets
+// resolve into thousands of individual sunlit tree crowns & deep shadowed canopy valleys (ZERO Play-Doh velvet!).
+fn voronoiCanopyDome(p: vec2<f32>) -> vec4<f32> {
+  let cell = floor(p);
+  let frac = fract(p);
+  var f1 = 8.0;
+  var f2 = 8.0;
+  var bestVec = vec2<f32>(0.0);
+  var bestId = vec2<f32>(0.0);
+  for (var dy = -1; dy <= 1; dy++) {
+    for (var dx = -1; dx <= 1; dx++) {
+      let off = vec2<f32>(f32(dx), f32(dy));
+      let nb = cell + off;
+      let rnd = hash22(nb);
+      let pt = off + rnd * 0.78 + 0.11 - frac;
+      let d = dot(pt, pt);
+      if (d < f1) {
+        f2 = f1;
+        f1 = d;
+        bestVec = pt;
+        bestId = nb;
+      } else if (d < f2) {
+        f2 = d;
+      }
+    }
+  }
+  let d1 = sqrt(f1);
+  let d2 = sqrt(f2);
+  let edgeGap = smoothstep(0.0, 0.34, d2 - d1);
+  let domeSlope = -bestVec / max(0.28, d1 + 0.28);
+  let seed = hash21(bestId);
+  return vec4<f32>(edgeGap, seed, domeSlope.x, domeSlope.y);
+}
+
 fn ign(pixel: vec2<f32>) -> f32 {
   return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
 }
@@ -325,9 +367,9 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let s1 = textureSample(sandPbrTex, repeatSampler, sandUv1);
   let sMicro = textureSample(sandPbrTex, repeatSampler, sandUvMicro);
 
-  // Radiant warm creamy Bora Bora coral sand (#efe6d8 sunlit, crisp fine micro-grain & shell flecks!)
+  // Radiant warm creamy Bora Bora coral sand (#eee3d2 sunlit, crisp micro-grain, wind ripples & shell flecks!)
   let worldFootprint = max(length(dpdx(wp)), length(dpdy(wp)));
-  let warmDrift = mix(vec3<f32>(0.73, 0.68, 0.59), vec3<f32>(0.84, 0.79, 0.70), macroN1);
+  let warmDrift = mix(vec3<f32>(0.78, 0.72, 0.62), vec3<f32>(0.88, 0.83, 0.73), macroN1);
   let rippleTone = mix(0.86, 1.09, s0.b * 0.42 + s1.b * 0.24 + sMicro.b * 0.34);
   var sandAlbedo = warmDrift * rippleTone;
   let grainMottle = noise2D(wp.xz * 7.8);
@@ -478,35 +520,45 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let rockN = normalize(baseN - rockGrad * grazingSafe + flutePush);
 
   // -------------------------------------------------------------------------
-  // 3. Crisp Granular Tropical Rainforest Canopy Volume (NEVER blurry olive velvet at 350-900m!)
+  // 3. Dense Organic Fractal + Micro-Voronoi Tropical Rainforest Canopy
+  //    (Reads as thousands of dense tiny 2.5-4.5m rainforest trees — ZERO Play-Doh clay AND ZERO alligator-scale Voronoi cells!)
   // -------------------------------------------------------------------------
-  // Distance-calibrated Nyquist envelopes keep 3m-12m rainforest tree domes razor-crisp on distant peaks!
-  let nyqMid = 1.0 - smoothstep(5.0, 14.0, worldFootprint);
-  let nyqTree = 1.0 - smoothstep(2.2, 6.8, worldFootprint);
-  let nyqFine = 1.0 - smoothstep(0.75, 2.6, worldFootprint);
+  let nyqCrownMacro = 1.0 - smoothstep(5.5, 14.0, worldFootprint);
+  let nyqCrownMid = 1.0 - smoothstep(2.2, 6.2, worldFootprint);
+  let nyqFine = 1.0 - smoothstep(0.75, 2.4, worldFootprint);
 
-  let crownBroad = fbm2(wp.xz * 0.036 + vec2<f32>(macroN1 * 1.8, macroN0 * 1.8));
-  let crownCluster = mix(0.5, fbm2(wp.xz * 0.115 + vec2<f32>(crownBroad * 1.5, -macroN0 * 1.2)), nyqMid);
-  // Crisp individual rainforest tree-crown domes (ridged peaks + deep inter-crown shadow pockets!)
-  let rawTreeA = noise2D(wp.xz * 0.27 + vec2<f32>(crownCluster * 1.3, -crownBroad * 0.9));
-  let rawTreeB = noise2D(wp.xz * 0.54 + vec2<f32>(-crownBroad * 1.1, crownCluster * 1.4));
-  let crownTree = mix(0.5, rawTreeA * 0.62 + rawTreeB * 0.38, nyqTree);
-  let crownLeaf = mix(0.5, noise2D(wp.xz * 1.25), nyqFine);
-  // Bold Moorea/Kauai rainforest canopy relief: deep cool-emerald valley pockets vs bright sunlit yellow-green crowns!
-  let crownDome = smoothstep(0.18, 0.80, crownBroad * 0.20 + crownCluster * 0.36 + crownTree * 0.44);
-  let crownHighlight = smoothstep(0.42, 0.82, crownCluster * 0.32 + crownTree * 0.52 + crownLeaf * 0.16);
-  let ravineDark = smoothstep(0.22, 0.68, in.cavity);
+  let crownBroad = fbm2(wp.xz * 0.032 + vec2<f32>(macroN1 * 1.8, macroN0 * 1.8));
+  let crownWarp = vec2<f32>(
+    fbm2(wp.xz * 0.085 + vec2<f32>(1.4, -2.3)),
+    fbm2(wp.xz * 0.085 + vec2<f32>(-3.1, 2.7))
+  ) * 1.45;
+  // Fine domain-warped micro-crowns (2.5-4.2m scale) blended with organic multi-octave FBM clusters
+  let vMacro = voronoiCanopyDome(wp.xz * 0.25 + crownWarp);
+  let vMicro = voronoiCanopyDome(wp.xz * 0.52 - crownWarp * 0.8 + vec2<f32>(3.7, 1.9));
+  let fbmCluster = fbm2(wp.xz * 0.14 + crownWarp * 0.55);
+  let fbmStipple = noise2D(wp.xz * 0.72 + crownWarp * 0.35);
+  let crownLeaf = mix(0.5, noise2D(wp.xz * 1.45), nyqFine);
 
-  var jungleAlbedo = mix(
-    vec3<f32>(0.005, 0.022, 0.006),
-    vec3<f32>(0.048, 0.128, 0.017),
-    crownDome
-  );
-  jungleAlbedo = mix(jungleAlbedo, vec3<f32>(0.135, 0.215, 0.030), crownHighlight * ravineDark * 0.78);
+  // Subtle organic inter-crown crevice darkening (soft 0.66..1.12 shading -> NO dark polygon gridlines!)
+  let macroGapAo = mix(1.0, mix(0.68, 1.10, vMacro.x), nyqCrownMacro);
+  let microGapAo = mix(1.0, mix(0.76, 1.08, vMicro.x), nyqCrownMid);
+  let canopyCrownAo = macroGapAo * microGapAo * mix(0.66, 1.24, fbmCluster);
+
+  // Rich natural tropical rainforest species palette: deep emerald valleys, mid-canopy greens, sunlit olive & palm crowns
+  let treeTone = clamp(fbmCluster * 0.50 + vMacro.y * 0.28 + fbmStipple * 0.22, 0.0, 1.0);
+  let deepCanopy = vec3<f32>(0.010, 0.038, 0.009);
+  let midCanopy = vec3<f32>(0.034, 0.094, 0.016);
+  let sunlitOlive = vec3<f32>(0.088, 0.148, 0.022);
+  let palmFleck = vec3<f32>(0.132, 0.178, 0.030);
+  var crownCol = mix(deepCanopy, midCanopy, smoothstep(0.14, 0.54, treeTone));
+  crownCol = mix(crownCol, sunlitOlive, smoothstep(0.50, 0.84, treeTone));
+  crownCol = mix(crownCol, palmFleck, smoothstep(0.76, 0.96, vMacro.y * 0.55 + fbmStipple * 0.45) * nyqCrownMacro * 0.72);
+
+  let ravineDark = smoothstep(0.18, 0.70, in.cavity);
+  var jungleAlbedo = crownCol * canopyCrownAo * mix(0.32, 1.26, ravineDark) * (0.86 + 0.28 * crownBroad);
   // Crisp jagged dark-emerald coastal treeline silhouette band framing the far bay shore!
   let farShoreBelt = smoothstep(115.0, 220.0, camDist) * smoothstep(1.2, 4.2, wp.y) * (1.0 - smoothstep(14.0, 32.0, wp.y));
-  let farTreeLump = smoothstep(0.22, 0.76, crownCluster * 0.48 + crownTree * 0.52);
-  jungleAlbedo = mix(jungleAlbedo, vec3<f32>(0.006, 0.036, 0.009) * (0.34 + 1.48 * farTreeLump), farShoreBelt * 0.86);
+  jungleAlbedo = mix(jungleAlbedo, vec3<f32>(0.008, 0.042, 0.010) * (0.48 + 1.15 * fbmCluster), farShoreBelt * 0.68);
   // Far bay recessed sandy pocket coves + rocky shoreline points break up ruler-straight far waterline!
   let farCovePocket =
     (1.0 - smoothstep(-240.0, -95.0, wp.z)) *
@@ -516,13 +568,13 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   let farRockPoint =
     (1.0 - smoothstep(-260.0, -95.0, wp.z)) *
     (1.0 - smoothstep(1.5, 6.2, wp.y)) *
-    smoothstep(0.09, 0.24, slope);
-  jungleAlbedo = mix(jungleAlbedo * 0.24, jungleAlbedo * vec3<f32>(1.32, 1.22, 0.82), ravineDark);
-  let jungleRoughness = 0.90 - crownLeaf * 0.05;
-  // Strong bumpy multi-scale canopy dome normal perturbation catches crisp sunlit tree-top sides & dark leeward valleys!
-  let canopyNx = ((crownCluster - 0.5) * 1.45 * nyqMid + (crownTree - 0.5) * 1.85 * nyqTree + (rawTreeB - 0.5) * 0.75 * nyqFine) * grazingSafe;
-  let canopyNz = ((crownBroad - 0.5) * 0.55 - (crownCluster - 0.5) * 1.35 * nyqMid + (crownTree - 0.5) * 1.65 * nyqTree) * grazingSafe;
-  let jungleN = normalize(baseN + vec3<f32>(canopyNx, 0.0, canopyNz));
+    smoothstep(0.08, 0.22, slope);
+  // Strictly high matte velvet foliage roughness (0.93..0.98 -> ZERO plastic/rubber specular sheen on left mound in 04-golden-hour!)
+  let jungleRoughness = clamp(0.95 - crownLeaf * 0.03, 0.92, 0.98);
+  // Fine organic granular canopy normal relief (catches crisp sunlit micro-trees without pillowy Voronoi bubbles!)
+  let domeNx = (vMacro.z * 0.42 * nyqCrownMacro + vMicro.z * 0.36 * nyqCrownMid + (fbmCluster - 0.5) * 0.85 * nyqCrownMacro + (fbmStipple - 0.5) * 0.55 * nyqCrownMid) * grazingSafe;
+  let domeNz = (vMacro.w * 0.42 * nyqCrownMacro + vMicro.w * 0.36 * nyqCrownMid - (fbmCluster - 0.5) * 0.85 * nyqCrownMacro + (crownLeaf - 0.5) * 0.45 * nyqFine) * grazingSafe;
+  let jungleN = normalize(baseN + vec3<f32>(domeNx, 0.0, domeNz));
 
   // -------------------------------------------------------------------------
   // 4. Biome Splatting (Coral Sand -> Dramatic Fluted Basalt Cliffs -> Granular Mountain Rainforest)
@@ -603,9 +655,9 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
       let D = ggxDistribution(ndh, max(0.065, roughness));
       let G = smithGeometry(ndv, ndl, max(0.065, roughness));
       let F = fresnelSchlick(vdh, f0);
-      // Direct GGX specular strictly confined to wet glossy swash (kills 10m plastic sun/moon glare on dry beach!)
-      let rockSpecDamp = 1.0 - mtnDistMask * 0.92;
-      let sandSpecGate = mix(mix(0.04, 1.0, wetMirror), 1.0, nonSandMask);
+      // Direct GGX specular strictly confined to wet glossy swash (ZERO plastic sheen on dry sand OR grassy hills in 04-golden-hour!)
+      let rockSpecDamp = (1.0 - mtnDistMask * 0.94) * (1.0 - jungleMask * 0.96);
+      let sandSpecGate = mix(mix(0.03, 1.0, wetMirror), 0.35, nonSandMask);
       let spec = min((D * G * F) / max(0.001, 4.0 * ndv * ndl), vec3<f32>(0.68)) * rockSpecDamp * sandSpecGate;
       let kd = vec3<f32>(1.0) - F;
       let sunShadow = select(shadow, 1.0, night > 0.5) * mtnCloudShadow;
@@ -702,34 +754,36 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
   color = applyNightPurkinje(color, night) * mix(1.0, 0.62, night * nonSandMask);
 
   // -------------------------------------------------------------------------
-  // 6. Layered Depth-Driven Tropical Aerial Perspective (separates near foothills from rear volcanic peaks!)
+  // 6. Physical Beer-Lambert Distance-Started Aerial Perspective
+  //    (Zero milky near-range haze on <40m headlands; clean depth layering on 300-950m volcanic ranges!)
   // -------------------------------------------------------------------------
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
-  let hazeSky = textureSampleLevel(
+  let hazeSkyRaw = textureSampleLevel(
     skyViewLut,
     clampSampler,
     dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.55 + 0.03), viewDir.z))),
     0.0
   ).rgb;
+  let hazeSky = clampPeak(hazeSkyRaw, 1.55);
   let nightHazeCol = vec3<f32>(0.012, 0.028, 0.068);
   let dayAzureHaze = mix(hazeSky, hazeSky * vec3<f32>(0.80, 0.96, 1.20), 0.44);
   let twilightHaze = mix(dayAzureHaze, hazeSky * vec3<f32>(0.84, 0.68, 1.08), golden * 0.66);
   let finalHazeCol = mix(twilightHaze, max(hazeSky, nightHazeCol), night);
-  // Distance-gated aerial perspective keeps near foothills (220-420m) crisp & dark in front of hazier rear peaks (650-950m)!
-  let altScale = exp(-max(0.0, wp.y) * mix(0.0038, 0.0072, golden));
+  let hazeDist = max(0.0, camDist - 38.0);
+  let altScale = exp(-max(0.0, wp.y) * mix(0.0038, 0.0075, golden));
   let mistNoise = fbm2(wp.xz * 0.0065 + vec2<f32>(timeSec * 0.008, 0.0));
   let orographicMist =
     smoothstep(380.0, 740.0, camDist) *
     exp(-pow((wp.y - 46.0) / 42.0, 2.0)) *
     (1.0 - in.cavity * 0.72) *
     smoothstep(0.36, 0.78, mistNoise) *
-    0.28;
+    0.26;
   let seaLevelNightMist = night * smoothstep(220.0, 460.0, camDist) * exp(-max(0.0, wp.y) * 0.060) * 0.34;
-  let depthRamp = smoothstep(95.0, 360.0, camDist);
-  let fogDensity = mix(0.00044, 0.00032, golden) * (0.50 + 0.50 * altScale) * (0.35 + 0.65 * depthRamp);
-  let fogFactor = clamp(1.0 - exp(-camDist * fogDensity) + orographicMist + seaLevelNightMist, 0.0, 0.72);
-  let sunFwd = pow(max(0.0, dot(viewDir, sunDir)), 5.0) * smoothstep(-0.04, 0.15, sunDir.y);
-  let inScatter = finalHazeCol + frame.sunColorInt.rgb * sunFwd * 0.14;
+  let depthRamp = smoothstep(85.0, 340.0, camDist);
+  let fogDensity = mix(0.00044, 0.00034, golden) * (0.50 + 0.50 * altScale) * (0.35 + 0.65 * depthRamp);
+  let fogFactor = clamp(1.0 - exp(-hazeDist * fogDensity) + orographicMist + seaLevelNightMist, 0.0, 0.70);
+  let sunFwd = pow(max(0.0, dot(viewDir, sunDir)), 5.0) * smoothstep(-0.04, 0.15, sunDir.y) * smoothstep(95.0, 280.0, camDist);
+  let inScatter = finalHazeCol + frame.sunColorInt.rgb * sunFwd * 0.12;
   color = mix(color, inScatter, fogFactor);
 
   if (in.clipPlane < 0.0) {

@@ -108,7 +108,10 @@ export function createTropicalFlowersAndFoliage(
               (0.12 * Math.sin(t * Math.PI * 3.0 + phase) +
                 0.06 * Math.cos(t * Math.PI * 5.5 - phase * 1.3))
           : 1.0;
-      const endRound = gnarl > 0 && (i === 0 || i === rings - 1) ? 0.58 : 1.0;
+      const endRound =
+        gnarl > 0
+          ? Math.min(1.0, Math.min(t / 0.16, (1.0 - t) / 0.16) * 0.72 + 0.28)
+          : 1.0;
       const rad = lerp(rStart, rEnd, t) * knotSwell * endRound;
 
       const ringPts: Vec3[] = [];
@@ -516,52 +519,52 @@ export function createTropicalFlowersAndFoliage(
       );
     }
 
-    // Gracefully curved staminal column topped with golden pollen anthers & crimson stigma pads!
-    const stLen = 0.136 * scale;
+    // Prominent curved hibiscus staminal column topped with vivid golden pollen anthers & velvet crimson stigma pads!
+    const stLen = 0.175 * scale;
     const stMid: Vec3 = [
-      center[0] + Math.cos(faceYaw) * 0.024 * scale,
-      center[1] + stLen * 0.56,
-      center[2] + Math.sin(faceYaw) * 0.024 * scale,
+      center[0] + Math.cos(faceYaw) * 0.032 * scale,
+      center[1] + stLen * 0.58,
+      center[2] + Math.sin(faceYaw) * 0.032 * scale,
     ];
     const stTip: Vec3 = [
-      center[0] + Math.cos(faceYaw) * 0.066 * scale,
+      center[0] + Math.cos(faceYaw) * 0.088 * scale,
       center[1] + stLen,
-      center[2] + Math.sin(faceYaw) * 0.066 * scale,
+      center[2] + Math.sin(faceYaw) * 0.088 * scale,
     ];
     addWoodyTube(
       [center, stMid, stTip],
-      0.0072 * scale,
-      0.0036 * scale,
+      0.0095 * scale,
+      0.0052 * scale,
       rimCol,
-      [0.84, 0.16, 0.12],
+      [0.9, 0.18, 0.12],
       0.12,
       phase,
-      5,
-      0.44,
+      6,
+      0.4,
     );
-    for (let k = 0; k < 12; k++) {
-      const ka = faceYaw + (k / 12) * Math.PI * 2;
-      const ringT = 0.66 + (k % 3) * 0.13;
+    for (let k = 0; k < 14; k++) {
+      const ka = faceYaw + (k / 14) * Math.PI * 2;
+      const ringT = 0.62 + (k % 4) * 0.11;
       const ax =
-        lerp(center[0], stTip[0], ringT) + Math.cos(ka) * 0.009 * scale;
+        lerp(center[0], stTip[0], ringT) + Math.cos(ka) * 0.013 * scale;
       const ay = lerp(center[1], stTip[1], ringT);
       const az =
-        lerp(center[2], stTip[2], ringT) + Math.sin(ka) * 0.009 * scale;
+        lerp(center[2], stTip[2], ringT) + Math.sin(ka) * 0.013 * scale;
       addBlade(
         [ax, ay, az],
         ka,
-        0.24,
-        0.018 * scale,
-        0.015 * scale,
+        0.26,
+        0.026 * scale,
+        0.022 * scale,
         0.12,
-        [0.98, 0.78, 0.06],
-        [1.0, 0.92, 0.16],
-        0.72,
-        0.44,
+        [0.98, 0.78, 0.04],
+        [1.0, 0.94, 0.14],
+        0.74,
+        0.38,
         0.11,
         0.14,
         phase + k,
-        0.24,
+        0.28,
         4,
         0,
         true,
@@ -978,71 +981,84 @@ export function createTropicalFlowersAndFoliage(
         6,
         0.38,
       );
-      // Fuller sculptural boat-shaped spathe (1.32x richer bloom presence!)
+      // Sculpted 7-segment horizontal curved boat-shaped dark olive-to-crimson Bird-of-Paradise spathe bract!
+      // Orient bloom head at graceful 3/4 tangential angle so iconic crane silhouette reads clearly from every camera!
+      const headYaw = ba + 0.72 + (b % 2 === 0 ? 0.18 : -0.18);
       addBlade(
         top,
-        ba,
-        0.14,
-        0.26 * scale,
-        0.072 * scale,
-        0.05,
-        [0.075, 0.165, 0.042],
-        [0.42, 0.095, 0.068],
+        headYaw,
+        0.06,
+        0.33 * scale,
+        0.095 * scale,
+        -0.2,
+        [0.048, 0.125, 0.028],
+        [0.52, 0.075, 0.085],
         0.44,
-        0.34,
+        0.28,
         0.14,
         0.18,
         phase + b,
-        0.32,
-        4,
-        0,
+        0.38,
+        7,
+        0.05,
+        true,
+        false,
+        false,
       );
-      // 3 fiery orange sepals + royal cobalt inner petals (generous hero tropical scale!)
-      for (let s = 0; s < 3; s++) {
+      // 5 gracefully arched slender fiery-orange sepals fanning sequentially along the curved boat keel!
+      for (let s = 0; s < 5; s++) {
+        const keelOff = (0.045 + s * 0.036) * scale;
         addBlade(
           [
-            top[0] + Math.cos(ba) * 0.05,
-            top[1] + 0.018,
-            top[2] + Math.sin(ba) * 0.05,
+            top[0] + Math.cos(headYaw) * keelOff,
+            top[1] + 0.018 * scale,
+            top[2] + Math.sin(headYaw) * keelOff,
           ],
-          ba + (s - 1) * 0.22,
-          0.72 + s * 0.16,
-          0.23 * scale,
-          0.062 * scale,
-          0.14,
-          [0.82, 0.2, 0.012],
-          [0.96, 0.42, 0.018],
-          0.78,
-          0.32,
+          headYaw + (s - 2) * 0.14,
+          0.54 + (4 - s) * 0.15,
+          (0.25 - s * 0.018) * scale,
+          0.058 * scale,
+          0.26,
+          [0.86, 0.22, 0.008],
+          [0.99, 0.48, 0.016],
+          0.8,
+          0.28,
           0.15,
           0.22,
           phase + b + s,
-          0.38,
-          5,
-          0,
+          0.42,
+          7,
+          0.07,
+          true,
+          false,
+          false,
         );
       }
+      // Sculpted horizontal royal-cobalt arrow tongue petal emerging forward from the boat spathe!
       addBlade(
         [
-          top[0] + Math.cos(ba) * 0.09,
-          top[1] + 0.018,
-          top[2] + Math.sin(ba) * 0.09,
+          top[0] + Math.cos(headYaw) * 0.12 * scale,
+          top[1] + 0.022 * scale,
+          top[2] + Math.sin(headYaw) * 0.12 * scale,
         ],
-        ba,
-        0.44,
-        0.17 * scale,
-        0.052 * scale,
-        0.06,
-        [0.028, 0.105, 0.76],
-        [0.085, 0.24, 0.92],
-        0.72,
-        0.28,
+        headYaw,
+        0.22,
+        0.22 * scale,
+        0.068 * scale,
+        0.1,
+        [0.02, 0.1, 0.82],
+        [0.075, 0.28, 0.98],
+        0.74,
+        0.24,
         0.16,
         0.22,
         phase + b,
-        0.46,
-        4,
-        0,
+        0.52,
+        6,
+        0.04,
+        true,
+        false,
+        false,
       );
     }
   };
@@ -1196,8 +1212,9 @@ export function createTropicalFlowersAndFoliage(
       const wx = cx + dx * (t - 0.5) * length - dz * bend;
       const wz = cz + dz * (t - 0.5) * length + dx * bend;
       const gy = sampleIslandHeight(wx, wz);
-      // Embed lower ~42% cleanly into wind-drifted coral sand (anchored solid ends, gentle bowed center!)
-      const buryLift = Math.sin(t * Math.PI) * radius * 0.18 - radius * 0.24;
+      // Plunge BOTH ends deeply beneath wind-drifted coral sand (-2.25*r) so ZERO end cap ever hovers above triangulated beach mesh!
+      const buryLift =
+        Math.pow(Math.sin(t * Math.PI), 1.35) * radius * 2.05 - radius * 2.25;
       pts.push([wx, gy + buryLift, wz]);
     }
     const bleachedA: Vec3 = [0.56, 0.52, 0.45];
@@ -1215,18 +1232,18 @@ export function createTropicalFlowersAndFoliage(
       0.34,
     );
 
-    // One natural weathered broken side limb arcing organically upward (clean tapered end!)
-    const fork = pts[9];
+    // One natural weathered broken side stub nestled low against the sand!
+    const fork = pts[8];
     const bYaw = yaw + 0.58;
     const bMid: Vec3 = [
-      fork[0] + Math.cos(bYaw) * length * 0.14,
-      fork[1] + radius * 0.62,
-      fork[2] + Math.sin(bYaw) * length * 0.14,
+      fork[0] + Math.cos(bYaw) * length * 0.11,
+      fork[1] + radius * 0.24,
+      fork[2] + Math.sin(bYaw) * length * 0.11,
     ];
     const bTip: Vec3 = [
-      fork[0] + Math.cos(bYaw + 0.34) * length * 0.25,
-      fork[1] + radius * 0.96,
-      fork[2] + Math.sin(bYaw + 0.34) * length * 0.25,
+      fork[0] + Math.cos(bYaw + 0.34) * length * 0.19,
+      fork[1] + radius * 0.42,
+      fork[2] + Math.sin(bYaw + 0.34) * length * 0.19,
     ];
     addWoodyTube(
       [fork, bMid, bTip],
@@ -1520,9 +1537,10 @@ export function createTropicalFlowersAndFoliage(
   addGroundedWoodyShrub(10.8, 9.4, 1.3, 0.98, 1, false, true);
   addGroundedWoodyShrub(14.5, 10.6, 1.38, 1.08, 2, false, true);
   addGroundedWoodyShrub(8.2, 8.8, 1.24, 0.92, 0, false, true);
-  addBirdOfParadiseClump(12.0, 9.6, 1.16);
-  addBirdOfParadiseClump(14.6, 8.2, 1.04);
-  addBirdOfParadiseClump(9.4, 7.8, 1.02);
+  // Position Bird-of-Paradise clumps cleanly BESIDE (never poking through!) the hibiscus canopies!
+  addBirdOfParadiseClump(11.6, 10.7, 1.12);
+  addBirdOfParadiseClump(15.2, 7.6, 1.06);
+  addBirdOfParadiseClump(9.3, 7.6, 1.02);
   // Lush feathery pinnate sword ferns, curved sea-oats & dense coastal groundcover knitting
   // the hero hibiscus garden into one cohesive beach-dune berm (ZERO potted-bouquet bare sand look!)
   addFernOrGrass(11.5, 7.6, true, 1.24);
@@ -1620,12 +1638,16 @@ export function createTropicalFlowersAndFoliage(
   addBeachVineMat(12.2, 9.4, 1.55, 7);
   addBeachVineMat(14.3, 10.4, 1.35, 6);
   addBeachVineMat(10.4, 8.9, 1.4, 6);
-  // Dense basal coastal ferns, sea-oats & tiny coral-shell scatter framing driftwood & embedded close-up stones!
+  // Dense basal coastal ferns, sea-oats & natural beach detritus framing driftwood, cobbles & fern roots!
   addFernOrGrass(16.1, 10.95, false, 1.04);
   addFernOrGrass(15.35, 10.92, true, 0.72);
   addFernOrGrass(16.35, 10.45, false, 0.65);
-  addCoralDebrisCluster(15.85, 10.42, 10);
-  addCoralDebrisCluster(13.45, 11.75, 10);
+  addCoralDebrisCluster(15.62, 10.52, 14);
+  addCoralDebrisCluster(13.45, 11.75, 14);
+  addCoralDebrisCluster(11.5, 11.55, 10);
+  // Natural weathered half-buried driftwood branch & coastal sea-oats tuft gently anchoring lower-left dry beach in 03-noon!
+  addDriftwoodLog(8.0, 4.4, 0.48, 1.35, 0.048);
+  addFernOrGrass(8.3, 4.9, false, 0.76);
   addFernOrGrass(11.5, 11.55, true, 0.98);
   addFernOrGrass(11.9, 9.5, true, 0.96);
   addFernOrGrass(14.55, 8.15, true, 0.92);
@@ -1731,13 +1753,21 @@ export function createTropicalFlowersAndFoliage(
   }
 
   // 7. Dense Coastal Scrub & Broadleaf Jungle Mantle Clothing BOTH Headlands & Backshore!
-  // 7A. Extra-dense multi-height left-hillside jungle mantle (100% covers bare lime-green left hill in 02/03/07!)
-  for (let i = 0; i < 180; i++) {
+  // 7A. Extra-dense multi-height left-hillside jungle mantle (100% covers bare green left mound behind boulders in 02/03/04/07!)
+  for (let i = 0; i < 240; i++) {
     const x = rng.range(-92, -14);
-    const z = shorelineZ(x) + rng.range(2.2, 30.0);
+    const z = shorelineZ(x) + rng.range(0.5, 30.0);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 1.05 || gy > 18.0) continue;
-    addCoastalJungleScrub(x, z, rng.range(2.0, 3.8), rng.range(1.6, 3.2));
+    if (gy < 0.85 || gy > 18.0) continue;
+    addCoastalJungleScrub(x, z, rng.range(2.2, 4.0), rng.range(1.6, 3.4));
+  }
+  // Dedicated dense coastal shrub wall directly dressing the exposed left hill shoulder at x = [-62..-16], z = [-16..+14]!
+  for (let i = 0; i < 84; i++) {
+    const x = rng.range(-62, -16);
+    const z = rng.range(-16, 14);
+    const gy = sampleIslandHeight(x, z);
+    if (gy < 0.75 || gy > 14.0) continue;
+    addCoastalJungleScrub(x, z, rng.range(2.2, 3.8), rng.range(1.6, 3.2));
   }
   for (let i = 0; i < 64; i++) {
     const x = rng.range(-125, -36);

@@ -258,12 +258,12 @@ fn sampleCloudDensity(pos: vec3<f32>, heightFrac: f32, cheap: bool) -> f32 {
   d = clamp((d - threshold) / max(0.14, 1.0 - threshold), 0.0, 1.0) * heightGrad;
 
   if (!cheap && d > 0.00001) {
-    let detailUvw = fract(p * 0.00145 + vec3<f32>(0.0, -frame.cameraPosTime.w * 0.0016, 0.0));
+    let detailUvw = fract(p * 0.00182 + vec3<f32>(0.0, -frame.cameraPosTime.w * 0.0016, 0.0));
     let detail = textureSampleLevel(cloudDetailTex, repeatSampler, detailUvw, 0.0);
-    // Curl-warped fibrous FBM edge erosion creates crisp wispy cumulus edges with ZERO Worley circles!
-    let detailFbm = detail.r * 0.52 + detail.g * 0.34 + detail.b * 0.14;
+    // Crisp billowing fibrous FBM edge erosion (sculpted sunlit cumulus edges, ZERO soft cotton blur or Worley circles!)
+    let detailFbm = detail.r * 0.50 + detail.g * 0.34 + detail.b * 0.16;
     let detailMod = mix(detailFbm, 1.0 - detailFbm, clamp(heightFrac * 1.8, 0.0, 1.0));
-    let erodeStrength = smoothstep(0.0, 0.26, d) * 0.36;
+    let erodeStrength = smoothstep(0.0, 0.28, d) * 0.44;
     d = max(0.0, d - (1.0 - detailMod) * erodeStrength);
   }
 
@@ -313,9 +313,8 @@ fn raymarchClouds(
   let lightUp = smoothstep(-0.075, 0.085, lightDir.y);
 
   let sunTrans = sampleTransmittance(2.2, max(-0.025, sunDir.y));
-  // Steep moon-vector alignment makes moon-adjacent clouds glow crisp silver while away-facing night clouds
-  // fall cleanly into smooth velvety midnight-sapphire silhouettes (ZERO weirdly bright far-left night blobs!)
-  let moonProx = 0.005 + 0.995 * pow(max(0.0, dot(rd, moonDir)), 6.2);
+  // Tight moon-vector phase keeps silver linings strictly around the moon while far-away night clouds drop to deep indigo!
+  let moonProx = 0.003 + 0.997 * pow(max(0.0, dot(rd, moonDir)), 7.6);
   let warmBoost = mix(vec3<f32>(1.0), vec3<f32>(1.65, 0.54, 0.28), golden);
   // Balanced noon HDR clouds (bright sunlit towers without blowing out sky) + rich molten HDR sunset/sunrise cloud rims!
   let dayCloudGain = mix(15.2, 31.5, golden);
@@ -342,10 +341,10 @@ fn raymarchClouds(
   let lagoonBounce = vec3<f32>(0.54, 0.78, 0.90) * (1.0 - golden * 0.80) * (1.0 - night);
   let baseShadowTint = select(
     mix(vec3<f32>(0.58, 0.74, 0.96), vec3<f32>(0.36, 0.24, 0.52), golden),
-    vec3<f32>(0.08, 0.18, 0.44),
+    vec3<f32>(0.06, 0.14, 0.38),
     useMoon
   );
-  let nightAmbScale = select(1.0, 0.025 + 0.975 * moonProx, useMoon);
+  let nightAmbScale = select(1.0, 0.016 + 0.984 * moonProx, useMoon);
 
   let cosLight = dot(rd, lightDir);
   // Dual-lobe Henyey-Greenstein: crisp blazing HDR silver linings near sun/moon + deep core contrast!
@@ -455,10 +454,10 @@ fn evalHighCirrus(rd: vec3<f32>, sunDir: vec3<f32>, moonDir: vec3<f32>) -> vec4<
   let f3 = fbm3(vec3<f32>(sweepP * 9.2 + vec2<f32>(5.4, 1.9), 4.1));
   let patchMask = smoothstep(0.36, 0.70, fbm3(vec3<f32>(domeP * 0.52 + vec2<f32>(4.2, 1.3), 5.1)));
   let strand = f1 * 0.44 + f2 * 0.36 + f3 * 0.20;
-  let wisp = smoothstep(0.42, 0.74, strand) * patchMask;
-  // Gracefully spans mid-to-upper tropical sky dome (breaks up bare uniform blue zenith in 02-morning & 03-noon!)
-  let elevFade = smoothstep(0.08, 0.22, rd.y) * (1.0 - smoothstep(0.68, 0.99, rd.y));
-  let alpha = wisp * elevFade * 0.50;
+  let wisp = smoothstep(0.38, 0.70, strand) * patchMask;
+  // Airy high-altitude feathery cirrus wisps sweeping across upper blue tropical dome (breaks empty upper sky in 02 & 03!)
+  let elevFade = smoothstep(0.08, 0.20, rd.y) * (1.0 - smoothstep(0.72, 0.99, rd.y));
+  let alpha = wisp * elevFade * 0.62;
 
   let night = frame.moonColorNight.w;
   let golden = frame.exposureParams.y;

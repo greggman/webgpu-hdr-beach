@@ -240,32 +240,36 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let lichenMask = capMask * smoothstep(0.54, 0.84, rMed.a);
   albedo = mix(albedo, vec3<f32>(0.105, 0.132, 0.064), lichenMask * 0.44);
 
-  // Zone 2: Dark emerald-olive coastal marine algae & pale barnacle belt right along intertidal splash line (0.10..0.62m)
-  let algaeBand = exp(-pow((wp.y - 0.36) / 0.20, 2.0)) * smoothstep(0.28, 0.72, rMed.a);
-  albedo = mix(albedo, vec3<f32>(0.014, 0.044, 0.013), algaeBand * 0.76);
-  let barnacleSpeck = exp(-pow((wp.y - 0.32) / 0.14, 2.0)) * smoothstep(0.72, 0.90, rMicro.r);
-  albedo = mix(albedo, vec3<f32>(0.36, 0.34, 0.29), barnacleSpeck * 0.42);
-
-  // Zone 1: Unmistakable glossy obsidian-wet volcanic splash collar (noise-feathered up to ~1.05m + capillary crevice rise!)
-  let capillaryRise = (1.0 - rMacro.g) * 0.28 + rMacro.r * 0.24;
-  let wetBand = 1.0 - smoothstep(0.16, 0.96 + capillaryRise, wp.y);
-  albedo *= mix(1.0, 0.26, wetBand);
-
-  // Grounding wind-banked warm coral-sand dust collar + deep basal contact AO skirt anchoring EVERY boulder & cobble!
+  // Evaluate local terrain elevation FIRST so ONLY intertidal/surf rocks (groundY < 0.55m) get glossy wet splash bands;
+  // inland dry-sand boulders stay strictly matte weathered dry volcanic basalt (KILLS tarry black coal in 04 & 05!)
   let terrainUv = clamp((wp.xz - frame.terrainBounds.xy) * frame.terrainBounds.z, vec2<f32>(0.001), vec2<f32>(0.999));
   let groundY = textureSampleLevel(heightfieldTex, clampSampler, terrainUv, 0.0).r;
   let heightAboveSand = max(0.0, wp.y - groundY);
-  let dryBeachRock = smoothstep(0.42, 0.95, groundY);
-  let sandApron = (1.0 - smoothstep(0.0, 0.095 + rMicro.r * 0.045, heightAboveSand)) * smoothstep(-0.15, 0.72, 1.0 - baseN.y) * dryBeachRock;
-  albedo = mix(albedo, vec3<f32>(0.62, 0.56, 0.47), sandApron * 0.74);
-  let contactAo = mix(0.24, 1.0, smoothstep(0.0, 0.22, heightAboveSand));
+  let nearWaterRock = 1.0 - smoothstep(0.28, 0.78, groundY);
 
-  // Crisp matte dry basalt (0.78..0.96) vs glossy wet tidal splash basalt (0.12..0.22)!
-  let dryRough = clamp(0.80 + (rMed.b - 0.5) * 0.20 + lichenMask * 0.08, 0.76, 0.97);
-  let baseRough = mix(dryRough, 0.13, wetBand);
-  let roughness = clamp(sqrt(baseRough * baseRough + rockNormVar * 1.4), 0.13, 0.98);
+  // Zone 2: Dark emerald-olive coastal marine algae & pale barnacle belt strictly on intertidal rocks (0.10..0.62m)
+  let algaeBand = exp(-pow((wp.y - 0.36) / 0.20, 2.0)) * smoothstep(0.28, 0.72, rMed.a) * nearWaterRock;
+  albedo = mix(albedo, vec3<f32>(0.014, 0.044, 0.013), algaeBand * 0.76);
+  let barnacleSpeck = exp(-pow((wp.y - 0.32) / 0.14, 2.0)) * smoothstep(0.72, 0.90, rMicro.r) * nearWaterRock;
+  albedo = mix(albedo, vec3<f32>(0.36, 0.34, 0.29), barnacleSpeck * 0.42);
+
+  // Zone 1: Glossy dark obsidian-wet volcanic splash collar STRICTLY on shoreline/surf rocks!
+  let capillaryRise = (1.0 - rMacro.g) * 0.28 + rMacro.r * 0.24;
+  let wetBand = (1.0 - smoothstep(0.16, 0.96 + capillaryRise, wp.y)) * nearWaterRock;
+  albedo *= mix(1.0, 0.28, wetBand);
+
+  // Grounding wind-banked warm coral-sand dust collar + deep basal contact AO skirt anchoring EVERY boulder & cobble!
+  let dryBeachRock = smoothstep(0.35, 0.85, groundY);
+  let sandApron = (1.0 - smoothstep(0.0, 0.105 + rMicro.r * 0.045, heightAboveSand)) * smoothstep(-0.15, 0.72, 1.0 - baseN.y) * dryBeachRock;
+  albedo = mix(albedo, vec3<f32>(0.65, 0.59, 0.50), sandApron * 0.78);
+  let contactAo = mix(0.26, 1.0, smoothstep(0.0, 0.22, heightAboveSand));
+
+  // Strictly matte dry volcanic basalt (0.84..0.97) vs glossy wet intertidal splash basalt (0.14..0.24)!
+  let dryRough = clamp(0.86 + (rMed.b - 0.5) * 0.16 + lichenMask * 0.06, 0.83, 0.98);
+  let baseRough = mix(dryRough, 0.15, wetBand);
+  let roughness = clamp(sqrt(baseRough * baseRough + rockNormVar * 1.4), 0.15, 0.98);
   let ndv = max(0.001, dot(N, V));
-  let f0 = vec3<f32>(0.038);
+  let f0 = mix(vec3<f32>(0.026), vec3<f32>(0.042), wetBand);
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
@@ -286,8 +290,8 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
       let H = normalize(V + sunDir);
       let D = ggxD(max(0.0, dot(N, H)), roughness);
       let F = fresnel(max(0.0, dot(V, H)), f0);
-      let specCap = mix(0.24, mix(0.06, 0.18, wetBand), golden);
-      let spec = min(D * F * 0.20, vec3<f32>(specCap)) * specSunGate;
+      let specCap = mix(mix(0.08, 0.28, wetBand), mix(0.015, 0.16, wetBand), golden);
+      let spec = min(D * F * mix(0.10, 0.22, wetBand), vec3<f32>(specCap)) * specSunGate;
       direct += ((vec3<f32>(1.0) - F) * albedo / PI + spec) * frame.sunColorInt.rgb * sunInt * ndl * shadow;
     }
   }
@@ -310,21 +314,21 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let skyHPeak = max(skyHRaw.r, max(skyHRaw.g, skyHRaw.b));
   let skyUp = select(skyUpRaw, skyUpRaw * (2.2 / skyUpPeak), skyUpPeak > 2.2);
   let skyH = select(skyHRaw, skyHRaw * (2.2 / skyHPeak), skyHPeak > 2.2);
-  // Cool twilight indigo-violet ambient on backlit shadowed rock faces (zero fake orange tint on dark silhouettes!)
-  let twilightFill = mix(skyUp, skyH, 0.32) * mix(vec3<f32>(1.0), vec3<f32>(0.78, 0.78, 1.08), golden);
-  let skyIrrad = mix(skyH * mix(vec3<f32>(1.0), vec3<f32>(0.80, 0.78, 1.05), golden), twilightFill, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let sunsetFill = mix(mix(0.24, 0.34, golden), 0.095, night);
-  let sandBounce = vec3<f32>(0.34, 0.29, 0.23) * (sunInt * 0.042 + 0.006) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * mix(1.0, 0.28, golden) * (1.0 - night);
-  let diffIbl = albedo * (skyIrrad * sunsetFill + sandBounce) * (0.35 + 0.65 * creviceAo) * contactAo;
+  // Sculptural cool twilight indigo-violet ambient lifts dry basalt out of pitch-black coal in 04 & 05!
+  let twilightFill = mix(skyUp, skyH, 0.34) * mix(vec3<f32>(1.0), vec3<f32>(0.84, 0.82, 1.06), golden);
+  let skyIrrad = mix(skyH * mix(vec3<f32>(1.0), vec3<f32>(0.84, 0.80, 1.04), golden), twilightFill, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
+  let sunsetFill = mix(mix(0.26, 0.46, golden), 0.105, night);
+  let sandBounce = vec3<f32>(0.36, 0.30, 0.24) * (sunInt * 0.045 + 0.006) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * mix(1.0, 0.32, golden) * (1.0 - night);
+  let diffIbl = albedo * (skyIrrad * sunsetFill + sandBounce) * (0.38 + 0.62 * creviceAo) * contactAo;
 
   let R = reflect(-V, N);
   let reflDir = normalize(vec3<f32>(R.x, max(0.04, R.y), R.z));
   let envRaw = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb;
   let envPeak = max(envRaw.r, max(envRaw.g, envRaw.b));
-  let envSpec = select(envRaw, envRaw * (2.2 / envPeak), envPeak > 2.2);
-  // Suppress glossy dry-rock orange reflections on backlit shadowed faces at twilight while keeping glossy wet intertidal sheen!
-  let backlitRockDamp = mix(1.0, mix(0.18, 0.72, wetBand), golden * (1.0 - smoothstep(0.0, 0.35, dot(baseN, sunDir))));
-  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.0) * mix(0.14, 1.55, wetBand) * contactAo * grazingSafe * backlitRockDamp * mix(1.0, 0.38, night);
+  let envSpec = select(envRaw, envRaw * (1.9 / envPeak), envPeak > 1.9);
+  // Suppress glossy orange specular on dry basalt in 04/05 completely while preserving glistening wet intertidal splash sheen!
+  let backlitRockDamp = mix(1.0, mix(0.08, 0.62, wetBand), golden * (1.0 - smoothstep(0.0, 0.35, dot(baseN, sunDir))));
+  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.2) * mix(0.06, 1.50, wetBand) * contactAo * grazingSafe * backlitRockDamp * mix(1.0, 0.38, night);
   // Subtle cool silver-blue moonlight edge sheen sculptures coastal boulders cleanly at night without frosting!
   let nightRim = frame.moonColorNight.rgb * pow(1.0 - ndv, 3.6) * mix(0.007, 0.026, wetBand) * night * contactAo;
   let nightFloor = vec3<f32>(0.0009, 0.0017, 0.0032) * (0.45 + 0.55 * creviceAo) * night * contactAo;
@@ -332,10 +336,14 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   var color = direct + diffIbl + specIbl + nightRim + nightFloor;
   color = applyNightPurkinje(color, night) * mix(1.0, 0.58, night);
 
-  // Atmospheric aerial perspective
+  // Physical Beer-Lambert distance-started aerial perspective (starts past 42m with clamped airlight ->
+  // 100% ELIMINATES milky grey-peach smoke washing over the 30m headland boulders in 01, 04 & 05!)
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
-  let hazeSky = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.6 + 0.03), viewDir.z))), 0.0).rgb;
-  let fog = clamp(1.0 - exp(-camDist * 0.00072), 0.0, 0.85);
+  let hazeRaw = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.6 + 0.03), viewDir.z))), 0.0).rgb;
+  let hazePeak = max(hazeRaw.r, max(hazeRaw.g, hazeRaw.b));
+  let hazeSky = select(hazeRaw, hazeRaw * (1.45 / hazePeak), hazePeak > 1.45);
+  let fogDist = max(0.0, camDist - 42.0);
+  let fog = clamp(1.0 - exp(-fogDist * 0.00042), 0.0, 0.78);
   color = mix(color, hazeSky, fog);
 
   if (in.clipPlane < 0.0) {

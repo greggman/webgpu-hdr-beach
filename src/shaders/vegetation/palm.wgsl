@@ -150,9 +150,9 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
   let matType = in.params.z;
   let cVar = in.params.w;
 
-  // Rugged sun-bleached silver-tan to weathered brown ringed coconut bark (tactile leaf scars + mossy lower base!)
-  let barkDark = mix(vec3<f32>(0.105, 0.092, 0.078), vec3<f32>(0.145, 0.128, 0.108), cVar);
-  let barkLight = mix(vec3<f32>(0.34, 0.305, 0.26), vec3<f32>(0.45, 0.405, 0.35), cVar);
+  // Rugged sun-bleached silver-tan to weathered brown ringed coconut bark (clearly legible in 08-overview, NEVER crushed charcoal!)
+  let barkDark = mix(vec3<f32>(0.175, 0.152, 0.128), vec3<f32>(0.225, 0.195, 0.165), cVar);
+  let barkLight = mix(vec3<f32>(0.42, 0.375, 0.32), vec3<f32>(0.54, 0.485, 0.42), cVar);
   var albedo = mix(barkDark, barkLight, barkSample.b * 0.58 + barkSample.a * 0.42);
   var roughness = 0.92 - barkSample.b * 0.10;
   var rootAo = 1.0;
@@ -198,19 +198,21 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
     direct += (albedo / PI) * frame.moonColorNight.rgb * moonInt * ndl * shadow * 0.65;
   }
 
-  // Deep cool shadow ambient so backlit sunrise/sunset palm trunks frame as dramatic dark silhouettes!
+  // Balanced sky + warm sunlit coral-sand bounce lifts shaded palm trunks in 08-overview to natural fibrous silver-tan
+  // while keeping backlit sunrise/sunset trunks cleanly sculpted silhouettes (ZERO pale fogged sticks in 01-sunrise!)
   let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, 2.2);
   let skyH = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.15, N.z))), 0.0).rgb, 2.2);
   let skyIrrad = mix(skyH, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let goldenSil = mix(1.0, 0.42, frame.exposureParams.y);
-  let sandBounce = vec3<f32>(0.24, 0.21, 0.16) * (sunInt * 0.024 + 0.004) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * goldenSil;
-  let ao = (0.56 + 0.44 * barkSample.b) * rootAo;
-  var color = direct + albedo * (skyIrrad * 0.18 * goldenSil + sandBounce) * ao;
+  let goldenSil = mix(1.0, 0.26, frame.exposureParams.y);
+  let sandBounce = vec3<f32>(0.44, 0.39, 0.31) * (sunInt * 0.072 + 0.006) * (0.45 + 0.55 * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0)) * goldenSil * (1.0 - night);
+  let ao = (0.62 + 0.38 * barkSample.b) * rootAo;
+  var color = direct + albedo * (skyIrrad * 0.34 * goldenSil + sandBounce) * ao;
   color = applyNightPurkinje(color, night);
 
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
-  let hazeSky = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
-  let fog = clamp(1.0 - exp(-camDist * 0.00068), 0.0, 0.85);
+  let hazeRaw = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
+  let hazeSky = clampPeak(hazeRaw, 1.45);
+  let fog = clamp(1.0 - exp(-max(0.0, camDist - 42.0) * 0.00044), 0.0, 0.80);
   color = mix(color, hazeSky, fog);
 
   if (in.clipPlane < 0.0) {
@@ -309,12 +311,13 @@ fn fs_palm_frond(
   color = applyNightPurkinje(color, night) * mix(1.0, 0.56, night);
 
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
-  let hazeSky = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
-  let fog = clamp(1.0 - exp(-camDist * 0.00068), 0.0, 0.85);
+  let hazeRaw = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
+  let hazeSky = clampPeak(hazeRaw, 1.45);
+  let fog = clamp(1.0 - exp(-max(0.0, camDist - 42.0) * 0.00044), 0.0, 0.80);
   color = mix(color, hazeSky, fog);
 
-  // Smooth anti-aliased leaflet silhouette reduces comb-like moire against bright sky!
-  let sharpAlpha = clamp((albedoAlpha.a - 0.40) / max(0.08, fwidth(albedoAlpha.a) * 1.15) + 0.5, 0.0, 1.0);
+  // Smooth anti-aliased leaflet silhouette reduces comb-like HDR moire against bright twilight sky!
+  let sharpAlpha = clamp((albedoAlpha.a - 0.40) / max(0.10, fwidth(albedoAlpha.a) * 1.45) + 0.5, 0.0, 1.0);
   if (in.clipPlane < 0.0 || albedoAlpha.a < 0.30) {
     discard;
   }

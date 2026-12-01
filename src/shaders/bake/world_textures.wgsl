@@ -238,27 +238,29 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
     h += headlandTotal * rockyNoise;
   }
 
-  // Weathered coastal sea-stack islet (craggy flat-shouldered plateau, NOT a smooth cone!)
-  let stackDx = (x - 118.0) / 34.0;
-  let stackDz = (z + 245.0) / 26.0;
+  // Low jagged volcanic sea-stack reef islet (craggy twin spires, ZERO smooth turtle-shell dome!)
+  let stackDx = (x - 118.0) / 30.0;
+  let stackDz = (z + 245.0) / 24.0;
   let stackR2 = stackDx * stackDx + stackDz * stackDz;
-  if (stackR2 < 5.5) {
-    let stackEnv = exp(-stackR2 * 1.25) * (1.0 - smoothstep(2.2, 5.5, stackR2));
-    let flatStep = stackEnv / (1.0 + 0.72 * stackEnv * stackEnv);
-    let stackCrag = 0.58 + 0.56 * ridgedFbm2D(vec2<f32>(x * 0.048 + 1.3, z * 0.048 - 0.8), 4);
-    h += 42.0 * flatStep * stackCrag;
+  if (stackR2 < 4.5) {
+    let stackEnv = exp(-stackR2 * 1.45) * (1.0 - smoothstep(1.5, 4.5, stackR2));
+    let spireProfile = pow(max(0.0, stackEnv), 1.65);
+    let twinRidge = 0.58 + 0.42 * abs(sin(stackDx * 2.4 + stackDz * 1.8 + 0.5));
+    let stackCrag = 0.46 + 0.72 * ridgedFbm2D(vec2<f32>(x * 0.048 + 1.3, z * 0.048 - 0.8), 4);
+    h += 24.0 * spireProfile * stackCrag * twinRidge;
   }
 
   let coveMask = smoothstep(95.0, 225.0, length(vec2<f32>(x, z)));
   let coastWarp = fbm2D(vec2<f32>(x * 0.0085 + 1.3, z * 0.0085 - 2.4), 3) * 3.8;
   let farHeadlandWave = 0.5 + 0.5 * sin(x * 0.0155 + coastWarp) * cos(x * 0.0068 - 0.6);
-  let farSpurNoise = ridgedFbm2D(vec2<f32>(x * 0.014 + 2.1, z * 0.014 - 1.3), 4);
+  let farSpurNoise = ridgedFbm2D(vec2<f32>(x * 0.018 + 2.1, z * 0.018 - 1.3), 4);
+  let farSpurCrag = ridgedFbm2D(vec2<f32>(x * 0.046 - 1.4, z * 0.046 + 2.7), 3);
   let farSpurs =
     (1.0 - smoothstep(-215.0, -105.0, z - (farHeadlandWave - 0.5) * 115.0)) *
     smoothstep(-520.0, -340.0, z) *
     (0.32 + 0.68 * farHeadlandWave) *
-    34.0 *
-    (0.54 + 0.58 * farSpurNoise);
+    36.0 *
+    (0.38 + 0.52 * farSpurNoise + 0.24 * farSpurCrag);
   let foothillZ = (z + 390.0 - sin(x * 0.0075 + 0.9) * 65.0) / 105.0;
   let foothillEnv = exp(-(foothillZ * foothillZ * 1.15));
   var foothillRange = 0.0;

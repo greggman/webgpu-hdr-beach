@@ -285,11 +285,11 @@ export function createCoconutPalms(
               ? rng.range(0.5, 1.8)
               : rng.range(-0.4, 0.4))
         : baseToBay + rng.range(-1.35, 1.35);
-      const isUprightElder = i % 4 === 0;
+      const isUprightElder = i % 5 === 0 && !isRightSunrise;
       const leanDist = isUprightElder
-        ? rng.range(1.1, 2.4)
-        : rng.range(2.8, 5.9);
-      const sCurve = rng.range(0.32, 0.68);
+        ? rng.range(1.4, 2.5)
+        : rng.range(3.2, 6.4);
+      const sCurve = rng.range(0.38, 0.76);
       addPalm(x, z, h, leanAngle, leanDist, sCurve, rng.int(24, 32), true);
     }
   }
@@ -512,10 +512,9 @@ export function createCoconutPalms(
     }
 
     // --- C. Lush Wildly Varied Asymmetric 4-Tier Wind-Sculpted Coconut Crowns ---
-    // True per-tree botanical individuality (distinct crown radius 0.72..1.34x, tree-level emerald-to-sun-olive hue,
-    // 3-6 hanging weathered golden-brown dead fronds visible even in 08-overview, & organic wind-swept asymmetry!)
+    // True per-tree botanical individuality + organic wind-kinked withered lower fronds (ZERO stiff vertical curtains in 08-overview!)
     const goldenAngle = 2.39996323;
-    const agedCount = spec.height > 8.5 ? rng.int(3, 6) : rng.int(1, 3);
+    const agedCount = spec.height > 9.0 ? rng.int(2, 4) : rng.int(0, 2);
     const spearCount = rng.int(2, 5);
     const crownRadiusScale = rng.range(0.72, 1.34);
     const treeDroopStyle = rng.range(0.76, 1.32);
@@ -536,7 +535,7 @@ export function createCoconutPalms(
         (isYoungSpear
           ? rng.range(2.5, 3.9) * lerp(0.8, 1.18, (spec.height - 5) / 13)
           : isAgedLower
-            ? rng.range(3.0, 4.4) * lerp(0.82, 1.18, (spec.height - 5) / 13)
+            ? rng.range(2.0, 3.1) * lerp(0.82, 1.14, (spec.height - 5) / 13)
             : lerp(3.2, 5.9, Math.sin(tier * Math.PI * 0.86)) *
               lerp(0.78, 1.26, (spec.height - 5) / 13) *
               asym *
@@ -544,28 +543,32 @@ export function createCoconutPalms(
       const halfWidth =
         frondLen *
         (isAgedLower
-          ? rng.range(0.18, 0.24)
+          ? rng.range(0.16, 0.22)
           : isYoungSpear
             ? 0.24
             : rng.range(0.28, 0.4));
 
-      // Lower golden-tan withered fronds flare out slightly before drooping cleanly so they're visibly woven into crowns in 08-overview!
+      // Withered dried fronds kink & sweep organically sideways/outward (ZERO straight vertical brown curtain combs!)
       const launchPitch = isAgedLower
-        ? rng.range(-0.56, -0.18)
+        ? rng.range(-0.34, 0.08)
         : isYoungSpear
           ? rng.range(0.68, 1.06)
           : tier < 0.36
             ? lerp(-0.22, 0.24, tier / 0.36) + rng.range(-0.18, 0.18)
             : lerp(0.24, 0.72, (tier - 0.36) / 0.54) + rng.range(-0.18, 0.18);
       const droopAmount = isAgedLower
-        ? rng.range(3.0, 4.1)
+        ? rng.range(2.1, 3.1)
         : isYoungSpear
           ? rng.range(1.4, 2.2) * treeDroopStyle
           : lerp(3.2, 1.24, Math.pow(tier, 0.85)) *
             rng.range(0.76, 1.28) *
             treeDroopStyle;
-      const rollTwist = rng.range(-0.88, 0.88);
-      const sideCurve = rng.range(-0.48, 0.48);
+      const rollTwist = isAgedLower
+        ? rng.range(-1.35, 1.35)
+        : rng.range(-0.88, 0.88);
+      const sideCurve = isAgedLower
+        ? rng.range(-1.15, 1.15)
+        : rng.range(-0.48, 0.48);
 
       const fDirX = Math.cos(yaw);
       const fDirZ = Math.sin(yaw);

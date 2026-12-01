@@ -204,8 +204,8 @@ fn fs_flower(
     let veinCol = albedo * vec3<f32>(1.55, 1.92, 0.76) + vec3<f32>(0.018, 0.048, 0.007);
     albedo = albedo * oliveShift * macroVar * mix(0.86, 1.10, fineNet * 0.28 + (1.0 - absV) * 0.30);
     albedo = mix(albedo, veinCol, clamp(midrib * 0.56 + latVein * 0.40, 0.0, 0.70));
-    // Glossy waxy hibiscus cuticle (0.18..0.38) with rougher matte veins & older leaves
-    roughness = clamp(roughness - (1.0 - latVein) * 0.10 + midrib * 0.10 + (1.0 - leafHueVar) * 0.08, 0.18, 0.46);
+    // Glossy waxy hibiscus cuticle (0.16..0.34) with rougher matte veins & subtle per-leaf age variation
+    roughness = clamp(roughness - (1.0 - latVein) * 0.12 + midrib * 0.10 + (1.0 - leafHueVar) * 0.08, 0.16, 0.42);
   } else if (isPetal) {
     let fanAng = atan2(v * 0.85, u + 0.22);
     let radRib = sin(fanAng * 28.0 + u * 2.0);
@@ -258,44 +258,45 @@ fn fs_flower(
   let shadow = sampleShadow(wp, baseN);
   let ndv = max(0.001, dot(N, V));
 
+  // Physical low-sun backlight detector (reaches ~0.98 at 16.9h golden hour AND 17.58h sunset, cleanly 0.0 at 9.5h morning!)
+  let lowSunBack = smoothstep(0.04, 0.48, dot(V, -sunDir)) * smoothstep(0.05, 0.24, 0.44 - sunDir.y) * (1.0 - night);
+
   var direct = vec3<f32>(0.0);
   if (sunInt > 0.001) {
     let rawNdl = dot(N, sunDir);
-    // In backlit golden hour / sunset, remove artificial front-lit wrap so shadow-facing
-    // foreground blooms drop naturally into deep twilight silhouette matching the volcanic rocks beside them!
-    let wrapAmt = mix(0.14, 0.0, golden);
+    let wrapAmt = mix(0.14, 0.0, max(golden, lowSunBack));
     let wrapNdl = clamp((rawNdl + wrapAmt) / (1.0 + wrapAmt), 0.0, 1.0);
     let hRaw = V + sunDir;
     let hLen = dot(hRaw, hRaw);
     let H = select(N, hRaw / sqrt(hLen), hLen > 1e-5);
     let ndh = max(0.0, dot(N, H));
     // Crisp glossy tropical leaf cuticle specular (safe roughness floor + energy clamp -> ZERO fireflies!)
-    let coatRough = select(max(0.22, roughness), max(0.32, roughness), isPetal);
+    let coatRough = select(max(0.18, roughness), max(0.30, roughness), isPetal);
     let a = coatRough * coatRough;
     let a2 = a * a;
     let dDenom = ndh * ndh * (a2 - 1.0) + 1.0;
     let ggxD = a2 / max(1e-4, PI * dDenom * dDenom);
-    let fresH = 0.042 + 0.958 * pow(1.0 - max(0.0, dot(V, H)), 5.0);
-    let coatScale = select(0.56, 0.14, isPetal);
-    let spec = min(ggxD * fresH * sheen * coatScale, mix(1.25, 0.40, golden)) * max(0.0, rawNdl);
+    let fresH = 0.045 + 0.955 * pow(1.0 - max(0.0, dot(V, H)), 5.0);
+    let coatScale = select(0.74, 0.16, isPetal);
+    let spec = min(ggxD * fresH * sheen * coatScale, mix(1.45, 0.35, max(golden, lowSunBack))) * max(0.0, rawNdl);
 
-    // Rich two-sided translucent leaf SSS & silky hibiscus petal glow (lifts shadowed hibiscus interiors cleanly in 07!)
+    // Rich two-sided translucent leaf SSS & fiery backlit twilight rim translucency!
     let sunAbove = smoothstep(0.025, 0.16, sunDir.y);
     let backDir = normalize(sunDir + N * 0.24);
-    let backGlow = pow(clamp(dot(V, -backDir), 0.0, 1.0), 2.8);
+    let backGlow = pow(clamp(dot(V, -backDir), 0.0, 1.0), 3.0);
     let sssDayCol = select(vec3<f32>(1.55, 2.25, 0.45), vec3<f32>(2.15, 1.42, 0.82), isPetal);
-    let sssWarm = mix(sssDayCol, vec3<f32>(1.75, 0.82, 0.16), golden);
-    let thinEdge = select(0.50 + 0.50 * absV, smoothstep(0.20, 0.95, u), isPetal);
-    let rimGate = mix(1.0, pow(1.0 - ndv, 1.65) * 1.30, golden);
+    let sssWarm = mix(sssDayCol, select(vec3<f32>(1.65, 2.05, 0.32), vec3<f32>(2.40, 0.72, 0.14), isPetal), max(golden, lowSunBack));
+    let thinEdge = select(0.50 + 0.50 * absV, smoothstep(0.24, 0.96, u), isPetal);
+    let rimGate = mix(1.0, pow(1.0 - ndv, 1.85) * 1.45, max(golden, lowSunBack));
     let petalDayBoost = select(1.18, 1.65, isPetal);
-    let sss = (albedo / PI) * sssWarm * (backGlow * 1.25 + max(0.0, -rawNdl) * select(0.42, 0.56, isPetal)) * sssWeight * thinEdge * rimGate * sunAbove * mix(petalDayBoost, 0.52, golden);
+    let sss = (albedo / PI) * sssWarm * (backGlow * 1.32 + max(0.0, -rawNdl) * select(0.42, 0.54, isPetal)) * sssWeight * thinEdge * rimGate * sunAbove * mix(petalDayBoost, 0.44, max(golden, lowSunBack));
 
-    // Strict backlit twilight attenuation on foreground flowers matches dark volcanic boulders beside them in 04!
-    let isBacklit = smoothstep(-0.24, 0.46, dot(V, -sunDir));
-    let goldenBackDim = mix(1.0, select(0.04, 0.018, isPetal), golden * isBacklit);
-    let effShadow = mix(0.016, 1.0, shadow) * goldenBackDim;
+    // Cohesive backlit shadow coupling in 04-golden-hour & 05-sunset: camera-facing shaded flora drops into deep
+    // warm twilight shadow matching the dark basalt rock behind it, letting rim SSS carry the glow!
+    let backShadowDim = mix(1.0, select(0.045, 0.020, isPetal), lowSunBack);
+    let effShadow = mix(0.014, 1.0, shadow) * backShadowDim;
     direct += ((albedo / PI) * wrapNdl + vec3<f32>(spec)) * frame.sunColorInt.rgb * sunInt * effShadow;
-    let sssGate = smoothstep(0.18, 0.74, shadow) * mix(1.0, select(0.24, 0.12, isPetal), golden * isBacklit);
+    let sssGate = smoothstep(0.18, 0.74, shadow) * mix(1.0, select(0.26, 0.16, isPetal), lowSunBack);
     direct += sss * frame.sunColorInt.rgb * sunInt * sssGate;
   }
 
@@ -306,25 +307,24 @@ fn fs_flower(
     let hmLen = dot(hmRaw, hmRaw);
     let H = select(N, hmRaw / sqrt(hmLen), hmLen > 1e-5);
     let ndh = max(0.0, dot(N, H));
-    // Sculptural silver-blue moonlight cuticle specular on waxy tropical leaves (lifts crushed black 06-night silhouettes!)
-    let moonSpec = pow(ndh, mix(24.0, 68.0, 1.0 - roughness)) * sheen * 0.16 * max(0.0, rawNdl);
-    direct += ((albedo / PI) * wrapNdl * 0.54 + vec3<f32>(moonSpec)) * frame.moonColorNight.rgb * moonInt * shadow;
+    // Crisp cool-silver moonlight cuticle specular on waxy tropical leaves (lifts 06-night foreground depth!)
+    let moonSpec = pow(ndh, mix(22.0, 64.0, 1.0 - roughness)) * sheen * 0.24 * max(0.0, rawNdl);
+    direct += ((albedo / PI) * wrapNdl * 0.56 + vec3<f32>(moonSpec)) * frame.moonColorNight.rgb * moonInt * shadow;
   }
 
-  // Warm sand-bounce GI & balanced hemispherical ambient lifts dark blue-black hibiscus bush interiors cleanly in 07!
+  // Warm sand-bounce GI & balanced hemispherical ambient lifts dark hibiscus interiors in 07 while keeping 04 backlit-cohesive!
   let skyUpRaw = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.90, -0.44)), 0.0).rgb;
   let skyHRaw = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.15, N.z))), 0.0).rgb;
   let skyUp = select(skyUpRaw, skyUpRaw * (2.0 / max(skyUpRaw.r, max(skyUpRaw.g, skyUpRaw.b))), max(skyUpRaw.r, max(skyUpRaw.g, skyUpRaw.b)) > 2.0);
   let skyH = select(skyHRaw, skyHRaw * (2.0 / max(skyHRaw.r, max(skyHRaw.g, skyHRaw.b))), max(skyHRaw.r, max(skyHRaw.g, skyHRaw.b)) > 2.0);
 
-  let twilightFill = mix(skyH, skyUp, 0.35) * mix(vec3<f32>(1.0), vec3<f32>(0.98, 0.88, 0.96), golden);
+  let twilightFill = mix(skyH, skyUp, 0.35) * mix(vec3<f32>(1.0), vec3<f32>(0.96, 0.86, 0.98), max(golden, lowSunBack));
   let skyIrrad = mix(skyH, twilightFill, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  // Rich warm coral-sand bounce lighting under shaded hibiscus leaves (eliminates crushed blue-black foliage cavities!)
-  let sandBounce = vec3<f32>(0.48, 0.43, 0.34) * (sunInt * 0.056 + 0.004) * (0.35 + 0.65 * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0)) * mix(1.0, 0.18, golden) * (1.0 - night);
+  let sandBounce = vec3<f32>(0.48, 0.43, 0.34) * (sunInt * 0.056 + 0.004) * (0.35 + 0.65 * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0)) * mix(1.0, 0.12, max(golden, lowSunBack)) * (1.0 - night);
   let bushAo = mix(0.54, 1.0, smoothstep(0.0, 0.14, in.params.y));
-  let petalGoldenDamp = select(1.0, mix(1.0, 0.52, golden), isPetal);
-  let iblScale = mix(mix(0.36, 0.024, golden), 0.095, night) * petalGoldenDamp;
-  var color = direct + albedo * (skyIrrad * iblScale + sandBounce * petalGoldenDamp) * bushAo;
+  let petalBackDamp = select(1.0, mix(1.0, 0.32, max(golden, lowSunBack)), isPetal);
+  let iblScale = mix(mix(0.36, 0.036, max(golden, lowSunBack)), 0.095, night) * petalBackDamp;
+  var color = direct + albedo * (skyIrrad * iblScale + sandBounce * petalBackDamp) * bushAo;
 
   // Glossy waxy tropical leaf cuticle sky highlights by day; crisp sapphire-silver moonlight sheen at night!
   let R = reflect(-V, N);
@@ -332,21 +332,23 @@ fn fs_flower(
   let envPeak = max(envRaw.r, max(envRaw.g, envRaw.b));
   let envClamped = select(envRaw, envRaw * (2.2 / envPeak), envPeak > 2.2);
   let envLum = dot(envClamped, vec3<f32>(0.2126, 0.7152, 0.0722));
-  let envRefl = mix(envClamped, vec3<f32>(envLum), 0.30);
+  let envRefl = mix(envClamped, vec3<f32>(envLum), 0.26);
   let skyFace = smoothstep(-0.1, 0.55, R.y);
-  let coatF = (0.032 + 0.44 * pow(1.0 - ndv, 3.8)) * sheen * (1.0 - roughness * 0.56) * skyFace;
-  let dayRim = envRefl * coatF * select(0.72, 0.16, isPetal) * (1.0 - night) * mix(1.0, 0.28, golden);
+  let coatF = (0.038 + 0.52 * pow(1.0 - ndv, 3.6)) * sheen * (1.0 - roughness * 0.58) * skyFace;
+  let dayRim = envRefl * coatF * select(0.95, 0.18, isPetal) * (1.0 - night) * mix(1.0, 0.22, max(golden, lowSunBack));
   // Crisp sapphire-silver lunar sheen on upward waxy leaf curves (sculpts 06-night foliage cleanly!)
-  let nightRim = vec3<f32>(0.45, 0.72, 1.12) * pow(1.0 - ndv, 3.5) * sheen * select(0.022, 0.008, isPetal) * night * skyFace;
+  let nightRim = vec3<f32>(0.50, 0.78, 1.18) * pow(1.0 - ndv, 3.2) * sheen * select(0.030, 0.010, isPetal) * night * skyFace;
   let nightLift = vec3<f32>(0.0014, 0.0028, 0.0056) * (0.40 + 0.60 * skyFace) * night;
   color += (dayRim + nightRim + nightLift) * bushAo;
 
   // Deep velvety moonlit sapphire-emerald foliage readability at night
-  color = applyNightPurkinje(color, night) * mix(1.0, 0.48, night);
+  color = applyNightPurkinje(color, night) * mix(1.0, 0.50, night);
 
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);
-  let hazeSky = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
-  let fog = clamp(1.0 - exp(-camDist * 0.00058), 0.0, 0.82);
+  let hazeRaw = textureSampleLevel(skyViewLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(viewDir.x, max(0.025, viewDir.y * 0.5 + 0.03), viewDir.z))), 0.0).rgb;
+  let hazePeak = max(hazeRaw.r, max(hazeRaw.g, hazeRaw.b));
+  let hazeSky = select(hazeRaw, hazeRaw * (1.45 / hazePeak), hazePeak > 1.45);
+  let fog = clamp(1.0 - exp(-max(0.0, camDist - 38.0) * 0.00044), 0.0, 0.80);
   color = mix(color, hazeSky, fog);
 
   // Energy-conserving safety cap guarantees ZERO single-pixel foliage specular fireflies (>10x linear)!
