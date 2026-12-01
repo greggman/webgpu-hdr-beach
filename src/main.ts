@@ -9,9 +9,11 @@ import {PipelineCache} from './core/pipeline_cache';
 import {ResourceAuditStats} from './core/resource_utils';
 import {BeachCamera, CameraPresetId} from './math/camera';
 import {AtmospherePass} from './passes/atmosphere_pass';
+import {OceanSimPass} from './passes/ocean_sim_pass';
 import {PresentPass} from './passes/present_pass';
 import {ShadowMapResources} from './passes/shadow_pass';
 import {TerrainPass} from './passes/terrain_pass';
+import {WaterPass} from './passes/water_pass';
 import {ProceduralWorldTextures} from './procedural/textures_gpu';
 import {
   FRAME_UNIFORM_BYTES,
@@ -164,6 +166,7 @@ async function bootstrap(): Promise<void> {
   );
   const worldTextures = new ProceduralWorldTextures(device, pipelineCache);
   const shadows = new ShadowMapResources(device);
+  const oceanSim = new OceanSimPass(device, pipelineCache, frameUniformBuffer);
   const terrainPass = new TerrainPass(
     device,
     pipelineCache,
@@ -173,11 +176,22 @@ async function bootstrap(): Promise<void> {
     shadows,
     4,
   );
+  const waterPass = new WaterPass(
+    device,
+    pipelineCache,
+    frameUniformBuffer,
+    worldTextures,
+    atmospherePass,
+    oceanSim,
+    4,
+  );
 
   let msaaColorTex: GPUTexture | null = null;
   let msaaColorView: GPUTextureView | null = null;
   let msaaDepthTex: GPUTexture | null = null;
   let msaaDepthView: GPUTextureView | null = null;
+  let opaqueColorTex: GPUTexture | null = null;
+  let opaqueColorView: GPUTextureView | null = null;
   let hdrTargetTex: GPUTexture | null = null;
   let hdrTargetView: GPUTextureView | null = null;
   let currentWidth = 0;
@@ -187,6 +201,7 @@ async function bootstrap(): Promise<void> {
     gpu.auditor.exitRenderLoop();
     msaaColorTex?.destroy();
     msaaDepthTex?.destroy();
+    opaqueColorTex?.destroy();
     hdrTargetTex?.destroy();
 
     msaaColorTex = device.createTexture({
@@ -212,6 +227,17 @@ async function bootstrap(): Promise<void> {
       label: 'scene-msaa-depth-view',
     });
 
+    opaqueColorTex = device.createTexture({
+      label: 'opaque-resolved-hdr-color',
+      size: {width, height, depthOrArrayLayers: 1},
+      format: 'rgba16float',
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    opaqueColorView = opaqueColorTex.createView({
+      label: 'opaque-resolved-hdr-color-view',
+    });
+
     hdrTargetTex = device.createTexture({
       label: 'post-bloom-hdr-render-target',
       size: {width, height, depthOrArrayLayers: 1},
@@ -224,6 +250,13 @@ async function bootstrap(): Promise<void> {
     hdrTargetView = hdrTargetTex.createView({
       label: 'post-bloom-hdr-render-target-view',
     });
+
+    waterPass.recreateSizeDependentTargets(
+      width,
+      height,
+      msaaDepthView,
+      opaqueColorView,
+    );
     presentPass.updateSourceTexture(hdrTargetView);
     currentWidth = width;
     currentHeight = height;
@@ -270,6 +303,7 @@ async function bootstrap(): Promise<void> {
     });
     atmospherePass.encodeStartupBakes(bakeEncoder, pipelineCache);
     worldTextures.encodeStartupBakes(bakeEncoder, pipelineCache);
+    oceanSim.encodeStartupBake(bakeEncoder, pipelineCache);
     device.queue.submit([bakeEncoder.finish()]);
   }
 
@@ -326,15 +360,23 @@ async function bootstrap(): Promise<void> {
       device.queue.writeBuffer(frameUniformBuffer, 0, cpuFrameScratch);
     }
 
-    if (!msaaColorView || !msaaDepthView || !hdrTargetView) {
+    if (
+      !msaaColorView ||
+      !msaaDepthView ||
+      !opaqueColorView ||
+      !hdrTargetView ||
+      !waterPass.planarReflColorView ||
+      !waterPass.planarReflDepthView
+    ) {
       gpu.auditor.exitRenderLoop();
       return;
     }
 
-    // Update dynamic Hillaire Sky-View & Sky+Cloud Reflection LUTs on GPU
+    // 1. Dynamic Atmosphere LUTs & GPU Spectral Ocean FFT Compute Simulation
     atmospherePass.encodePerFrameLuts(encoder, pipelineCache);
+    oceanSim.encodePerFrame(encoder, pipelineCache);
 
-    // 2-Cascade Directional Shadow Map passes
+    // 2. 2-Cascade Directional Shadow Map passes
     for (let c = 0; c < 2; c++) {
       const shadowPass = encoder.beginRenderPass({
         label: `csm-shadow-cascade-${c}-render-pass`,
@@ -350,14 +392,36 @@ async function bootstrap(): Promise<void> {
       shadowPass.end();
     }
 
-    const scenePass = encoder.beginRenderPass({
-      label: 'main-scene-msaa-render-pass',
+    // 3. Half-Resolution Planar Reflection Pass (Mountains, Headlands, Boulders)
+    const reflPass = encoder.beginRenderPass({
+      label: 'ocean-planar-reflection-render-pass',
+      colorAttachments: [
+        {
+          view: waterPass.planarReflColorView,
+          loadOp: 'clear',
+          storeOp: 'store',
+          clearValue: {r: 0, g: 0, b: 0, a: 0},
+        },
+      ],
+      depthStencilAttachment: {
+        view: waterPass.planarReflDepthView,
+        depthLoadOp: 'clear',
+        depthStoreOp: 'discard',
+        depthClearValue: 1.0,
+      },
+    });
+    terrainPass.encodeMainInPass(reflPass, pipelineCache, true);
+    reflPass.end();
+
+    // 4. Opaque Scene Pass (4x MSAA rgba16float -> resolves opaqueColorTex for refraction)
+    const opaquePass = encoder.beginRenderPass({
+      label: 'main-opaque-msaa-render-pass',
       colorAttachments: [
         {
           view: msaaColorView,
-          resolveTarget: hdrTargetView,
+          resolveTarget: opaqueColorView,
           loadOp: 'clear',
-          storeOp: 'discard',
+          storeOp: 'store',
           clearValue: {r: 0, g: 0, b: 0, a: 1},
         },
       ],
@@ -368,9 +432,32 @@ async function bootstrap(): Promise<void> {
         depthClearValue: 1.0,
       },
     });
-    terrainPass.encodeMainInPass(scenePass, pipelineCache, false);
-    atmospherePass.encodeSkyDomeInPass(scenePass, pipelineCache);
-    scenePass.end();
+    terrainPass.encodeMainInPass(opaquePass, pipelineCache, false);
+    atmospherePass.encodeSkyDomeInPass(opaquePass, pipelineCache);
+    opaquePass.end();
+
+    // 5. Resolve MSAA Depth -> r32float for exact ocean column depth & foam
+    waterPass.encodeDepthResolve(encoder, pipelineCache);
+
+    // 6. Tropical Ocean Surface Pass (continues 4x MSAA -> resolves into hdrTargetTex)
+    const oceanRenderPass = encoder.beginRenderPass({
+      label: 'ocean-surface-msaa-render-pass',
+      colorAttachments: [
+        {
+          view: msaaColorView,
+          resolveTarget: hdrTargetView,
+          loadOp: 'load',
+          storeOp: 'discard',
+        },
+      ],
+      depthStencilAttachment: {
+        view: msaaDepthView,
+        depthLoadOp: 'load',
+        depthStoreOp: 'discard',
+      },
+    });
+    waterPass.encodeOceanInPass(oceanRenderPass, pipelineCache);
+    oceanRenderPass.end();
 
     const swapchainView = gpu.context.getCurrentTexture().createView({
       label: 'swapchain-texture-view',
