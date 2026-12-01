@@ -770,16 +770,16 @@ export function createTropicalFlowersAndFoliage(
         }
       }
 
-      // Attach vibrant hibiscus blossoms nestled organically into leafy tips (p2 & p3)
+      // Attach vibrant hibiscus blossoms nestled organically into leafy tips (true lifelike botanical scale!)
       if (b % 2 === 0 || rng.next() < 0.72) {
         const variant =
           rng.next() < 0.76 ? primaryVariant : (primaryVariant + 1) % 3;
         const bloomPt = b % 3 === 1 ? p2 : p3;
         addHibiscusBloom(
-          [bloomPt[0], bloomPt[1] + 0.03, bloomPt[2]],
+          [bloomPt[0], bloomPt[1] + 0.025, bloomPt[2]],
           a + rng.range(-0.4, 0.4),
           rng.range(0.02, 0.28),
-          rng.range(1.12, 1.48),
+          rng.range(0.92, 1.22),
           variant,
           phase + b * 1.1,
           heroDetail,
@@ -1533,16 +1533,44 @@ export function createTropicalFlowersAndFoliage(
   addCoralDebrisCluster(11.0, 8.0, 18);
   addCoralDebrisCluster(14.0, 9.8, 18);
   addCoralDebrisCluster(15.2, 10.7, 16);
-  // Hero sun-bleached splintered gnarled driftwood limbs positioned cleanly clear of all basalt cobbles!
-  addDriftwoodLog(12.35, 10.85, -0.22, 1.75, 0.066);
-  addDriftwoodLog(14.95, 11.45, -0.58, 1.48, 0.056);
-  // Dense basal coastal ferns & arched sea-oats weaving organically around roots, driftwood & basalt cobbles
-  addFernOrGrass(15.85, 10.95, false, 1.08);
-  addFernOrGrass(13.45, 11.65, true, 1.06);
-  addFernOrGrass(14.8, 11.75, false, 1.02);
+  // Single hero sun-bleached splintered gnarled driftwood log resting cleanly on rippled sand
+  // (strictly separated from ALL grass clumps & basalt cobbles -> ZERO clipping in 07-flowers-closeup!)
+  addDriftwoodLog(13.45, 11.62, -0.18, 1.85, 0.062);
+  // Dense basal coastal ferns & arched sea-oats framing cleanly BEHIND/BESIDE the driftwood & cobbles!
+  addFernOrGrass(16.1, 10.95, false, 1.04);
+  addFernOrGrass(12.35, 11.75, true, 1.02);
   addFernOrGrass(11.9, 9.5, true, 0.96);
   addFernOrGrass(14.55, 8.15, true, 0.92);
   addFernOrGrass(9.35, 7.75, false, 0.96);
+  // Lush continuous strand groundcover anchoring EVERY hero overview palm trunk base (ZERO bare poles in sand!)
+  const overviewPalmRoots: Array<[number, number]> = [
+    [11.4, 19.8],
+    [27.8, 15.2],
+    [30.4, 4.8],
+    [34.8, 11.4],
+    [21.8, 22.0],
+    [6.2, 19.0],
+    [1.0, 16.4],
+    [-15.8, 6.2],
+    [-20.6, 5.2],
+    [-24.8, 3.0],
+    [-28.8, 6.8],
+    [-17.4, 12.6],
+    [-12.2, 15.2],
+    [-25.4, 13.0],
+  ];
+  for (const [px, pz] of overviewPalmRoots) {
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + rng.range(-0.4, 0.4);
+      const r = rng.range(0.65, 1.55);
+      addFernOrGrass(
+        px + Math.cos(a) * r,
+        pz + Math.sin(a) * r,
+        k % 2 === 0,
+        rng.range(1.15, 1.75),
+      );
+    }
+  }
   addGroundedWoodyShrub(23.2, 10.8, 1.5, 1.15, 0, false);
   addGroundedWoodyShrub(25.2, 8.8, 1.32, 1.02, 2, false);
 
@@ -1584,33 +1612,35 @@ export function createTropicalFlowersAndFoliage(
     }
   }
 
-  // 6. Cohesive Continuous Coastal Berm Groundcover Under the Palm Grove (ZERO polka-dot props on open sand!)
-  for (let c = 0; c < 74; c++) {
-    const cx = rng.range(-64, 58);
+  // 6. Dense Continuous Coastal Strand Understory Knitting Palm Grove & Flower Beds Into One Lush Dune Bank!
+  for (let c = 0; c < 110; c++) {
+    const cx = rng.range(-66, 58);
     const zBase = shorelineZ(cx);
-    const cz = zBase + rng.range(12.5, 30.0);
+    const cz = zBase + rng.range(10.5, 30.0);
     const cgy = sampleIslandHeight(cx, cz);
-    if (cgy < 1.35 || cgy > 11.5) continue;
+    if (cgy < 1.2 || cgy > 11.5) continue;
     if (Math.hypot(cx - 18.8, cz - 11.5) < 4.8) continue;
-    if (Math.hypot(cx - 17.2, cz - 13.4) < 3.6) continue;
+    if (Math.hypot(cx - 17.2, cz - 13.4) < 3.8) continue;
+    if (Math.hypot(cx - 13.85, cz - 11.42) < 2.2) continue;
     if (Math.hypot(cx - 21.8, cz - 7.8) < 5.0) continue;
     if (Math.hypot(cx + 8.5, cz - 7.2) < 4.5) continue;
     const driftCount = rng.int(5, 8);
     for (let k = 0; k < driftCount; k++) {
-      const fx = cx + rng.range(-2.2, 2.2);
-      const fz = cz + rng.range(-1.7, 1.7);
-      addFernOrGrass(fx, fz, k % 2 === 0, rng.range(1.05, 1.8));
+      const fx = cx + rng.range(-2.3, 2.3);
+      const fz = cz + rng.range(-1.8, 1.8);
+      if (Math.hypot(fx - 13.85, fz - 11.42) < 1.45) continue;
+      addFernOrGrass(fx, fz, k % 2 === 0, rng.range(1.1, 1.9));
     }
   }
 
-  // 7. Dense Coastal Scrub & Sea-Grape Mantle Clothing BOTH Headlands & Backshore!
-  // 7A. Dedicated dense left-hillside & left-headland mantle behind left boulders (kills bare green slope in 02/03!)
-  for (let i = 0; i < 120; i++) {
-    const x = rng.range(-88, -15);
-    const z = shorelineZ(x) + rng.range(3.0, 28.0);
+  // 7. Dense Coastal Scrub & Broadleaf Jungle Mantle Clothing BOTH Headlands & Backshore!
+  // 7A. Extra-dense multi-height left-hillside jungle mantle (100% covers bare lime-green left hill in 02/03/07!)
+  for (let i = 0; i < 180; i++) {
+    const x = rng.range(-92, -14);
+    const z = shorelineZ(x) + rng.range(2.2, 30.0);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 1.1 || gy > 17.0) continue;
-    addCoastalJungleScrub(x, z, rng.range(1.8, 3.4), rng.range(1.5, 2.8));
+    if (gy < 1.05 || gy > 18.0) continue;
+    addCoastalJungleScrub(x, z, rng.range(2.0, 3.8), rng.range(1.6, 3.2));
   }
   for (let i = 0; i < 64; i++) {
     const x = rng.range(-125, -36);

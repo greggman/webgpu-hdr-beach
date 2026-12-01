@@ -83,26 +83,26 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
   const shadowLightDir = useMoonShadow ? moonDir : sunDir;
 
   // Calibrated EV exposure curve:
-  // - Noon (~0.39): anchors dry coral sand cleanly in SDR (0.65-0.82), keeps shallow waterline <1.0 in heatmap,
-  //   deepens Bora Bora turquoise/cobalt lagoon saturation (p50 ~0.44) while clouds & wave sparkles own HDR!
-  // - Morning (~0.45): crisp radiant sunlight with vivid turquoise + white sand contrast
-  // - Sunrise/Golden/Sunset (~0.43-0.45): deep dramatic dawn/dusk contrast & velvety dark silhouettes
-  // - Night (~1.96): velvety midnight indigo and sparkling moonlit surf
-  let exposure = 0.39;
+  // - Noon (~0.425): radiant luminous white coral sand (0.68-0.84 SDR), jewel-like turquoise lagoon,
+  //   shallow water cleanly <1.0 in heatmap while sunlit cumulus & diamond sparkles own HDR!
+  // - Morning (~0.47): crisp radiant sunlight with vivid turquoise + white sand contrast
+  // - Sunrise/Golden/Sunset (~0.45): rich dramatic dawn/dusk contrast & warm golden light-wrap
+  // - Night (~1.98): velvety midnight indigo and sparkling moonlit surf
+  let exposure = 0.425;
   if (sunDir[1] > 0.55) {
-    exposure = 0.39;
+    exposure = 0.425;
   } else if (sunDir[1] > 0.22) {
     const t = smoothstep(0.22, 0.55, sunDir[1]);
-    exposure = lerp(0.45, 0.39, t);
+    exposure = lerp(0.47, 0.425, t);
   } else if (sunDir[1] > 0.03) {
     const t = smoothstep(0.03, 0.22, sunDir[1]);
-    exposure = lerp(0.43, 0.45, t);
+    exposure = lerp(0.45, 0.47, t);
   } else if (sunDir[1] > -0.1) {
     const t = smoothstep(-0.1, 0.03, sunDir[1]);
-    exposure = lerp(1.25, 0.43, t);
+    exposure = lerp(1.25, 0.45, t);
   } else {
     const t = smoothstep(-0.26, -0.1, sunDir[1]);
-    exposure = lerp(1.96, 1.25, t);
+    exposure = lerp(1.98, 1.25, t);
   }
 
   const starAngle = (hours / 24) * Math.PI * 2 * 0.5;

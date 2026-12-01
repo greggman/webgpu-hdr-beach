@@ -146,12 +146,15 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let V = normalize(frame.cameraPosTime.xyz - wp);
   let camDist = length(frame.cameraPosTime.xyz - wp);
 
-  // Smooth multi-scale triplanar granite/basalt detail with safe micro-relief
+  // 4-Scale triplanar volcanic basalt detail including close-up 8.5x vesicular basalt micro-grain
+  // (transforms 15-25cm foreground pebbles in 07-closeup & 03-noon into razor-crisp porous volcanic rock!)
   let rMacro = sampleRockTriplanar(wp, baseN, 0.22);
   let rMed = sampleRockTriplanar(wp, baseN, 0.68);
   let rMicro = sampleRockTriplanar(wp, baseN, 2.2);
+  let rFine = sampleRockTriplanar(wp, baseN, 11.0);
+  let fineWeight = 1.0 - smoothstep(2.5, 16.0, camDist);
 
-  let bumpH = rMacro.r * 0.45 + rMed.r * 0.35 + rMicro.r * 0.20;
+  let bumpH = rMacro.r * 0.34 + rMed.r * 0.28 + rMicro.r * 0.18 + rFine.r * (0.20 + 0.26 * fineWeight);
   let dHdx = dpdx(bumpH);
   let dHdy = dpdy(bumpH);
   let dPdx = dpdx(wp);
@@ -162,23 +165,28 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let ndvBase = max(0.0, dot(baseN, V));
   var surfGrad = vec3<f32>(0.0);
   if (abs(det) > 1e-4) {
-    surfGrad = clamp((r1 * dHdx + r2 * dHdy) / det, vec3<f32>(-1.1), vec3<f32>(1.1));
+    surfGrad = clamp((r1 * dHdx + r2 * dHdy) / det, vec3<f32>(-1.55), vec3<f32>(1.55));
   }
   let grazingSafe = smoothstep(0.16, 0.52, ndvBase);
-  let bumpScale = 0.36 * grazingSafe * (1.0 - smoothstep(28.0, 125.0, camDist));
+  let bumpScale = mix(0.38, 0.78, fineWeight) * grazingSafe * (1.0 - smoothstep(28.0, 125.0, camDist));
   let N = normalize(baseN - surfGrad * bumpScale);
 
-  // 3-Zone Tropical Volcanic Basalt (charcoal cleavage facets + warm ochre iron-oxide staining + weathered cap!)
-  let darkBasalt = mix(vec3<f32>(0.022, 0.022, 0.026), vec3<f32>(0.044, 0.038, 0.032), in.tint);
-  let slateFace = mix(vec3<f32>(0.075, 0.080, 0.088), vec3<f32>(0.138, 0.125, 0.112), in.tint);
-  var albedo = mix(darkBasalt, slateFace, rMacro.r * 0.42 + rMed.r * 0.36 + rMicro.r * 0.22);
+  // Toksvig screen-space normal variance kills ALL 1px TV-static specular pinprick fireflies on wet dark basalt!
+  let dNdx = dpdx(N);
+  let dNdy = dpdy(N);
+  let rockNormVar = clamp(dot(dNdx, dNdx) + dot(dNdy, dNdy), 0.0, 0.65);
+
+  // 3-Zone Tropical Volcanic Basalt (charcoal cleavage facets + warm ochre iron-oxide staining + porous micro-pitting!)
+  let darkBasalt = mix(vec3<f32>(0.020, 0.020, 0.024), vec3<f32>(0.042, 0.036, 0.030), in.tint);
+  let slateFace = mix(vec3<f32>(0.072, 0.078, 0.086), vec3<f32>(0.140, 0.126, 0.112), in.tint);
+  var albedo = mix(darkBasalt, slateFace, rMacro.r * 0.28 + rMed.r * 0.28 + rMicro.r * 0.22 + rFine.r * 0.22);
 
   // Warm iron-oxide rust / volcanic ochre mineral veining inside fractured joints & crevices!
   let ironStain = (1.0 - smoothstep(0.18, 0.56, rMacro.g)) * smoothstep(0.35, 0.85, rMed.a);
   albedo = mix(albedo, vec3<f32>(0.19, 0.105, 0.052), ironStain * 0.58);
 
-  // Crisp fractured crevice occlusion & volcanic vesicular basalt pitting
-  let creviceAo = mix(0.22, 1.0, rMacro.g * 0.58 + rMed.g * 0.42);
+  // Crisp fractured crevice occlusion & close-up vesicular volcanic basalt pores
+  let creviceAo = mix(0.18, 1.0, rMacro.g * 0.36 + rMed.g * 0.30 + rFine.g * 0.34);
   albedo *= creviceAo;
 
   // Zone 3: Salt-weathered pale sunlit upper rock cap + coastal golden-sage lichen
@@ -206,9 +214,10 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   albedo = mix(albedo, vec3<f32>(0.42, 0.37, 0.31), sandApron * 0.62);
   let contactAo = mix(0.34, 1.0, smoothstep(0.0, 0.22, heightAboveSand));
 
-  // Crisp dry volcanic basalt (0.74-0.95) vs mirror-wet glossy black intertidal rock (0.075)
+  // Crisp dry volcanic basalt (0.74-0.95) vs silky Toksvig-filtered wet intertidal rock (0.16 -> ZERO white pinprick noise!)
   let dryRough = clamp(0.76 + (rMed.b - 0.5) * 0.26 + lichenMask * 0.10, 0.68, 0.96);
-  let roughness = mix(dryRough, 0.075, wetBand);
+  let baseRough = mix(dryRough, 0.16, wetBand);
+  let roughness = clamp(sqrt(baseRough * baseRough + rockNormVar * 1.45), 0.16, 0.98);
   let ndv = max(0.001, dot(N, V));
   let f0 = vec3<f32>(0.038);
 

@@ -73,9 +73,9 @@ fn fs_bloom_prefilter(in: VsOut) -> @location(0) vec4<f32> {
   // Apply physical camera exposure BEFORE bloom thresholding so bloom &
   // postBloomHdrTex operate in consistent display-referred linear HDR units (1.0 = SDR white)
   let expVal = frame.exposureParams.x;
-  // Crisp optical threshold (~2.15 day / 1.15 night) keeps dark rock, headland & palm silhouettes razor-clean!
-  let thresh = mix(2.15, 1.15, frame.moonColorNight.w);
-  let knee = 0.36;
+  // Balanced HDR optical threshold (~1.45 day / 1.05 night) blooms blazing sun, wave sparkles & twilight glare cleanly!
+  let thresh = mix(1.45, 1.05, frame.moonColorNight.w);
+  let knee = 0.40;
 
   let a = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(-2.0, 2.0) * ts, 0.0).rgb * expVal, thresh, knee);
   let b = softThreshold(textureSampleLevel(srcTex, linearSampler, uv + vec2<f32>(0.0, 2.0) * ts, 0.0).rgb * expVal, thresh, knee);
@@ -163,8 +163,8 @@ fn fs_bloom_upsample(in: VsOut) -> @location(0) vec4<f32> {
 
   var col = e * 4.0 + (b + d + f + h) * 2.0 + (a + c + g + i);
   col *= (1.0 / 16.0);
-  // Tighter attenuation per pyramid level yields a razor-crisp solar corona with ZERO wide milky veiling glare!
-  return vec4<f32>(col * 0.74, 1.0);
+  // Balanced multi-scale decay gives lush radiant solar aureole & diamond glint bloom without veiling haze!
+  return vec4<f32>(col * 0.81, 1.0);
 }
 
 fn ign(pixel: vec2<f32>) -> f32 {
@@ -181,9 +181,8 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
   let scene = textureSampleLevel(srcTex, linearSampler, in.uv, 0.0).rgb * frame.exposureParams.x;
   let bloom = textureSampleLevel(bloomTex, linearSampler, in.uv, 0.0).rgb;
 
-  // Crisp refined optical bloom wrapping tightly over sun, moon & diamond HDR wave sparkles
-  // (ZERO milky veiling glare washing out dark foreground rocks or headlands!)
-  let bloomStrength = mix(0.026, 0.036, frame.exposureParams.y);
+  // Luxurious physically-weighted HDR optical bloom wrapping radiant sun, wave sparkles & twilight light-wrap!
+  let bloomStrength = mix(0.052, 0.076, frame.exposureParams.y);
   var color = scene + bloom * bloomStrength;
 
   // Tight, crisp screen-space volumetric crepuscular sun shafts streaming through palm gaps
@@ -218,9 +217,9 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
           uvStep += delta;
         }
         shaft /= 16.0;
-        // Tighter angular falloff + sky-weighted mask preserves deep dark rock & headland silhouettes!
-        let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 5.2);
-        color += frame.sunColorInt.rgb * shaft * radialFalloff * vis * curOpenSky * 0.10;
+        // Crisp golden crepuscular light-wrap spilling warmly around overlapping backlit palm fronds & ridges!
+        let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 4.4);
+        color += frame.sunColorInt.rgb * shaft * radialFalloff * vis * curOpenSky * 0.16;
       }
     }
   }

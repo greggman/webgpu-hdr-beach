@@ -210,30 +210,29 @@ fn fs_flower(
     let silkMicro = sin(fanAng * 76.0 - u * 4.5);
     let ribGrad = (cos(fanAng * 28.0 + u * 2.0) * 0.20 + silkMicro * 0.06) * tbnWeight;
     nPerturb = surfB * ribGrad + surfT * (ribGrad * 0.26);
-    // Deep velvety crimson-burgundy throat eye -> luminous translucent ruffled silk petal margin!
-    let throatVelvet = smoothstep(0.0, 0.44, u);
-    let rimLighten = smoothstep(0.56, 1.0, u);
-    let throatCol = vec3<f32>(0.09, 0.002, 0.008);
-    albedo = mix(throatCol, albedo * 1.12, throatVelvet) * (0.93 + 0.07 * radRib);
-    albedo = mix(albedo, min(albedo * 1.26 + vec3<f32>(0.028), vec3<f32>(0.84)), rimLighten * 0.36);
-    roughness = clamp(roughness + (1.0 - throatVelvet) * 0.26, 0.30, 0.74);
+    // Luminous tissue-silk hibiscus petals (rich translucent scarlet/apricot glow + velvety crimson throat eye!)
+    let throatVelvet = smoothstep(0.0, 0.36, u);
+    let rimLighten = smoothstep(0.52, 1.0, u);
+    let throatCol = vec3<f32>(0.14, 0.005, 0.012);
+    albedo = mix(throatCol, albedo * 1.24, throatVelvet) * (0.94 + 0.06 * radRib);
+    albedo = mix(albedo, min(albedo * 1.32 + vec3<f32>(0.036), vec3<f32>(0.90)), rimLighten * 0.40);
+    roughness = clamp(roughness + (1.0 - throatVelvet) * 0.22, 0.28, 0.68);
   } else if (isDriftwood) {
-    // Deep sun-cracked fibrous weathered coastal driftwood (longitudinal cracks, rough fibers & bleached silver top!)
+    // Sun-bleached coastal silvery-tan driftwood (#9c9488 ridges, #4a443d grain cracks — ZERO dark charcoal wood!)
     let logT = -u - 2.0;
     let warpGrain = sin(logT * 4.2 + v * 3.1) * 0.14 + sin(logT * 9.5 - v * 5.0) * 0.05;
     let crackPhase = (v + warpGrain) * 26.0;
-    let deepSplit = smoothstep(0.76, 0.97, abs(sin(crackPhase * 0.5 + sin(logT * 2.8))));
+    let deepSplit = smoothstep(0.78, 0.97, abs(sin(crackPhase * 0.5 + sin(logT * 2.8))));
     let fineFiber = sin((v + warpGrain * 0.7) * 95.0 + logT * 6.0) * 0.5 + 0.5;
     let knotCheck = sin(logT * 18.0 + v * 12.0) * 0.5 + 0.5;
-    let barkGrad = (cos(crackPhase * 0.5 + sin(logT * 2.8)) * 0.65 + (fineFiber - 0.5) * 0.55) * tbnWeight;
-    nPerturb = surfB * barkGrad + surfT * ((knotCheck - 0.5) * 0.24 * tbnWeight);
+    let barkGrad = (cos(crackPhase * 0.5 + sin(logT * 2.8)) * 0.60 + (fineFiber - 0.5) * 0.50) * tbnWeight;
+    nPerturb = surfB * barkGrad + surfT * ((knotCheck - 0.5) * 0.22 * tbnWeight);
 
-    // Sun-bleached silver-tan upper face fading into damp coastal umber underneath + dark longitudinal wood splits!
-    let sunBleach = smoothstep(-0.15, 0.72, baseN.y);
-    let silverWood = vec3<f32>(0.48, 0.45, 0.39);
-    let dampUmber = vec3<f32>(0.13, 0.105, 0.082);
-    albedo = mix(dampUmber, silverWood, sunBleach) * mix(0.76, 1.12, fineFiber * 0.65 + knotCheck * 0.35);
-    albedo = mix(albedo, vec3<f32>(0.045, 0.036, 0.028), deepSplit * 0.84);
+    let sunBleach = smoothstep(-0.20, 0.68, baseN.y);
+    let silverWood = vec3<f32>(0.62, 0.58, 0.51);
+    let dampUmber = vec3<f32>(0.24, 0.205, 0.17);
+    albedo = mix(dampUmber, silverWood, sunBleach) * mix(0.80, 1.12, fineFiber * 0.65 + knotCheck * 0.35);
+    albedo = mix(albedo, vec3<f32>(0.085, 0.072, 0.058), deepSplit * 0.78);
     roughness = clamp(0.90 + deepSplit * 0.08 - fineFiber * 0.04, 0.86, 0.98);
   } else {
     // Organic weathered woody hibiscus bark & tiny coral gravel micro-pitting
@@ -282,12 +281,12 @@ fn fs_flower(
     let rimGate = mix(1.0, pow(1.0 - ndv, 1.45) * 1.45, golden);
     let sss = (albedo / PI) * sssWarm * (backGlow * 0.95 + max(0.0, -rawNdl) * 0.22) * sssWeight * thinEdge * rimGate * sunAbove;
 
-    // Backlit twilight attenuation on foreground flowers harmonizes exposure seamlessly with dark rocks!
-    let isBacklit = smoothstep(-0.15, 0.55, dot(V, -sunDir));
-    let goldenBackDim = mix(1.0, 0.15, golden * isBacklit);
-    let effShadow = mix(0.02, 1.0, shadow) * goldenBackDim;
+    // Strict backlit twilight attenuation on foreground flowers matches dark volcanic boulders beside them in 04!
+    let isBacklit = smoothstep(-0.20, 0.50, dot(V, -sunDir));
+    let goldenBackDim = mix(1.0, 0.08, golden * isBacklit);
+    let effShadow = mix(0.015, 1.0, shadow) * goldenBackDim;
     direct += ((albedo / PI) * wrapNdl + vec3<f32>(spec)) * frame.sunColorInt.rgb * sunInt * effShadow;
-    let sssGate = smoothstep(0.24, 0.78, shadow) * mix(1.0, 0.44, golden * isBacklit);
+    let sssGate = smoothstep(0.24, 0.78, shadow) * mix(1.0, 0.36, golden * isBacklit);
     direct += sss * frame.sunColorInt.rgb * sunInt * sssGate;
   }
 
@@ -314,8 +313,8 @@ fn fs_flower(
   let skyIrrad = mix(mix(skyH, coolShadowFill, golden * 0.78), coolShadowFill, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
   let sandBounce = vec3<f32>(0.22, 0.19, 0.15) * (sunInt * 0.020 + 0.002) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * mix(1.0, 0.45, golden);
   // Strong basal contact AO darkening where stems/leaves/driftwood nestle into coral sand
-  let bushAo = mix(0.30, 1.0, smoothstep(0.0, 0.14, in.params.y));
-  let iblScale = mix(mix(0.22, 0.065, golden), 0.14, night);
+  let bushAo = mix(0.32, 1.0, smoothstep(0.0, 0.14, in.params.y));
+  let iblScale = mix(mix(0.26, 0.045, golden), 0.14, night);
   var color = direct + albedo * (skyIrrad * iblScale + sandBounce) * bushAo;
 
   // Crisp dielectric waxy tropical cuticle sky specular (clean bright highlights WITHOUT turning green leaves navy-blue!)

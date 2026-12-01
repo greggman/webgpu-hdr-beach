@@ -124,30 +124,29 @@ export function createCoconutPalms(
     const dirZ = Math.sin(spec.leanAngle);
     const perpX = -dirZ;
     const perpZ = dirX;
-    const bow = Math.sin(spec.seed * 3.1) * spec.leanDist * 0.18;
+    // Authentic S-curved beach coconut palm silhouette: launches boldly outward sea-ward at base,
+    // sweeps laterally with natural wind bow, then arches gracefully skyward toward the crown (ZERO straight poles!)
+    const bow = Math.sin(spec.seed * 3.1) * spec.leanDist * 0.34;
+    const outwardPull = 0.78 + spec.sCurveStrength * 0.42;
 
     const p1: Vec3 = [
-      spec.x +
-        dirX * spec.leanDist * (0.45 + spec.sCurveStrength * 0.45) +
-        perpX * bow,
-      groundY + spec.height * 0.28,
-      spec.z +
-        dirZ * spec.leanDist * (0.45 + spec.sCurveStrength * 0.45) +
-        perpZ * bow,
+      spec.x + dirX * spec.leanDist * outwardPull + perpX * bow,
+      groundY + spec.height * 0.29,
+      spec.z + dirZ * spec.leanDist * outwardPull + perpZ * bow,
     ];
     const p2: Vec3 = [
       spec.x +
-        dirX * spec.leanDist * (0.94 + spec.sCurveStrength * 0.12) +
-        perpX * bow * 0.4,
-      groundY + spec.height * 0.68,
+        dirX * spec.leanDist * (1.12 + spec.sCurveStrength * 0.14) +
+        perpX * bow * 0.55,
+      groundY + spec.height * 0.67,
       spec.z +
-        dirZ * spec.leanDist * (0.94 + spec.sCurveStrength * 0.12) +
-        perpZ * bow * 0.4,
+        dirZ * spec.leanDist * (1.12 + spec.sCurveStrength * 0.14) +
+        perpZ * bow * 0.55,
     ];
     const p3: Vec3 = [
-      spec.x + dirX * spec.leanDist,
+      spec.x + dirX * spec.leanDist * 0.98 + perpX * bow * 0.15,
       groundY + spec.height,
-      spec.z + dirZ * spec.leanDist,
+      spec.z + dirZ * spec.leanDist * 0.98 + perpZ * bow * 0.15,
     ];
     return [p0, p1, p2, p3];
   };
@@ -227,25 +226,25 @@ export function createCoconutPalms(
     palmCurves.push(computeTrunkControlPoints(cand));
   };
 
-  // 1. Hero Left-Cove Palms (varied heights 7.4m-17.8m & sweeping organic curves — ZERO lampposts or X-crosses!)
-  addPalm(-15.8, 6.2, 10.6, -0.78, 5.4, 0.56, 26);
-  addPalm(-20.6, 5.2, 16.4, -1.32, 3.8, 0.34, 27);
-  addPalm(-24.8, 3.0, 7.6, -1.02, 4.6, 0.52, 23);
-  addPalm(-28.8, 6.8, 14.4, -1.96, 4.0, 0.36, 26);
-  addPalm(-17.4, 12.6, 17.8, -1.18, 4.4, 0.42, 27);
-  addPalm(-33.0, -1.2, 11.6, -0.88, 5.0, 0.48, 25);
-  addPalm(-38.0, -7.2, 15.2, -1.38, 4.2, 0.34, 26);
-  addPalm(-12.2, 15.2, 8.8, -1.88, 3.6, 0.42, 23);
-  addPalm(-25.4, 13.0, 13.0, -1.08, 3.8, 0.34, 25);
+  // 1. Hero Left-Cove Palms (lush 30-frond canopies & bold organic S-curves — ZERO lampposts or sparse pinwheels!)
+  addPalm(-15.8, 6.2, 10.6, -0.78, 5.4, 0.56, 30);
+  addPalm(-20.6, 5.2, 16.4, -1.32, 4.4, 0.44, 32);
+  addPalm(-24.8, 3.0, 7.6, -1.02, 4.6, 0.54, 28);
+  addPalm(-28.8, 6.8, 14.4, -1.96, 4.4, 0.46, 30);
+  addPalm(-17.4, 12.6, 17.8, -1.18, 4.8, 0.48, 32);
+  addPalm(-33.0, -1.2, 11.6, -0.88, 5.0, 0.52, 29);
+  addPalm(-38.0, -7.2, 15.2, -1.38, 4.6, 0.44, 30);
+  addPalm(-12.2, 15.2, 8.8, -1.88, 4.0, 0.48, 28);
+  addPalm(-25.4, 13.0, 13.0, -1.08, 4.2, 0.44, 30);
 
-  // 2. Hero Right-Side & Cove Framing Palms (harmonious sea-swept curves — ZERO X-crossing trunks in overview!)
-  addPalm(12.2, 19.4, 14.4, -1.62, 4.6, 0.48, 27);
-  addPalm(26.8, 14.4, 16.2, -1.96, 4.8, 0.44, 26);
-  addPalm(29.2, 4.4, 9.6, -1.84, 5.0, 0.56, 24);
-  addPalm(33.4, 10.6, 13.8, -1.42, 4.4, 0.42, 26);
-  addPalm(20.6, 19.6, 10.4, -1.78, 4.2, 0.48, 24);
-  addPalm(6.4, 18.8, 15.6, -1.92, 4.8, 0.46, 26);
-  addPalm(1.2, 16.2, 8.2, -1.24, 4.0, 0.52, 23);
+  // 2. Hero Right-Side & Cove Framing Palms (full 30-frond fountains & graceful non-crossing sea-swept S-curves!)
+  addPalm(11.4, 19.8, 14.4, -1.82, 4.4, 0.52, 32);
+  addPalm(27.8, 15.2, 16.2, -1.78, 4.6, 0.48, 32);
+  addPalm(30.4, 4.8, 9.8, -1.62, 4.6, 0.54, 29);
+  addPalm(34.8, 11.4, 13.8, -1.38, 4.4, 0.48, 31);
+  addPalm(21.8, 22.0, 10.6, -1.42, 4.0, 0.5, 30);
+  addPalm(6.2, 19.0, 15.6, -1.96, 4.8, 0.52, 32);
+  addPalm(1.0, 16.4, 8.2, -1.32, 4.2, 0.54, 28);
 
   // 3. Natural Diverse Backshore Grove & Feathered Ridge Palms (clothing BOTH left & right ridges!)
   const zones: Array<[number, number, number, number, number]> = [
@@ -264,32 +263,35 @@ export function createCoconutPalms(
         continue;
       }
 
-      // Wildly varied heights (6.6m-18.8m) & graceful sweeping tropical leans (leanDist >= 2.6m!)
+      // Wildly varied heights (6.6m-18.8m) & full 26-31 frond sweeping canopies!
       const h = rng.range(6.6, 18.8);
       const baseToBay = Math.atan2(-1.0, -x * 0.014);
-      const leanAngle = baseToBay + rng.range(-0.95, 0.95);
-      const leanDist = rng.range(2.6, 5.6);
-      const sCurve = rng.range(0.28, 0.62);
-      addPalm(x, z, h, leanAngle, leanDist, sCurve, rng.int(21, 27), true);
+      const leanAngle = baseToBay + rng.range(-1.15, 1.15);
+      const leanDist = rng.range(3.0, 5.8);
+      const sCurve = rng.range(0.36, 0.66);
+      addPalm(x, z, h, leanAngle, leanDist, sCurve, rng.int(26, 31), true);
     }
   }
 
-  // 3B. Dedicated Silhouette Palms along BOTH Sunrise Right Headland & Left Bare Hillside!
+  // 3B. Dedicated Silhouette Palms along Sunrise Right Headland (varied opposing leans — ZERO synchronized \ \ \ \ row!)
   for (let i = 0; i < 24; i++) {
     const x = rng.range(48, 134);
     const z = rng.range(-64, -6);
     const gy = sampleIslandHeight(x, z);
     if (gy < 1.8 || gy > 18.0 || hitsBoulder(x, z, 0.9)) continue;
     const h = rng.range(8.0, 16.5);
-    const leanAngle = -Math.PI * 0.5 + rng.range(-1.1, 0.8);
+    // Alternate sea-ward & lateral leans so the sunrise spit silhouette feels 100% organic!
+    const leanAngle =
+      -Math.PI * 0.5 +
+      (i % 2 === 0 ? rng.range(-1.3, -0.2) : rng.range(0.15, 1.25));
     addPalm(
       x,
       z,
       h,
       leanAngle,
       rng.range(2.8, 5.4),
-      rng.range(0.3, 0.58),
-      rng.int(22, 26),
+      rng.range(0.38, 0.64),
+      rng.int(26, 30),
       true,
     );
   }
@@ -495,34 +497,34 @@ export function createCoconutPalms(
       }
       const asym = 1.0 + 0.32 * Math.cos(yaw - crownTiltYaw);
       const frondLen = isYoungSpear
-        ? rng.range(2.2, 3.2) * lerp(0.85, 1.15, (spec.height - 6) / 12)
+        ? rng.range(2.8, 3.8) * lerp(0.85, 1.15, (spec.height - 6) / 12)
         : isAgedLower
-          ? rng.range(3.0, 4.2) * lerp(0.85, 1.15, (spec.height - 6) / 12)
-          : lerp(3.2, 5.4, Math.sin(tier * Math.PI * 0.86)) *
-            lerp(0.82, 1.24, (spec.height - 6) / 12) *
+          ? rng.range(3.4, 4.6) * lerp(0.85, 1.15, (spec.height - 6) / 12)
+          : lerp(3.6, 5.8, Math.sin(tier * Math.PI * 0.86)) *
+            lerp(0.84, 1.24, (spec.height - 6) / 12) *
             asym *
-            rng.range(0.8, 1.2);
+            rng.range(0.84, 1.18);
       const halfWidth =
         frondLen *
         (isAgedLower
-          ? rng.range(0.2, 0.26)
+          ? rng.range(0.24, 0.3)
           : isYoungSpear
-            ? 0.2
-            : rng.range(0.26, 0.34));
+            ? 0.25
+            : rng.range(0.32, 0.4));
 
-      // Gracefully sweeping arched fronds at EVERY tier (aged outer fronds arch gently outward, never straight vertical!)
+      // Gracefully sweeping fountain-arched fronds across EVERY tier (central plumes curve naturally — ZERO stiff triangles!)
       const launchPitch = isAgedLower
-        ? rng.range(-0.18, 0.1)
+        ? rng.range(-0.22, 0.06)
         : isYoungSpear
-          ? rng.range(0.92, 1.32)
-          : tier < 0.38
-            ? lerp(-0.12, 0.26, tier / 0.38) + rng.range(-0.16, 0.16)
-            : lerp(0.26, 0.8, (tier - 0.38) / 0.5) + rng.range(-0.16, 0.16);
+          ? rng.range(0.66, 0.96)
+          : tier < 0.36
+            ? lerp(-0.14, 0.22, tier / 0.36) + rng.range(-0.14, 0.14)
+            : lerp(0.22, 0.68, (tier - 0.36) / 0.54) + rng.range(-0.14, 0.14);
       const droopAmount = isAgedLower
-        ? rng.range(2.3, 3.0)
+        ? rng.range(2.4, 3.1)
         : isYoungSpear
-          ? rng.range(0.55, 1.05)
-          : lerp(3.1, 0.95, Math.pow(tier, 0.9)) * rng.range(0.82, 1.22);
+          ? rng.range(1.55, 2.15)
+          : lerp(3.15, 1.35, Math.pow(tier, 0.85)) * rng.range(0.84, 1.2);
       const rollTwist = rng.range(-0.72, 0.72);
 
       const fDirX = Math.cos(yaw);

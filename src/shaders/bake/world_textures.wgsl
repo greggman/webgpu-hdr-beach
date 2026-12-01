@@ -146,44 +146,46 @@ fn shorelineZ(x: f32) -> f32 {
   return clamp(bayCurve + gentleWave, -110.0, 20.0);
 }
 
-fn volcanoPeak(
+fn volcanoMassif(
   x: f32,
   z: f32,
   cx: f32,
   cz: f32,
   rx: f32,
   rz: f32,
-  maxHeight: f32
+  maxHeight: f32,
+  isMonolith: bool
 ) -> f32 {
   let dx = (x - cx) / rx;
   let dz = (z - cz) / rz;
-  let asymX = dx + (fbm2D(vec2<f32>(x * 0.0042 + 1.1, z * 0.0042 - 2.2), 3) - 0.5) * 0.36;
-  let asymZ = dz + (fbm2D(vec2<f32>(x * 0.0042 - 3.3, z * 0.0042 + 1.9), 3) - 0.5) * 0.36;
+  let asymX = dx + (fbm2D(vec2<f32>(x * 0.0048 + 1.1, z * 0.0048 - 2.2), 3) - 0.5) * 0.52;
+  let asymZ = dz + (fbm2D(vec2<f32>(x * 0.0048 - 3.3, z * 0.0048 + 1.9), 3) - 0.5) * 0.52;
   let r2 = asymX * asymX + asymZ * asymZ;
   if (r2 > 7.5) {
     return 0.0;
   }
-  let envelope = exp(-r2 * 1.06) * smoothstep(7.5, 4.4, r2);
+  let envelope = exp(-r2 * 0.98) * smoothstep(7.5, 4.2, r2);
   let angle = atan2(asymZ, asymX);
   let r = sqrt(r2);
 
-  let warp = (fbm2D(vec2<f32>(x * 0.0062 + 2.1, z * 0.0062 - 1.4), 3) - 0.5) * 0.72;
-  let primaryArete = abs(sin((angle + warp) * 3.0 + cx * 0.013));
-  let secondaryRills = abs(sin((angle + warp * 1.30) * 8.0 + cx * 0.023));
-  let tertiaryRills = abs(sin((angle + warp * 1.55) * 14.0 - r * 0.38));
+  let warp = (fbm2D(vec2<f32>(x * 0.0068 + 2.1, z * 0.0068 - 1.4), 3) - 0.5) * 0.82;
+  let primaryButtress = abs(sin((angle + warp) * 3.0 + cx * 0.013));
+  let secondaryFlute = abs(sin((angle + warp * 1.35) * 7.0 + cx * 0.023));
+  let fineRill = abs(sin((angle + warp * 1.65) * 13.0 - r * 0.42));
   let gullies =
-    0.60 +
-    0.25 * pow(primaryArete, 0.68) * smoothstep(0.10, 0.48, r) +
-    0.13 * pow(secondaryRills, 0.72) * smoothstep(0.14, 0.54, r) +
-    0.07 * pow(tertiaryRills, 0.78) * smoothstep(0.20, 0.68, r);
+    0.54 +
+    0.29 * pow(primaryButtress, 0.62) * smoothstep(0.08, 0.44, r) +
+    0.15 * pow(secondaryFlute, 0.68) * smoothstep(0.12, 0.52, r) +
+    0.08 * pow(fineRill, 0.75) * smoothstep(0.18, 0.64, r);
 
-  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0060 + 1.7, z * 0.0060 - 2.3), 5);
-  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.0175 - 4.1, z * 0.0175 + 3.7), 3);
-  // Jagged craggy Mount Otemanu volcanic cathedral shoulders (ZERO smooth domes AND ZERO heightfield stair-steps!)
-  let rawProfile = pow(envelope, 0.82);
-  let craggyCrown = rawProfile / (1.0 + 0.42 * rawProfile * rawProfile);
-  let summitCarve = 1.0 - 0.16 * smoothstep(0.55, 0.90, rawProfile) * (0.35 + 0.65 * sin(angle * 2.0 + warp * 2.0));
-  let baseH = maxHeight * 1.08 * craggyCrown * summitCarve * gullies * (0.46 + 0.46 * ridgeMacro + 0.20 * ridgeDetail);
+  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0065 + 1.7, z * 0.0065 - 2.3), 5);
+  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.017 - 4.1, z * 0.017 + 3.7), 3);
+  let rawProfile = pow(envelope, 0.72);
+  let shoulderStep = select(rawProfile, rawProfile * (0.86 + 0.38 * smoothstep(0.38, 0.62, rawProfile)), isMonolith);
+  let craggyCrown = shoulderStep / (1.0 + 0.52 * shoulderStep * shoulderStep);
+  let notchStrength = select(0.14, 0.24, isMonolith);
+  let notch = 1.0 - notchStrength * smoothstep(0.52, 0.88, rawProfile) * (0.35 + 0.65 * pow(sin(angle * 2.0 + warp * 2.2) * 0.5 + 0.5, 1.4));
+  let baseH = maxHeight * 1.16 * craggyCrown * notch * gullies * (0.42 + 0.48 * ridgeMacro + 0.18 * ridgeDetail);
 
   return max(0.0, baseH);
 }
@@ -214,23 +216,35 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
     h += headlandTotal * rockyNoise;
   }
 
-  // Offshore volcanic sea-stack islet
-  let stackDx = (x - 118.0) / 28.0;
+  // Craggy cleft volcanic sea-stack islet
+  let stackDx = (x - 118.0) / 30.0;
   let stackDz = (z + 245.0) / 24.0;
   let stackR2 = stackDx * stackDx + stackDz * stackDz;
-  if (stackR2 < 5.0) {
-    let stackEnv = exp(-stackR2 * 1.45) * smoothstep(5.0, 2.5, stackR2);
-    let stackCrag = 0.65 + 0.55 * ridgedFbm2D(vec2<f32>(x * 0.06, z * 0.06), 4);
-    h += 38.0 * stackEnv * stackCrag;
+  if (stackR2 < 5.5) {
+    let stackEnv = exp(-stackR2 * 1.35) * smoothstep(5.5, 2.4, stackR2);
+    let cleft = 0.72 + 0.42 * abs(sin(stackDx * 2.4 + 0.55));
+    let stackCrag = 0.55 + 0.65 * ridgedFbm2D(vec2<f32>(x * 0.055, z * 0.055), 4);
+    h += 44.0 * stackEnv * stackCrag * cleft;
   }
 
-  let coveMask = smoothstep(95.0, 230.0, length(vec2<f32>(x, z)));
-  let p1 = volcanoPeak(x, z, -330.0, -565.0, 220.0, 195.0, 340.0);
-  let p2 = volcanoPeak(x, z, -595.0, -505.0, 235.0, 205.0, 250.0);
-  let p3 = volcanoPeak(x, z, -95.0, -790.0, 210.0, 175.0, 220.0);
-  let p4 = volcanoPeak(x, z, 455.0, -830.0, 240.0, 195.0, 195.0);
-  let p5 = volcanoPeak(x, z, -240.0, 225.0, 180.0, 90.0, 76.0);
-  let peaks = max(max(max(p1, p2), max(p3, p4)), p5) * coveMask;
+  let coveMask = smoothstep(95.0, 225.0, length(vec2<f32>(x, z)));
+  let ridgeDistZ = (z + 640.0 - sin(x * 0.0042) * 115.0) / 210.0;
+  let ridgeSpanX = max(0.0, abs(x + 165.0) - 480.0) / 260.0;
+  let ridgeEnv = exp(-(ridgeDistZ * ridgeDistZ * 1.15 + ridgeSpanX * ridgeSpanX * 1.35));
+  var calderaSpine = 0.0;
+  if (ridgeEnv > 0.002) {
+    let spineWarp = fbm2D(vec2<f32>(x * 0.0045 + 1.2, z * 0.0045 - 2.1), 3);
+    let spineCrag = ridgedFbm2D(vec2<f32>(x * 0.0068 + spineWarp * 0.4, z * 0.0068 - spineWarp * 0.3), 5);
+    let amphitheater = 0.56 + 0.44 * abs(sin(x * 0.017 + spineWarp * 2.8));
+    calderaSpine = 152.0 * ridgeEnv * (0.42 + 0.62 * spineCrag) * amphitheater;
+  }
+
+  let p1 = volcanoMassif(x, z, -315.0, -575.0, 235.0, 190.0, 320.0, true);
+  let p2 = volcanoMassif(x, z, -595.0, -515.0, 230.0, 195.0, 235.0, false);
+  let p3 = volcanoMassif(x, z, -55.0, -755.0, 225.0, 180.0, 238.0, true);
+  let p4 = volcanoMassif(x, z, 375.0, -790.0, 235.0, 190.0, 195.0, false);
+  let p5 = volcanoMassif(x, z, -240.0, 225.0, 185.0, 92.0, 76.0, false);
+  let peaks = max(max(max(calderaSpine, p1), max(p2, p3)), max(p4, p5)) * coveMask;
   h += peaks;
   return h;
 }
@@ -266,15 +280,15 @@ fn sandHeight(uv: vec2<f32>) -> f32 {
   let warp = vec2<f32>(
     tileFbm2D(uv + vec2<f32>(0.21, 0.67), 4.0, 3),
     tileFbm2D(uv + vec2<f32>(0.63, 0.14), 4.0, 3)
-  ) * 0.24;
-  // Subtle organic multi-angle wind-blown sand undulations + crisp granular coral sand micro-relief
-  // (ZERO stretched corduroy stripes in 05-sunset, rich tactile sand grain in 03-noon & 07-closeup!)
-  let r1 = sin((uv.y * 3.0 + uv.x * 2.0 + warp.x * 4.5) * 6.2831853) * 0.5 + 0.5;
-  let r2 = sin((uv.x * 3.0 - uv.y * 2.0 + warp.y * 4.2) * 6.2831853) * 0.5 + 0.5;
-  let mound = tileFbm2D(uv + warp * 0.6, 8.0, 4);
-  let grainMed = tileFbm2D(uv, 32.0, 4);
-  let grainFine = tileNoise2D(uv, 112.0) * 0.55 + tileNoise2D(uv + vec2<f32>(0.13, 0.41), 192.0) * 0.45;
-  return r1 * 0.14 + r2 * 0.10 + mound * 0.24 + grainMed * 0.24 + grainFine * 0.28;
+  ) * 0.26;
+  // Sculpted organic wind-blown beach ripples + gentle dune billows + fine refined coral sand grain
+  // (legible wind ripples in 03-noon & 07-closeup; silky refined micro-grain without asphalt gravel in 01/05!)
+  let r1 = pow(sin((uv.y * 4.0 + uv.x * 2.0 + warp.x * 4.8) * 6.2831853) * 0.5 + 0.5, 1.35);
+  let r2 = sin((uv.x * 3.0 - uv.y * 3.0 + warp.y * 4.4) * 6.2831853) * 0.5 + 0.5;
+  let mound = tileFbm2D(uv + warp * 0.6, 6.0, 4);
+  let grainMed = tileFbm2D(uv, 24.0, 4);
+  let grainFine = tileNoise2D(uv, 96.0) * 0.6 + tileNoise2D(uv + vec2<f32>(0.13, 0.41), 160.0) * 0.4;
+  return r1 * 0.30 + r2 * 0.14 + mound * 0.28 + grainMed * 0.16 + grainFine * 0.12;
 }
 
 @compute @workgroup_size(8, 8, 1)
@@ -415,22 +429,22 @@ fn cs_bake_palm_frond(@builtin(global_invocation_id) id: vec3<u32>) {
     smoothstep(0.03, 0.20, u) *
     pow(clamp(1.0 - max(0.0, (u - 0.28) / 0.72), 0.0, 1.0), 0.50);
 
-  // Organic fuller wind-swept coconut leaflets (28 wider lush pairs with curled natural tips -> ZERO thin stiff comb look!)
-  let baseSweep = absV * mix(0.14, 0.30, u) + absV * absV * 0.14;
-  let approxIdx = floor((u - baseSweep) * 28.0);
+  // Lush full overlapping coconut palm leaflets (32 rich feathered pairs -> ZERO sparse starfish look in overview!)
+  let baseSweep = absV * mix(0.14, 0.30, u) + absV * absV * 0.15;
+  let approxIdx = floor((u - baseSweep) * 32.0);
   let rndPre = hash22(vec2<f32>(approxIdx, side * 7.3 + 3.1));
-  let sweep = baseSweep + (rndPre.x - 0.5) * 0.048 * absV;
-  let leafCoord = (u - sweep) * 28.0 + select(0.0, 0.42, side < 0.0);
+  let sweep = baseSweep + (rndPre.x - 0.5) * 0.044 * absV;
+  let leafCoord = (u - sweep) * 32.0 + select(0.0, 0.42, side < 0.0);
   let leafIdx = floor(leafCoord);
   let leafLocal = fract(leafCoord) - 0.5;
 
   let rnd = hash22(vec2<f32>(leafIdx, side * 7.3 + 3.1));
-  let leafMaxV = envelope * (0.76 + 0.30 * rnd.x);
-  // Occasional natural wind-split gaps break mechanical regularity
-  let missingGap = smoothstep(0.045, 0.09, rnd.y);
+  let leafMaxV = envelope * (0.82 + 0.26 * rnd.x);
+  // Occasional delicate natural wind-split gaps
+  let missingGap = smoothstep(0.03, 0.07, rnd.y);
 
   let alongLeaf = clamp((absV - rachisHalfW * 0.45) / max(0.02, leafMaxV - rachisHalfW * 0.45), 0.0, 1.2);
-  let halfLeafWidth = mix(0.47, 0.04, pow(clamp(alongLeaf, 0.0, 1.0), 1.32)) * smoothstep(0.0, 0.04, alongLeaf);
+  let halfLeafWidth = mix(0.50, 0.05, pow(clamp(alongLeaf, 0.0, 1.0), 1.38)) * smoothstep(0.0, 0.04, alongLeaf);
   let leafEdgeDist = abs(leafLocal) - halfLeafWidth;
   let leafAlpha =
     smoothstep(0.09, -0.07, leafEdgeDist) *

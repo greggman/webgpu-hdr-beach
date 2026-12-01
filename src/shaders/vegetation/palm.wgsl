@@ -261,11 +261,11 @@ fn fs_palm_frond(
     let H = normalize(V + sunDir);
     let spec = pow(max(0.0, dot(N, H)), 56.0) * (1.0 - roughness) * 0.09 * max(0.0, rawNdl);
 
-    // Warm golden-amber backlit olive translucency at sunrise/sunset (kills midday neon lime-green!)
-    let backAlign = pow(clamp(dot(V, -normalize(sunDir + N * 0.22)), 0.0, 1.0), 3.4);
-    let sssWarmTint = mix(vec3<f32>(1.25, 1.48, 0.30), vec3<f32>(2.40, 0.92, 0.14), golden);
+    // Warm golden-amber backlit olive translucency at sunrise/sunset & vibrant chartreuse backlit glow at midday!
+    let backAlign = pow(clamp(dot(V, -normalize(sunDir + N * 0.22)), 0.0, 1.0), 3.0);
+    let sssWarmTint = mix(vec3<f32>(1.45, 1.78, 0.32), vec3<f32>(2.75, 1.05, 0.16), golden);
     let sssCol = albedo * sssWarmTint;
-    let sss = sssCol * (backAlign * 1.15 + max(0.0, -rawNdl) * 0.14) * sssThickness;
+    let sss = sssCol * (backAlign * 1.48 + max(0.0, -rawNdl) * 0.20) * sssThickness;
 
     let effShadow = mix(0.10, 1.0, shadow);
     direct += ((albedo / PI) * wrapNdl + vec3<f32>(spec)) * frame.sunColorInt.rgb * sunInt * effShadow;
