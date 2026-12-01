@@ -106,18 +106,18 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
   const shadowLightDir = useMoonShadow ? moonDir : sunDir;
 
   // Smooth physical exposure adaptation across 24 hours
-  let exposure = 0.82;
+  let exposure = 0.85;
   if (sunDir[1] > 0.28) {
-    exposure = 0.82;
+    exposure = 0.85;
   } else if (sunDir[1] > 0.02) {
     const t = smoothstep(0.02, 0.28, sunDir[1]);
-    exposure = lerp(1.22, 0.82, t);
+    exposure = lerp(1.18, 0.85, t);
   } else if (sunDir[1] > -0.1) {
     const t = smoothstep(-0.1, 0.02, sunDir[1]);
-    exposure = lerp(2.35, 1.22, t);
+    exposure = lerp(1.65, 1.18, t);
   } else {
     const t = smoothstep(-0.26, -0.1, sunDir[1]);
-    exposure = lerp(4.2, 2.35, t);
+    exposure = lerp(2.05, 1.65, t);
   }
 
   const starAngle = (hours / 24) * Math.PI * 2 * 0.5;

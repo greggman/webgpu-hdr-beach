@@ -8,6 +8,7 @@ import {MappedBufferRing} from './core/mapped_buffer_ring';
 import {PipelineCache} from './core/pipeline_cache';
 import {ResourceAuditStats} from './core/resource_utils';
 import {BeachCamera, CameraPresetId} from './math/camera';
+import {AtmospherePass} from './passes/atmosphere_pass';
 import {PresentPass} from './passes/present_pass';
 import {
   FRAME_UNIFORM_BYTES,
@@ -15,7 +16,6 @@ import {
   packFrameUniforms,
 } from './scene/scene_uniforms';
 import {CYCLE_DURATION_SECONDS, evaluateTimeOfDay} from './scene/time_of_day';
-import skyBootstrapWgsl from './shaders/atmosphere/sky_bootstrap.wgsl';
 import {BeachHud, showErrorBanner} from './ui/hud';
 
 export interface BeachAppDebugApi {
@@ -137,7 +137,6 @@ async function bootstrap(): Promise<void> {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
-  // Pre-mapped staging buffer ring for zero-stall CPU->GPU transfers
   const frameUploadRing = new MappedBufferRing(
     device,
     'frame-uniform-upload-ring',
@@ -145,7 +144,7 @@ async function bootstrap(): Promise<void> {
     4,
   );
 
-  // Kick off async pipeline compilations early before allocating render targets
+  // Kick off async pipeline compilations early
   const presentPass = new PresentPass(
     device,
     pipelineCache,
@@ -153,44 +152,18 @@ async function bootstrap(): Promise<void> {
     gpu.hdrCanvasFormat,
     gpu.preferredSdrFormat,
   );
+  const atmospherePass = new AtmospherePass(
+    device,
+    pipelineCache,
+    frameUniformBuffer,
+    4,
+    'depth32float',
+  );
 
-  const skyModule = device.createShaderModule({
-    label: 'sky-bootstrap-shader-module',
-    code: skyBootstrapWgsl,
-  });
-  const skyBindGroupLayout = device.createBindGroupLayout({
-    label: 'sky-bootstrap-bind-group-layout',
-    entries: [
-      {
-        binding: 0,
-        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
-        buffer: {type: 'uniform'},
-      },
-    ],
-  });
-  const skyPipelineLayout = device.createPipelineLayout({
-    label: 'sky-bootstrap-pipeline-layout',
-    bindGroupLayouts: [skyBindGroupLayout],
-  });
-  pipelineCache.addRender('sky-bootstrap', device, {
-    label: 'sky-bootstrap-render-pipeline',
-    layout: skyPipelineLayout,
-    vertex: {module: skyModule, entryPoint: 'vs_sky'},
-    fragment: {
-      module: skyModule,
-      entryPoint: 'fs_sky_bootstrap',
-      targets: [{format: 'rgba16float'}],
-    },
-    primitive: {topology: 'triangle-list'},
-  });
-
-  // Perform other setup work while pipelines compile asynchronously
-  const skyBindGroup = device.createBindGroup({
-    label: 'sky-bootstrap-bind-group',
-    layout: skyBindGroupLayout,
-    entries: [{binding: 0, resource: {buffer: frameUniformBuffer}}],
-  });
-
+  let msaaColorTex: GPUTexture | null = null;
+  let msaaColorView: GPUTextureView | null = null;
+  let msaaDepthTex: GPUTexture | null = null;
+  let msaaDepthView: GPUTextureView | null = null;
   let hdrTargetTex: GPUTexture | null = null;
   let hdrTargetView: GPUTextureView | null = null;
   let currentWidth = 0;
@@ -198,7 +171,33 @@ async function bootstrap(): Promise<void> {
 
   const recreateSizeDependentTargets = (width: number, height: number) => {
     gpu.auditor.exitRenderLoop();
+    msaaColorTex?.destroy();
+    msaaDepthTex?.destroy();
     hdrTargetTex?.destroy();
+
+    msaaColorTex = device.createTexture({
+      label: 'scene-msaa-hdr-color',
+      size: {width, height, depthOrArrayLayers: 1},
+      sampleCount: 4,
+      format: 'rgba16float',
+      usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+    msaaColorView = msaaColorTex.createView({
+      label: 'scene-msaa-hdr-color-view',
+    });
+
+    msaaDepthTex = device.createTexture({
+      label: 'scene-msaa-depth',
+      size: {width, height, depthOrArrayLayers: 1},
+      sampleCount: 4,
+      format: 'depth32float',
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    msaaDepthView = msaaDepthTex.createView({
+      label: 'scene-msaa-depth-view',
+    });
+
     hdrTargetTex = device.createTexture({
       label: 'post-bloom-hdr-render-target',
       size: {width, height, depthOrArrayLayers: 1},
@@ -246,8 +245,17 @@ async function bootstrap(): Promise<void> {
   hud.updateCameraPreset(camera.getPreset());
   hud.updateClock(hours, paused);
 
-  // Wait for all async pipelines to finish compiling before first frame
+  // Wait for all async pipelines to finish compiling before startup bakes
   await pipelineCache.waitAll();
+
+  // Execute one-time startup GPU procedural bakes (cloud 3D noise + Hillaire LUTs)
+  {
+    const bakeEncoder = device.createCommandEncoder({
+      label: 'startup-procedural-bake-encoder',
+    });
+    atmospherePass.encodeStartupBakes(bakeEncoder, pipelineCache);
+    device.queue.submit([bakeEncoder.finish()]);
+  }
 
   const cpuFrameScratch = new Float32Array(FRAME_UNIFORM_FLOATS);
   let lastTimestamp = performance.now();
@@ -302,26 +310,34 @@ async function bootstrap(): Promise<void> {
       device.queue.writeBuffer(frameUniformBuffer, 0, cpuFrameScratch);
     }
 
-    if (!hdrTargetView) {
+    if (!msaaColorView || !msaaDepthView || !hdrTargetView) {
       gpu.auditor.exitRenderLoop();
       return;
     }
 
-    const skyPass = encoder.beginRenderPass({
-      label: 'sky-bootstrap-render-pass',
+    // Update dynamic Hillaire Sky-View & Sky+Cloud Reflection LUTs on GPU
+    atmospherePass.encodePerFrameLuts(encoder, pipelineCache);
+
+    const scenePass = encoder.beginRenderPass({
+      label: 'main-scene-msaa-render-pass',
       colorAttachments: [
         {
-          view: hdrTargetView,
+          view: msaaColorView,
+          resolveTarget: hdrTargetView,
           loadOp: 'clear',
-          storeOp: 'store',
+          storeOp: 'discard',
           clearValue: {r: 0, g: 0, b: 0, a: 1},
         },
       ],
+      depthStencilAttachment: {
+        view: msaaDepthView,
+        depthLoadOp: 'clear',
+        depthStoreOp: 'store',
+        depthClearValue: 1.0,
+      },
     });
-    skyPass.setPipeline(pipelineCache.getRender('sky-bootstrap'));
-    skyPass.setBindGroup(0, skyBindGroup);
-    skyPass.draw(3);
-    skyPass.end();
+    atmospherePass.encodeSkyDomeInPass(scenePass, pipelineCache);
+    scenePass.end();
 
     const swapchainView = gpu.context.getCurrentTexture().createView({
       label: 'swapchain-texture-view',
@@ -342,7 +358,6 @@ async function bootstrap(): Promise<void> {
     hud?.updateClock(hours, paused);
   };
 
-  // Expose clean deterministic test/capture API for Puppeteer
   window.__beachApp = {
     ready: true,
     setTimeOfDay: newHours => {

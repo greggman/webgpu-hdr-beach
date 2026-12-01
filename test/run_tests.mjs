@@ -81,10 +81,10 @@ async function runTests() {
     );
     await page.screenshot({path: path.join(outDir, 'test-sunset.png')});
 
-    // 3. Verify Sunrise HDR luminance
+    // 3. Verify Sunrise & Noon HDR luminance and capture screenshots
     const sunriseHdr = await page.evaluate(async () => {
       window.__beachApp.setCameraPreset('sunrise');
-      window.__beachApp.setTimeOfDay(6.25);
+      window.__beachApp.setTimeOfDay(6.28);
       await window.__beachApp.renderFrames(3);
       return window.__beachApp.captureHdrFrame(false);
     });
@@ -92,6 +92,14 @@ async function runTests() {
       sunriseHdr.stats.maxLuminance > 5.0,
       `Expected HDR sunrise max luminance > 5.0, got ${sunriseHdr.stats.maxLuminance}`
     );
+    await page.screenshot({path: path.join(outDir, 'test-sunrise.png')});
+
+    await page.evaluate(async () => {
+      window.__beachApp.setCameraPreset('noon');
+      window.__beachApp.setTimeOfDay(12.4);
+      await window.__beachApp.renderFrames(3);
+    });
+    await page.screenshot({path: path.join(outDir, 'test-noon.png')});
 
     // 4. Verify Night stays dark overall while moon/stars retain HDR peaks
     const nightHdr = await page.evaluate(async () => {
@@ -100,6 +108,7 @@ async function runTests() {
       await window.__beachApp.renderFrames(3);
       return window.__beachApp.captureHdrFrame(false);
     });
+    await page.screenshot({path: path.join(outDir, 'test-night.png')});
     assert.ok(
       nightHdr.stats.p50Luminance < 0.25,
       `Expected dark night median luminance < 0.25, got ${nightHdr.stats.p50Luminance}`

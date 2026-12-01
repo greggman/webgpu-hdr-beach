@@ -4,3 +4,4 @@ coverage/
 test-output/
 *.log
 .DS_Store
+tsconfig.tsbuildinfo
