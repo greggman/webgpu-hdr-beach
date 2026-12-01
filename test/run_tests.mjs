@@ -105,6 +105,13 @@ async function runTests() {
     });
     await page.screenshot({path: path.join(outDir, 'test-noon.png')});
 
+    await page.evaluate(async () => {
+      window.__beachApp.setCameraPreset('flowers');
+      window.__beachApp.setTimeOfDay(10.8);
+      await window.__beachApp.renderFrames(3);
+    });
+    await page.screenshot({path: path.join(outDir, 'test-flowers.png')});
+
     // 4. Verify Night stays dark overall while moon/stars retain HDR peaks
     const nightHdr = await page.evaluate(async () => {
       window.__beachApp.setCameraPreset('night');

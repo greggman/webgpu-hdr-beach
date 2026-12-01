@@ -13,6 +13,7 @@ import {OceanSimPass} from './passes/ocean_sim_pass';
 import {PresentPass} from './passes/present_pass';
 import {ShadowMapResources} from './passes/shadow_pass';
 import {TerrainPass} from './passes/terrain_pass';
+import {VegetationPass} from './passes/vegetation_pass';
 import {WaterPass} from './passes/water_pass';
 import {ProceduralWorldTextures} from './procedural/textures_gpu';
 import {
@@ -168,6 +169,15 @@ async function bootstrap(): Promise<void> {
   const shadows = new ShadowMapResources(device);
   const oceanSim = new OceanSimPass(device, pipelineCache, frameUniformBuffer);
   const terrainPass = new TerrainPass(
+    device,
+    pipelineCache,
+    frameUniformBuffer,
+    worldTextures,
+    atmospherePass,
+    shadows,
+    4,
+  );
+  const vegetationPass = new VegetationPass(
     device,
     pipelineCache,
     frameUniformBuffer,
@@ -389,10 +399,11 @@ async function bootstrap(): Promise<void> {
         },
       });
       terrainPass.encodeShadowCascade(shadowPass, pipelineCache, c as 0 | 1);
+      vegetationPass.encodeShadowCascade(shadowPass, pipelineCache, c as 0 | 1);
       shadowPass.end();
     }
 
-    // 3. Half-Resolution Planar Reflection Pass (Mountains, Headlands, Boulders)
+    // 3. Half-Resolution Planar Reflection Pass (Mountains, Headlands, Boulders, Palms, Flowers)
     const reflPass = encoder.beginRenderPass({
       label: 'ocean-planar-reflection-render-pass',
       colorAttachments: [
@@ -411,6 +422,7 @@ async function bootstrap(): Promise<void> {
       },
     });
     terrainPass.encodeMainInPass(reflPass, pipelineCache, true);
+    vegetationPass.encodeMainInPass(reflPass, pipelineCache, true);
     reflPass.end();
 
     // 4. Opaque Scene Pass (4x MSAA rgba16float -> resolves opaqueColorTex for refraction)
@@ -433,6 +445,7 @@ async function bootstrap(): Promise<void> {
       },
     });
     terrainPass.encodeMainInPass(opaquePass, pipelineCache, false);
+    vegetationPass.encodeMainInPass(opaquePass, pipelineCache, false);
     atmospherePass.encodeSkyDomeInPass(opaquePass, pipelineCache);
     opaquePass.end();
 
