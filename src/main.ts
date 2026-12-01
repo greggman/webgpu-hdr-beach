@@ -9,6 +9,7 @@ import {PipelineCache} from './core/pipeline_cache';
 import {ResourceAuditStats} from './core/resource_utils';
 import {BeachCamera, CameraPresetId} from './math/camera';
 import {AtmospherePass} from './passes/atmosphere_pass';
+import {BloomPass} from './passes/bloom_pass';
 import {OceanSimPass} from './passes/ocean_sim_pass';
 import {PresentPass} from './passes/present_pass';
 import {ShadowMapResources} from './passes/shadow_pass';
@@ -195,6 +196,7 @@ async function bootstrap(): Promise<void> {
     oceanSim,
     4,
   );
+  const bloomPass = new BloomPass(device, pipelineCache, frameUniformBuffer);
 
   let msaaColorTex: GPUTexture | null = null;
   let msaaColorView: GPUTextureView | null = null;
@@ -202,6 +204,8 @@ async function bootstrap(): Promise<void> {
   let msaaDepthView: GPUTextureView | null = null;
   let opaqueColorTex: GPUTexture | null = null;
   let opaqueColorView: GPUTextureView | null = null;
+  let sceneHdrTex: GPUTexture | null = null;
+  let sceneHdrView: GPUTextureView | null = null;
   let hdrTargetTex: GPUTexture | null = null;
   let hdrTargetView: GPUTextureView | null = null;
   let currentWidth = 0;
@@ -212,6 +216,7 @@ async function bootstrap(): Promise<void> {
     msaaColorTex?.destroy();
     msaaDepthTex?.destroy();
     opaqueColorTex?.destroy();
+    sceneHdrTex?.destroy();
     hdrTargetTex?.destroy();
 
     msaaColorTex = device.createTexture({
@@ -248,6 +253,17 @@ async function bootstrap(): Promise<void> {
       label: 'opaque-resolved-hdr-color-view',
     });
 
+    sceneHdrTex = device.createTexture({
+      label: 'pre-bloom-scene-hdr-color',
+      size: {width, height, depthOrArrayLayers: 1},
+      format: 'rgba16float',
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    sceneHdrView = sceneHdrTex.createView({
+      label: 'pre-bloom-scene-hdr-color-view',
+    });
+
     hdrTargetTex = device.createTexture({
       label: 'post-bloom-hdr-render-target',
       size: {width, height, depthOrArrayLayers: 1},
@@ -267,6 +283,14 @@ async function bootstrap(): Promise<void> {
       msaaDepthView,
       opaqueColorView,
     );
+    if (waterPass.resolvedDepthView) {
+      bloomPass.recreateSizeDependentTargets(
+        width,
+        height,
+        sceneHdrView,
+        waterPass.resolvedDepthView,
+      );
+    }
     presentPass.updateSourceTexture(hdrTargetView);
     currentWidth = width;
     currentHeight = height;
@@ -374,6 +398,7 @@ async function bootstrap(): Promise<void> {
       !msaaColorView ||
       !msaaDepthView ||
       !opaqueColorView ||
+      !sceneHdrView ||
       !hdrTargetView ||
       !waterPass.planarReflColorView ||
       !waterPass.planarReflDepthView
@@ -452,13 +477,13 @@ async function bootstrap(): Promise<void> {
     // 5. Resolve MSAA Depth -> r32float for exact ocean column depth & foam
     waterPass.encodeDepthResolve(encoder, pipelineCache);
 
-    // 6. Tropical Ocean Surface Pass (continues 4x MSAA -> resolves into hdrTargetTex)
+    // 6. Tropical Ocean Surface Pass (continues 4x MSAA -> resolves into sceneHdrTex)
     const oceanRenderPass = encoder.beginRenderPass({
       label: 'ocean-surface-msaa-render-pass',
       colorAttachments: [
         {
           view: msaaColorView,
-          resolveTarget: hdrTargetView,
+          resolveTarget: sceneHdrView,
           loadOp: 'load',
           storeOp: 'discard',
         },
@@ -471,6 +496,9 @@ async function bootstrap(): Promise<void> {
     });
     waterPass.encodeOceanInPass(oceanRenderPass, pipelineCache);
     oceanRenderPass.end();
+
+    // 7. 6-Level Karis-Weighted HDR Bloom + Radial Sun Shafts -> postBloomHdrTex
+    bloomPass.encode(encoder, pipelineCache, hdrTargetView);
 
     const swapchainView = gpu.context.getCurrentTexture().createView({
       label: 'swapchain-texture-view',
