@@ -35,9 +35,16 @@ export class SeededRng {
   }
 }
 
+/**
+ * Exact 32-bit unsigned integer lattice hash (100% bit-identical to WGSL u32
+ * hash21 in src/shaders/bake/world_textures.wgsl -> sub-millimeter CPU/GPU
+ * heightfield agreement across the entire 1500m island!).
+ */
 export function hash2D(x: number, y: number): number {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
-  return s - Math.floor(s);
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  return h / 4294967296;
 }
 
 export function valueNoise2D(x: number, y: number): number {

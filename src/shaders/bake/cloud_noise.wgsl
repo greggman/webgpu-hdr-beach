@@ -88,17 +88,23 @@ fn cs_bake_cloud_base(@builtin(global_invocation_id) id: vec3<u32>) {
     return;
   }
   let uvw = (vec3<f32>(id) + 0.5) / vec3<f32>(dims);
-  let perlin = tileablePerlinFbm3D(uvw, 4.0);
-  let w0 = tileableWorley3D(uvw, 6.0);
-  let w1 = tileableWorley3D(uvw, 12.0);
-  let w2 = tileableWorley3D(uvw, 20.0);
-  let worleyFbm = w0 * 0.50 + w1 * 0.34 + w2 * 0.16;
-  // Balanced Perlin-FBM + fine Worley cauliflower sculpting (ZERO large circular soap-bubble halos!)
-  let perlinWorley = remap(perlin, (1.0 - worleyFbm) * 0.42, 1.0, 0.0, 1.0);
+  // 3D domain-warped turbulent Perlin-FBM + subtle fine billow Worley (100% KILLS circular Worley soap-bubble shells!)
+  let warp = vec3<f32>(
+    tileableGradientNoise3D(uvw * 4.0 + vec3<f32>(1.7, 3.1, 0.9), 4.0) - 0.5,
+    tileableGradientNoise3D(uvw * 4.0 + vec3<f32>(5.3, 1.4, 2.8), 4.0) - 0.5,
+    tileableGradientNoise3D(uvw * 4.0 + vec3<f32>(2.9, 6.2, 4.1), 4.0) - 0.5
+  ) * 0.12;
+  let wUvw = fract(uvw + warp);
+  let perlin = tileablePerlinFbm3D(wUvw, 4.0);
+  let billowFbm = tileablePerlinFbm3D(fract(uvw * 2.0 - warp * 1.4), 4.0);
+  let wFine = tileableWorley3D(wUvw, 10.0);
+  let wMicro = tileableWorley3D(wUvw, 18.0);
+  let turb = billowFbm * 0.65 + wFine * 0.24 + wMicro * 0.11;
+  let perlinBillow = remap(perlin, (1.0 - turb) * 0.34, 1.0, 0.0, 1.0);
   textureStore(
     outCloudBase,
     vec3<i32>(id),
-    vec4<f32>(perlinWorley, perlin, w1, w2)
+    vec4<f32>(perlinBillow, perlin, billowFbm, wMicro)
   );
 }
 
@@ -109,10 +115,17 @@ fn cs_bake_cloud_detail(@builtin(global_invocation_id) id: vec3<u32>) {
     return;
   }
   let uvw = (vec3<f32>(id) + 0.5) / vec3<f32>(dims);
-  let w0 = tileableWorley3D(uvw, 4.0);
-  let w1 = tileableWorley3D(uvw, 8.0);
-  let w2 = tileableWorley3D(uvw, 16.0);
-  textureStore(outCloudDetail, vec3<i32>(id), vec4<f32>(w0, w1, w2, 1.0));
+  // Curl-warped fibrous Perlin-FBM detail (replaces pure period-4/8/16 spherical Worley bubbles!)
+  let curl = vec3<f32>(
+    tileableGradientNoise3D(uvw * 4.0 + vec3<f32>(0.4, 2.7, 5.1), 4.0) - 0.5,
+    tileableGradientNoise3D(uvw * 4.0 + vec3<f32>(3.8, 0.9, 1.6), 4.0) - 0.5,
+    tileableGradientNoise3D(uvw * 4.0 + vec3<f32>(6.1, 4.3, 0.8), 4.0) - 0.5
+  ) * 0.18;
+  let q = fract(uvw + curl);
+  let p0 = tileablePerlinFbm3D(q, 4.0);
+  let p1 = tileablePerlinFbm3D(fract(q * 2.0 + vec3<f32>(0.31, 0.17, 0.63)), 4.0);
+  let wFine = tileableWorley3D(q, 12.0);
+  textureStore(outCloudDetail, vec3<i32>(id), vec4<f32>(p0, p1, wFine, 1.0));
 }
 
 fn tileableNoise2D(uv: vec2<f32>, period: f32) -> f32 {
@@ -151,10 +164,10 @@ fn cs_bake_weather(@builtin(global_invocation_id) id: vec3<u32>) {
   let fineCell = tileableNoise2D(uv + warp * 0.5, 6.0);
   let macroBank = continentBank * 0.50 + mediumBank * 0.32 + fineCell * 0.18;
 
-  // Cohesive dramatic cumulus banks (~42% sky coverage) with sweeping clear azure/starry sky corridors!
-  let coverage = smoothstep(0.35, 0.70, macroBank);
-  // Towering cauliflower cumulus congestus turrets inside big banks + wispy humilis fringes
-  let cloudType = smoothstep(0.20, 0.78, tileableNoise2D(uv + vec2<f32>(0.42, 0.25), 2.0) * 0.55 + continentBank * 0.45);
+  // Broken heroic tropical cumulus towers with sweeping clear cobalt sky gaps so mountain skyline breathes!
+  let coverage = smoothstep(0.39, 0.73, macroBank);
+  // Varied tower heights: tall sunlit cumulus congestus heads beside lower trade-wind humilis puffs
+  let cloudType = smoothstep(0.18, 0.80, tileableNoise2D(uv + vec2<f32>(0.42, 0.25), 3.0) * 0.58 + continentBank * 0.42);
   // Elongated wind-sheared high-altitude cirrus streaks (~9 km deck)
   let shearU = uv.x + 0.10 * tileableNoise2D(uv, 2.0);
   let shearV = uv.y + 0.04 * tileableNoise2D(uv + vec2<f32>(0.37, 0.71), 2.0);

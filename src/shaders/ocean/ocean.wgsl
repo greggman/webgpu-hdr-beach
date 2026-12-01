@@ -237,9 +237,9 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
      cos(in.restXZ.x * 5.2 + in.restXZ.y * 6.8 - timeSec * 2.9) * 0.036 +
      sin(in.restXZ.x * 4.2 + in.restXZ.y * 1.9 + timeSec * 2.2) * 0.034) * capFade * nightChopCalm;
 
-  let steepCalm = mix(1.0, 0.54, smoothstep(0.20, 0.44, V.y));
-  let slopeX = (n0.x * 0.72 * macroFade + s1x * 0.52 * detailFade * nightCoveSmooth + (nCap0.x + nCap1.x) * 0.30 * capFade * nightChopCalm + microChopX) * (0.44 + 0.56 * shallowCalm) * (0.16 + 0.84 * distFilter) * steepCalm;
-  let slopeZ = (n0.y * 0.72 * macroFade + s1z * 0.52 * detailFade * nightCoveSmooth + (nCap0.y + nCap1.y) * 0.30 * capFade * nightChopCalm + microChopZ) * (0.44 + 0.56 * shallowCalm) * (0.16 + 0.84 * distFilter) * steepCalm;
+  let steepCalm = mix(1.0, 0.72, smoothstep(0.22, 0.48, V.y));
+  let slopeX = (n0.x * 0.78 * macroFade + s1x * 0.56 * detailFade * nightCoveSmooth + (nCap0.x + nCap1.x) * 0.30 * capFade * nightChopCalm + microChopX) * (0.44 + 0.56 * shallowCalm) * (0.20 + 0.80 * distFilter) * steepCalm;
+  let slopeZ = (n0.y * 0.78 * macroFade + s1z * 0.56 * detailFade * nightCoveSmooth + (nCap0.y + nCap1.y) * 0.30 * capFade * nightChopCalm + microChopZ) * (0.44 + 0.56 * shallowCalm) * (0.20 + 0.80 * distFilter) * steepCalm;
 
   // Organic curved cross-swell shore ripples (breaks rigid parallel dark purple wave bar in 01-sunrise!)
   let nearBeachShore = 1.0 - smoothstep(55.0, 145.0, camDist);
@@ -315,47 +315,48 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let refracted = seabedColor * transmittance + waterVolumeCol * (vec3<f32>(1.0) - transmittance) + waveSss;
 
   // -------------------------------------------------------------------------
-  // 3. Anti-Aliased Shimmering Planar Reflections + Filtered Sky/Cloud LUT
-  //    (Smooth elevated filtering KILLS 08-overview right-bay mudflat banding!)
+  // 3. Anti-Aliased Shimmering Mountain/Cloud Planar Reflections + Clean Azure Sky LUT
+  //    (Crisp mountain reflections in 02/03 & ZERO dirty lavender-grey streaks in 03/08!)
   // -------------------------------------------------------------------------
-  let overviewElev = smoothstep(0.10, 0.28, V.y);
+  let overviewElev = smoothstep(0.14, 0.34, V.y);
   let reflSmooth = clamp(
-    overviewElev * 0.88 + smoothstep(45.0, 240.0, camDist) * 0.58 + normalVar * 0.60,
+    overviewElev * 0.72 + smoothstep(60.0, 260.0, camDist) * 0.48 + normalVar * 0.55,
     0.0,
-    0.92
+    0.84
   );
   let reflN = normalize(mix(N, vec3<f32>(0.0, 1.0, 0.0), reflSmooth));
   let R = reflect(-V, reflN);
   let skyReflDir = normalize(vec3<f32>(R.x, max(0.03, R.y), R.z));
   let reflUvLut = dirToSkyUv(skyReflDir);
-  // Wide angular pre-filter cone at elevated & distant angles produces silky serene water (ZERO patchy camo blotches!)
-  let blurCone = clamp(reflSmooth * 0.036 + overviewElev * 0.048 + normalVar * 0.04, 0.0, 0.075);
+  let blurCone = clamp(reflSmooth * 0.032 + overviewElev * 0.042 + normalVar * 0.036, 0.0, 0.068);
   let sC = textureSampleLevel(skyReflLut, clampSampler, reflUvLut, 0.0).rgb;
   let sU = textureSampleLevel(skyReflLut, clampSampler, clamp(reflUvLut + vec2<f32>(0.0, blurCone), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
   let sD = textureSampleLevel(skyReflLut, clampSampler, clamp(reflUvLut - vec2<f32>(0.0, blurCone), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
   let sL = textureSampleLevel(skyReflLut, clampSampler, vec2<f32>(fract(reflUvLut.x - blurCone * 0.85), reflUvLut.y), 0.0).rgb;
   let sR = textureSampleLevel(skyReflLut, clampSampler, vec2<f32>(fract(reflUvLut.x + blurCone * 0.85), reflUvLut.y), 0.0).rgb;
   let skyReflRaw = sC * 0.30 + (sU + sD + sL + sR) * 0.175;
-  // Pure crystal Tahitian cerulean reflection at elevated & midday mid-bay angles (100% KILLS purple-grey band in 08-overview!)
-  let skyReflLum = max(0.08, dot(skyReflRaw, vec3<f32>(0.2126, 0.7152, 0.0722)));
-  let sereneAzureSky = vec3<f32>(0.08, 0.45, 0.90) * min(skyReflLum, 0.86);
-  let midDaySerene = max(overviewElev * 0.96, smoothstep(22.0, 110.0, camDist) * sunElevScatter * 0.58);
+  // Clean crystal Tahitian turquoise-cerulean reflection in daytime mid-bay & overview
+  // (100% KILLS flat bright silver/lavender cloud wash across mid-right bay in 03-noon & 08-overview!)
+  let skyReflLum = clamp(dot(skyReflRaw, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.12, 0.90);
+  let sereneAzureSky = vec3<f32>(0.04, 0.36, 0.78) * mix(0.42, 0.78, clamp(skyReflLum, 0.0, 1.0));
+  let midDaySerene = max(overviewElev * 0.96, smoothstep(14.0, 75.0, camDist) * sunElevScatter * 0.88);
   let skyRefl = mix(skyReflRaw, sereneAzureSky, midDaySerene * (1.0 - night));
 
   let reflClip = frame.reflViewProj * vec4<f32>(wp, 1.0);
   let reflNdc = reflClip.xy / max(0.001, reflClip.w);
   let reflUvBase = vec2<f32>(reflNdc.x * 0.5 + 0.5, 0.5 - reflNdc.y * 0.5);
   let borderCalm = smoothstep(0.0, 0.08, reflUvBase.x) * (1.0 - smoothstep(0.92, 1.0, reflUvBase.x));
-  // Smooth continuous wave distortion (zero abrupt glassy-sheet vs choppy-swell seam in 01-sunrise & 04-golden-hour!)
-  let distDistort = mix(0.026, 0.056, smoothstep(0.2, 3.2, effectiveDepth)) * (1.0 - smoothstep(180.0, 900.0, camDist));
-  let reflDistort = reflN.xz * vec2<f32>(distDistort * 0.72 * borderCalm, distDistort * 1.15);
+  // Smooth continuous wave distortion across cove -> open bay
+  let distDistort = mix(0.024, 0.048, smoothstep(0.2, 3.2, effectiveDepth)) * (1.0 - smoothstep(180.0, 900.0, camDist));
+  let reflDistort = reflN.xz * vec2<f32>(distDistort * 0.68 * borderCalm, distDistort * 1.05);
   let reflUv = clamp(reflUvBase + reflDistort, vec2<f32>(0.002), vec2<f32>(0.998));
   let planarSample = textureSampleLevel(planarReflTex, clampSampler, reflUv, 0.0);
 
   let edgeFade =
     smoothstep(0.0, 0.025, reflUvBase.y) *
     (1.0 - smoothstep(0.975, 1.0, reflUvBase.y));
-  let steepFade = 1.0 - smoothstep(0.06, 0.20, V.y);
+  // Keep physical mountain & palm planar reflections active across grazing daytime bay angles (02-morning & 03-noon!)
+  let steepFade = 1.0 - smoothstep(0.16, 0.40, V.y);
   let nightFarSoft = mix(1.0, 1.0 - smoothstep(130.0, 380.0, camDist) * 0.72, night);
   let planarWeight = clamp(planarSample.a * edgeFade * steepFade * nightFarSoft, 0.0, 1.0);
   let planarRgb = clampPeak(planarSample.rgb, mix(6.5, 0.82, night));
@@ -363,14 +364,16 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let reflection = mix(skyReflSafe, planarRgb, planarWeight);
 
   let ndv = max(0.001, dot(reflN, V));
-  // Physically roughness-attenuated shallow water Fresnel with smooth depth transition & crystal overview clarity!
-  let shallowClarity = smoothstep(0.08, 2.80, effectiveDepth);
+  // Physically roughness-attenuated water Fresnel: crystal-clear turquoise shallows transitioning smoothly to
+  // shimmering mountain-reflecting mid/far bay water by day & glowing mirror cove at twilight!
+  let shallowClarity = smoothstep(0.08, 2.50, effectiveDepth);
   let goldenFresBoost = mix(1.0, 1.38, frame.exposureParams.y);
-  let dayShallowRefl = mix(0.18, 0.68, shallowClarity) * mix(1.0, 0.30, overviewElev);
+  let mtnReflBoost = mix(1.0, 1.24, planarWeight * (1.0 - overviewElev));
+  let dayShallowRefl = mix(0.20, 0.82, shallowClarity) * mix(1.0, 0.24, overviewElev) * mtnReflBoost;
   let twilightRefl = mix(0.56, 0.98, smoothstep(0.0, 1.85, effectiveDepth));
   let shallowReflScale = mix(dayShallowRefl, twilightRefl, max(frame.exposureParams.y, night)) * goldenFresBoost;
-  let shallowReflCol = mix(clampPeak(reflection, mix(1.05, 1.85, shallowClarity)), reflection, max(frame.exposureParams.y, night));
-  let F = clamp(fresnelSchlickWater(ndv) * shallowReflScale, 0.018, mix(0.88, 0.28, overviewElev * (1.0 - night)));
+  let shallowReflCol = mix(clampPeak(reflection, mix(1.15, 2.15, shallowClarity)), reflection, max(frame.exposureParams.y, night));
+  let F = clamp(fresnelSchlickWater(ndv) * shallowReflScale, 0.018, mix(0.88, 0.22, overviewElev * (1.0 - night)));
 
   // -------------------------------------------------------------------------
   // 4. Shadow-Gated Anti-Aliased Dual-Lobe HDR GGX Sun & Moon Specular Glitter
@@ -379,9 +382,8 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let waterShadow = sampleOceanShadow(wp);
   var specGlitter = vec3<f32>(0.0);
   if (sunInt > 0.001 && sunDir.y > -0.02) {
-    // Crisp high-frequency diamond capillary facets (shatters blobby ovals in 03-noon; tames shallow cove puddle in 04-golden!)
     let midBayCap = smoothstep(0.6, 2.4, effectiveDepth);
-    let facetAmp = mix(0.18, mix(0.04, 0.12, midBayCap), frame.exposureParams.y) * capFade;
+    let facetAmp = mix(0.18, mix(0.06, 0.14, midBayCap), frame.exposureParams.y) * capFade;
     let facetN = normalize(N + vec3<f32>(
       (sin(in.restXZ.x * 6.8 - in.restXZ.y * 4.9 + timeSec * 2.8) * 0.65 + cos(in.restXZ.x * 11.4 + in.restXZ.y * 8.2 - timeSec * 3.4) * 0.35) * facetAmp,
       0.0,
@@ -390,22 +392,22 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
     let H = normalize(V + sunDir);
     let ndh = max(0.0, dot(facetN, H));
     let ndl = max(0.0, dot(facetN, sunDir));
-    let baseTight = mix(0.014, 0.068, smoothstep(40.0, 520.0, camDist));
-    let baseWide = mix(0.10, 0.24, smoothstep(40.0, 520.0, camDist));
+    let baseTight = mix(0.015, 0.068, smoothstep(40.0, 520.0, camDist));
+    let baseWide = mix(0.11, 0.24, smoothstep(40.0, 520.0, camDist));
     let footprintRough = clamp(pxWorldFootprint * 0.28, 0.0, 0.34);
     let roughTight = sqrt(baseTight * baseTight + normalVar * 1.55 + footprintRough * footprintRough);
     let roughWide = sqrt(baseWide * baseWide + normalVar * 0.90 + footprintRough * footprintRough);
     let dTight = ggxD(ndh, roughTight);
     let dWide = ggxD(ndh, roughWide);
     let specF = fresnelSchlickWater(max(0.0, dot(V, H)));
-    // Softly restrain golden-hour shallow-cove puddle right beside dark headland boulder (kills milky bloom spill in 04!)
-    let goldenCoveTame = mix(1.0, 0.34, frame.exposureParams.y * (1.0 - smoothstep(0.3, 2.2, effectiveDepth)));
-    let sunGlint = (dTight * 1.95 + dWide * mix(0.10, 0.22, frame.exposureParams.y)) * specF * smoothstep(0.0, 0.04, ndl) * waterShadow * goldenCoveTame;
-    specGlitter += clampPeak(frame.sunColorInt.rgb * sunInt * sunGlint * 3.0, mix(48.0, 18.0, frame.exposureParams.y));
+    // Softly restrain golden-hour shallow-cove puddle right beside dark headland boulder while letting open-bay
+    // sunset/sunrise wave glints climb richly into 1.5-5.5x HDR!
+    let goldenCoveTame = mix(1.0, 0.42, frame.exposureParams.y * (1.0 - smoothstep(0.3, 2.0, effectiveDepth)));
+    let sunGlint = (dTight * mix(2.05, 2.75, frame.exposureParams.y) + dWide * mix(0.11, 0.34, frame.exposureParams.y)) * specF * smoothstep(0.0, 0.04, ndl) * waterShadow * goldenCoveTame;
+    specGlitter += clampPeak(frame.sunColorInt.rgb * sunInt * sunGlint * mix(3.2, 4.2, frame.exposureParams.y), mix(48.0, 26.0, frame.exposureParams.y));
   }
 
   if (moonInt > 0.001 && moonDir.y > -0.02) {
-    // Crisp high-frequency twinkling lunar capillary ripples (replaces blurry brushed-metal white shore smear in 06-night!)
     let moonFacetAmp = 0.14 * capFade * smoothstep(0.45, 2.6, effectiveDepth);
     let moonN = normalize(N + vec3<f32>(
       sin(in.restXZ.x * 7.4 - in.restXZ.y * 5.2 + timeSec * 2.2) * moonFacetAmp,
@@ -414,54 +416,53 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
     ));
     let H = normalize(V + moonDir);
     let ndh = max(0.0, dot(moonN, H));
-    let coveCalmFloor = mix(0.20, 0.068, smoothstep(0.8, 3.6, effectiveDepth));
-    let distMoonRough = mix(coveCalmFloor, 0.20, smoothstep(32.0, 420.0, camDist));
+    let coveCalmFloor = mix(0.20, 0.072, smoothstep(0.8, 3.6, effectiveDepth));
+    let distMoonRough = mix(coveCalmFloor, 0.24, smoothstep(32.0, 290.0, camDist));
     let footprintRough = clamp(pxWorldFootprint * 0.32, 0.0, 0.34);
     let rTight = sqrt(distMoonRough * distMoonRough + normalVar * 1.8 + footprintRough * footprintRough);
-    let rWide = sqrt(0.22 * 0.22 + normalVar * 0.70 + footprintRough * footprintRough);
+    let rWide = sqrt(0.24 * 0.24 + normalVar * 0.70 + footprintRough * footprintRough);
     let dTight = ggxD(ndh, rTight);
     let dWide = ggxD(ndh, rWide);
     let specF = fresnelSchlickWater(max(0.0, dot(V, H)));
-    let horizonSoft = 1.0 - smoothstep(180.0, 460.0, camDist) * 0.70;
+    // Smooth far-shoreline moon glint fade KILLS the bright white horizontal laser seam at the mountain base in 06-night!
+    let farShoreMask = clamp(smoothstep(0.5, 4.2, max(0.0, -in.seabedY)) + (1.0 - smoothstep(95.0, 175.0, camDist)), 0.0, 1.0);
+    let horizonSoft = (1.0 - smoothstep(155.0, 340.0, camDist) * 0.85) * farShoreMask;
     let coveCalmAtten = smoothstep(0.85, 3.6, effectiveDepth);
     let moonRaw = frame.moonColorNight.rgb * moonInt * (dTight * 0.78 + dWide * 0.18) * specF * 2.15 * horizonSoft * mix(0.06, 1.0, coveCalmAtten) * waterShadow;
-    specGlitter += clampPeak(moonRaw, 4.8);
+    specGlitter += clampPeak(moonRaw, 4.6);
   }
 
   var waterCol = mix(refracted, shallowReflCol, F) + specGlitter;
 
   // -------------------------------------------------------------------------
-  // 5. Prominent Crisp Lacy White Shoreline Swash Foam & Receding Surf Web
-  //    (Unmistakable aerated white tropical surf meniscus + lacy web + shore-break curl!)
+  // 5. Crisp Reticulated Cellular Lace Swash Foam, Shore-Break & Outer Reef Whitecaps
   // -------------------------------------------------------------------------
-  // Streaky, lacy receding shoreline swash foam (anisotropically combed along shore drainage — ZERO uniform speckled carpet!)
-  let foamWarp = vec2<f32>(sin(in.restXZ.y * 0.48 + timeSec * 0.42), cos(in.restXZ.x * 0.42 - timeSec * 0.34)) * 0.42;
-  let foamUv0 = (in.restXZ + foamWarp) * vec2<f32>(0.24, 0.44) + vec2<f32>(timeSec * 0.020, -timeSec * 0.052);
-  let foamUv1 = (in.restXZ - foamWarp * 0.55) * vec2<f32>(0.58, 0.96) - vec2<f32>(timeSec * 0.028, timeSec * 0.038);
+  let foamWarp = vec2<f32>(sin(in.restXZ.y * 0.42 + timeSec * 0.40), cos(in.restXZ.x * 0.38 - timeSec * 0.32)) * 0.46;
+  let foamUv0 = (in.restXZ + foamWarp) * vec2<f32>(0.20, 0.36) + vec2<f32>(timeSec * 0.018, -timeSec * 0.048);
+  let foamUv1 = (in.restXZ - foamWarp * 0.55) * vec2<f32>(0.46, 0.76) - vec2<f32>(timeSec * 0.024, timeSec * 0.034);
   let f0 = textureSample(foamTex, repeatSampler, foamUv0);
   let f1 = textureSample(foamTex, repeatSampler, foamUv1);
-  let microLace = clamp(f0.r * 0.68 + f1.r * 0.48, 0.0, 1.0);
-  let frothCloud = clamp(f0.g * 0.68 + f1.g * 0.48, 0.0, 1.0);
-  let breakup = smoothstep(0.18, 0.72, f0.b * 0.65 + f1.b * 0.35);
+  let microLace = clamp(f0.r * 0.72 + f1.r * 0.44, 0.0, 1.0);
+  let frothCloud = clamp(f0.g * 0.68 + f1.g * 0.46, 0.0, 1.0);
+  let breakup = smoothstep(0.22, 0.72, f0.b * 0.65 + f1.b * 0.35);
 
-  // Crisp scalloped aerated white leading swash meniscus hugging curved shoreline!
-  let nearShoreFoamMask = 1.0 - smoothstep(75.0, 135.0, camDist);
-  let swashEdgeDepth = 0.075 + 0.055 * sin(in.restXZ.x * 0.22 + timeSec * 0.92 + f0.b * 3.8);
+  // Crisp scalloped aerated white leading swash meniscus hugging curved shoreline (connected lace, ZERO TV static!)
+  let nearShoreFoamMask = 1.0 - smoothstep(78.0, 145.0, camDist);
+  let swashEdgeDepth = 0.072 + 0.052 * sin(in.restXZ.x * 0.22 + timeSec * 0.92 + f0.b * 3.8);
   let swashLip =
-    exp(-pow((effectiveDepth - swashEdgeDepth) / 0.044, 2.0)) *
-    smoothstep(0.20, 0.58, frothCloud * 0.62 + microLace * 0.78) *
+    exp(-pow((effectiveDepth - swashEdgeDepth) / 0.042, 2.0)) *
+    smoothstep(0.24, 0.62, frothCloud * 0.58 + microLace * 0.84) *
     nearShoreFoamMask;
   let meniscusRim =
-    exp(-pow((effectiveDepth - 0.024) / 0.015, 2.0)) *
-    smoothstep(0.22, 0.62, microLace * 0.74 + frothCloud * 0.52) *
+    exp(-pow((effectiveDepth - 0.022) / 0.014, 2.0)) *
+    smoothstep(0.24, 0.60, microLace * 0.80 + frothCloud * 0.50) *
     nearShoreFoamMask;
-  // Clean streaky lacy receding foam web (extra silky at sunrise/sunset!)
-  let twilightFoamCalm = mix(1.0, 0.16, frame.exposureParams.y);
+  let twilightFoamCalm = mix(1.0, 0.20, frame.exposureParams.y);
   let swashTrail =
-    (1.0 - smoothstep(0.05, 0.68, effectiveDepth)) *
+    (1.0 - smoothstep(0.05, 0.72, effectiveDepth)) *
     smoothstep(0.02, 0.10, effectiveDepth) *
-    smoothstep(0.50, 0.84, microLace * 0.98 + frothCloud * 0.24) *
-    breakup * 0.80 * nearShoreFoamMask * twilightFoamCalm;
+    smoothstep(0.46, 0.82, microLace * 1.05 + frothCloud * 0.20) *
+    breakup * 0.86 * nearShoreFoamMask * twilightFoamCalm;
 
   // Multi-stage staggered organic shore-break wave arcs curving & tapering naturally along the cove!
   let xBreakMod = 0.55 + 0.45 * sin(in.restXZ.x * 0.11 + 1.2) * cos(in.restXZ.x * 0.045 - 0.7);
@@ -471,15 +472,20 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let ribbon2 = pow(sin(waveCoord2) * 0.5 + 0.5, 6.4) * (1.0 - xBreakMod * 0.55);
   let ribbonFront = clamp(ribbon1 + ribbon2 * 0.72, 0.0, 1.0);
   let surfBand = smoothstep(0.24, 0.44, effectiveDepth) * (1.0 - smoothstep(0.95, 1.95, effectiveDepth)) * nearShoreFoamMask;
-  let breakerFoam = ribbonFront * surfBand * smoothstep(0.20, 0.66, frothCloud * 0.58 + microLace * 0.72) * (0.35 + 0.65 * breakup) * 1.16 * mix(1.0, 0.28, frame.exposureParams.y);
-  let breakerTrail = smoothstep(0.46, 0.80, microLace) * surfBand * (0.22 + 0.78 * ribbonFront) * breakup * 0.56 * twilightFoamCalm;
+  let breakerFoam = ribbonFront * surfBand * smoothstep(0.22, 0.66, frothCloud * 0.56 + microLace * 0.76) * (0.35 + 0.65 * breakup) * 1.18 * mix(1.0, 0.30, frame.exposureParams.y);
+  let breakerTrail = smoothstep(0.44, 0.80, microLace) * surfBand * (0.22 + 0.78 * ribbonFront) * breakup * 0.58 * twilightFoamCalm;
 
-  // Crisp frothy whitewater collar wrapping BOTH half-submerged offshore boulders (kills cyan clipping ring in 02/03/07!)
+  // Subtle broken distant outer-lagoon reef surf break line (adds authentic tropical lagoon scale in 02/03/08!)
+  let reefDistBand = exp(-pow((in.restXZ.y + 82.0 + sin(in.restXZ.x * 0.025) * 16.0) / 7.5, 2.0));
+  let reefBreak = smoothstep(0.48, 0.86, f0.b * 0.62 + f1.r * 0.55) * pow(sin(in.restXZ.x * 0.045 + timeSec * 0.65) * 0.5 + 0.5, 2.0);
+  let outerReefFoam = reefDistBand * reefBreak * smoothstep(2.2, 5.5, effectiveDepth) * 0.52 * (1.0 - night * 0.7);
+
+  // Soft lacy waterline foam collar wrapping ONLY emerging shoreline boulders (ZERO white cutout halo on submerged rocks!)
   let rockCollar =
-    smoothstep(0.01, 0.06, effectiveDepth) *
-    exp(-pow((effectiveDepth - 0.12) / 0.11, 2.0)) *
-    smoothstep(0.20, 0.62, frothCloud * 0.76 + microLace * 0.42) *
-    (0.45 + 0.55 * breakup) * 0.94 * nearShoreFoamMask;
+    smoothstep(0.008, 0.045, effectiveDepth) *
+    exp(-pow((effectiveDepth - 0.085) / 0.075, 2.0)) *
+    smoothstep(0.30, 0.72, microLace * 0.78 + frothCloud * 0.46) *
+    breakup * 0.72 * nearShoreFoamMask;
 
   // Subtle whisper-delicate bioluminescent cyan-teal micro-shimmer strictly tucked in breaking midnight swash!
   let bioShimmer =
@@ -494,11 +500,11 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let whitecap = smoothstep(0.40, 0.86, jacobianFold + frothCloud * 0.26) * smoothstep(0.75, 2.4, effectiveDepth) * 0.66;
 
   // Subtle depth shadow right under thick leading swash lip so white foam pops crisply in 3D!
-  waterCol *= mix(1.0, 0.74, clamp(swashLip * 0.65 + meniscusRim * 0.45, 0.0, 0.75));
+  waterCol *= mix(1.0, 0.72, clamp(swashLip * 0.68 + meniscusRim * 0.48, 0.0, 0.78));
 
   let nightFoamScale = mix(1.0, 0.52, night);
   let totalFoam = clamp(
-    (swashLip * 1.12 + meniscusRim * 0.86 + swashTrail + breakerFoam * 1.05 + breakerTrail + rockCollar * 0.76 + whitecap) * nightFoamScale,
+    (swashLip * 1.14 + meniscusRim * 0.90 + swashTrail + breakerFoam * 1.06 + breakerTrail + rockCollar * 0.68 + whitecap + outerReefFoam) * nightFoamScale,
     0.0,
     0.97
   );

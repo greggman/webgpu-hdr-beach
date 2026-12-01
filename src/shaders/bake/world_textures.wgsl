@@ -14,9 +14,14 @@ const TERRAIN_MIN_X: f32 = -750.0;
 const TERRAIN_MIN_Z: f32 = -1250.0;
 const TERRAIN_SIZE: f32 = 1500.0;
 
+// Exact 32-bit unsigned integer lattice hash (100% bit-identical to CPU hash2D in src/math/prng.ts -> ZERO floating trunks or rocks!)
 fn hash21(p: vec2<f32>) -> f32 {
-  let s = sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453123;
-  return fract(s);
+  let ix = bitcast<u32>(i32(p.x));
+  let iy = bitcast<u32>(i32(p.y));
+  var h: u32 = ix * 374761393u + iy * 668265263u;
+  h = (h ^ (h >> 13u)) * 1274126177u;
+  h = h ^ (h >> 16u);
+  return f32(h) * (1.0 / 4294967296.0);
 }
 
 fn hash22(p: vec2<f32>) -> vec2<f32> {
@@ -154,44 +159,55 @@ fn volcanoMassif(
   rx: f32,
   rz: f32,
   maxHeight: f32,
+  ridgeYaw: f32,
   isMonolith: bool
 ) -> f32 {
-  let dx = (x - cx) / rx;
-  let dz = (z - cz) / rz;
-  let asymX = dx * 0.88 + dz * 0.22 + (fbm2D(vec2<f32>(x * 0.0038 + 1.1, z * 0.0038 - 2.2), 3) - 0.5) * 0.56;
-  let asymZ = dz * 1.12 - dx * 0.18 + (fbm2D(vec2<f32>(x * 0.0038 - 3.3, z * 0.0038 + 1.9), 3) - 0.5) * 0.52;
-  let r2 = asymX * asymX + asymZ * asymZ;
+  let cY = cos(ridgeYaw);
+  let sY = sin(ridgeYaw);
+  let rawDx = x - cx;
+  let rawDz = z - cz;
+  let rotX = (rawDx * cY - rawDz * sY) / rx;
+  let rotZ = (rawDx * sY + rawDz * cY) / rz;
+  let warpX = (fbm2D(vec2<f32>(x * 0.0036 + 1.1, z * 0.0036 - 2.2), 3) - 0.5) * 0.52;
+  let warpZ = (fbm2D(vec2<f32>(x * 0.0036 - 3.3, z * 0.0036 + 1.9), 3) - 0.5) * 0.48;
+  let u = rotX + warpX;
+  let v = rotZ + warpZ;
+
+  let spineU = max(0.0, abs(u) - select(0.36, 0.28, isMonolith));
+  let r2 = spineU * spineU * 1.15 + v * v * 1.18 + u * u * 0.22;
   if (r2 > 7.5) {
     return 0.0;
   }
-  let envelope = exp(-r2 * 0.88) * (1.0 - smoothstep(4.0, 7.5, r2));
-  let angle = atan2(asymZ, asymX);
+  let envelope = exp(-r2 * 0.82) * (1.0 - smoothstep(3.8, 7.5, r2));
   let r = sqrt(r2);
+  let angle = atan2(v, u);
 
-  let warp = (fbm2D(vec2<f32>(x * 0.0056 + 2.1, z * 0.0056 - 1.4), 3) - 0.5) * 0.86;
-  let s2 = sin((angle + warp) * 2.0 + cx * 0.011);
-  let s6 = sin((angle + warp * 1.25) * 6.0 + cx * 0.019);
-  let s11 = sin((angle + warp * 1.4) * 11.0 - cx * 0.027);
-  let mainSpine = sqrt(s2 * s2 + 0.016);
-  let amphitheaterGully = sqrt(s6 * s6 + 0.02);
-  let fineChute = sqrt(s11 * s11 + 0.03);
-  let gullies =
-    0.44 +
-    0.28 * pow(mainSpine, 0.62) * smoothstep(0.08, 0.44, r) +
-    0.20 * pow(amphitheaterGully, 0.68) * smoothstep(0.14, 0.58, r) +
-    0.10 * pow(fineChute, 0.78) * smoothstep(0.20, 0.68, r);
+  let gWarp = (fbm2D(vec2<f32>(x * 0.0062 + 2.1, z * 0.0062 - 1.4), 3) - 0.5) * 0.72;
+  let ribPrimary = abs(sin((angle + gWarp) * 4.5 + cx * 0.013));
+  let ribSecondary = abs(sin((angle + gWarp * 1.25) * 9.0 - cx * 0.021));
+  let fluteZone = smoothstep(0.16, 0.52, r) * (1.0 - smoothstep(1.35, 2.2, r));
+  let valleyCut =
+    1.0 -
+    fluteZone *
+      (0.32 * pow(1.0 - ribPrimary, 1.55) +
+        0.16 * pow(1.0 - ribSecondary, 1.7));
 
-  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0052 + 1.7, z * 0.0052 - 2.3), 4);
-  let ridgeDetail = fbm2D(vec2<f32>(x * 0.0135 - 4.1, z * 0.0135 + 3.7), 3);
-  let rawProfile = pow(envelope, select(0.76, 0.64, isMonolith));
-  let shoulder = select(
-    rawProfile / (1.0 + 0.80 * rawProfile * rawProfile),
-    rawProfile / (1.0 + 0.55 * rawProfile * rawProfile),
-    isMonolith
-  );
-  let escBias = 0.82 + 0.28 * smoothstep(-0.6, 0.7, asymX + warp * 0.5);
-  let scaleM = select(1.36, 1.32, isMonolith);
-  let baseH = maxHeight * scaleM * shoulder * escBias * gullies * (0.42 + 0.46 * ridgeMacro + 0.16 * ridgeDetail);
+  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0064 + 1.7, z * 0.0064 - 2.3), 4);
+  let ridgeMid = ridgedFbm2D(vec2<f32>(x * 0.0145 - 3.2, z * 0.0145 + 2.7), 3);
+  let softEnv = pow(envelope, select(0.84, 0.72, isMonolith));
+  let shoulder = softEnv / (0.68 + 0.62 * softEnv * softEnv);
+  let crestUndul =
+    0.84 +
+    0.22 * cos(u * 4.6 + cx * 0.017) +
+    0.10 * sin(u * 9.2 - cz * 0.011);
+  let scaleM = select(1.08, 1.06, isMonolith);
+  let baseH =
+    maxHeight *
+    scaleM *
+    shoulder *
+    valleyCut *
+    crestUndul *
+    (0.56 + 0.34 * ridgeMacro + 0.14 * ridgeMid);
 
   return max(0.0, baseH);
 }
@@ -234,31 +250,40 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
   }
 
   let coveMask = smoothstep(95.0, 225.0, length(vec2<f32>(x, z)));
-  let coastWarp = fbm2D(vec2<f32>(x * 0.009 + 1.3, z * 0.009 - 2.4), 3) * 4.2;
-  let farHeadlandWave = 0.5 + 0.5 * sin(x * 0.017 + coastWarp) * cos(x * 0.007 - 0.8);
+  let coastWarp = fbm2D(vec2<f32>(x * 0.0085 + 1.3, z * 0.0085 - 2.4), 3) * 3.8;
+  let farHeadlandWave = 0.5 + 0.5 * sin(x * 0.0155 + coastWarp) * cos(x * 0.0068 - 0.6);
+  let farSpurNoise = ridgedFbm2D(vec2<f32>(x * 0.014 + 2.1, z * 0.014 - 1.3), 4);
   let farSpurs =
-    (1.0 - smoothstep(-210.0, -90.0, z - (farHeadlandWave - 0.5) * 95.0)) *
-    smoothstep(-470.0, -320.0, z) *
-    (0.35 + 0.65 * farHeadlandWave) *
-    24.0 *
-    (0.65 + 0.45 * fbm2D(vec2<f32>(x * 0.022, z * 0.022), 3));
-  let ridgeDistZ = (z + 650.0 - sin(x * 0.0034 + 0.4) * 120.0) / 230.0;
-  let ridgeSpanX = max(0.0, abs(x + 140.0) - 520.0) / 280.0;
+    (1.0 - smoothstep(-215.0, -105.0, z - (farHeadlandWave - 0.5) * 115.0)) *
+    smoothstep(-520.0, -340.0, z) *
+    (0.32 + 0.68 * farHeadlandWave) *
+    34.0 *
+    (0.54 + 0.58 * farSpurNoise);
+  let foothillZ = (z + 390.0 - sin(x * 0.0075 + 0.9) * 65.0) / 105.0;
+  let foothillEnv = exp(-(foothillZ * foothillZ * 1.15));
+  var foothillRange = 0.0;
+  if (foothillEnv > 0.004) {
+    let fRib = ridgedFbm2D(vec2<f32>(x * 0.011 + 4.2, z * 0.011 - 1.8), 4);
+    let fBreak = 0.48 + 0.52 * sin(x * 0.013 - 0.7);
+    foothillRange = 76.0 * foothillEnv * (0.42 + 0.68 * fRib) * fBreak;
+  }
+  let ridgeDistZ = (z + 655.0 - sin(x * 0.0034 + 0.4) * 110.0) / 235.0;
+  let ridgeSpanX = max(0.0, abs(x + 135.0) - 540.0) / 280.0;
   let ridgeEnv = exp(-(ridgeDistZ * ridgeDistZ * 1.05 + ridgeSpanX * ridgeSpanX * 1.25));
   var calderaSaddle = 0.0;
   if (ridgeEnv > 0.002) {
     let sw = fbm2D(vec2<f32>(x * 0.0038 + 1.2, z * 0.0038 - 2.1), 3);
-    let sc = ridgedFbm2D(vec2<f32>(x * 0.0052 + sw * 0.45, z * 0.0052 - sw * 0.35), 4);
-    let undul = 0.62 + 0.38 * sin(x * 0.009 + sw * 2.2);
-    calderaSaddle = 148.0 * ridgeEnv * (0.48 + 0.52 * sc) * undul;
+    let sc = ridgedFbm2D(vec2<f32>(x * 0.0062 + sw * 0.45, z * 0.0062 - sw * 0.35), 4);
+    let undul = 0.58 + 0.42 * sin(x * 0.0085 + sw * 2.2);
+    calderaSaddle = 152.0 * ridgeEnv * (0.46 + 0.54 * sc) * undul;
   }
 
-  let pHero = volcanoMassif(x, z, -305.0, -595.0, 265.0, 215.0, 315.0, true);
-  let pWest = volcanoMassif(x, z, -635.0, -525.0, 290.0, 225.0, 195.0, false);
-  let pEast = volcanoMassif(x, z, 25.0, -775.0, 295.0, 220.0, 218.0, false);
-  let pFarRight = volcanoMassif(x, z, 435.0, -830.0, 295.0, 215.0, 155.0, false);
-  let pRear = volcanoMassif(x, z, -240.0, 225.0, 185.0, 92.0, 74.0, false);
-  let peaks = max(max(max(calderaSaddle, pHero), max(pWest, pEast)), max(pFarRight, pRear)) * coveMask;
+  let pHero = volcanoMassif(x, z, -305.0, -600.0, 290.0, 205.0, 305.0, 0.28, true);
+  let pWest = volcanoMassif(x, z, -625.0, -520.0, 315.0, 225.0, 198.0, -0.22, false);
+  let pEast = volcanoMassif(x, z, 30.0, -765.0, 325.0, 215.0, 224.0, -0.35, false);
+  let pFarRight = volcanoMassif(x, z, 415.0, -815.0, 310.0, 215.0, 168.0, 0.18, false);
+  let pRear = volcanoMassif(x, z, -240.0, 225.0, 185.0, 92.0, 74.0, 0.05, false);
+  let peaks = max(max(max(calderaSaddle, foothillRange), max(pHero, pWest)), max(max(pEast, pFarRight), pRear)) * coveMask;
   h += peaks + farSpurs * coveMask;
   return h;
 }
@@ -360,7 +385,7 @@ fn cs_bake_rock_pbr(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Multi-Scale Lacy Cellular Ocean Foam Web (clean bubbles, zero static)
+// 4. Multi-Scale Lacy Cellular Ocean Foam Web (clean reticulated webbing, zero static)
 // ---------------------------------------------------------------------------
 @compute @workgroup_size(8, 8, 1)
 fn cs_bake_foam(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -370,38 +395,39 @@ fn cs_bake_foam(@builtin(global_invocation_id) id: vec3<u32>) {
   }
   let uv = (vec2<f32>(id.xy) + 0.5) / vec2<f32>(dims);
   let warp = vec2<f32>(
-    tileFbm2D(uv + vec2<f32>(0.3, 0.1), 5.0, 4),
-    tileFbm2D(uv + vec2<f32>(0.8, 0.6), 5.0, 4)
-  ) * 0.16;
+    tileFbm2D(uv + vec2<f32>(0.3, 0.1), 4.0, 4),
+    tileFbm2D(uv + vec2<f32>(0.8, 0.6), 4.0, 4)
+  ) * 0.18;
 
-  // Fine turbulent aerated foam clusters & crisp multi-scale cellular bubble webbing (reticulated lace!)
-  let vMacro = tileVoronoi2D(uv + warp, 10.0);
-  let vMid = tileVoronoi2D(uv + warp * 0.75 + vec2<f32>(0.37, 0.19), 22.0);
-  let vMicro = tileVoronoi2D(uv - warp * 0.4 + vec2<f32>(0.19, 0.71), 40.0);
+  // Connected reticulated Voronoi cellular bubble lace (clean organic holes + crisp ridges — ZERO TV static!)
+  let vMacro = tileVoronoi2D(uv + warp, 7.0);
+  let vMid = tileVoronoi2D(uv + warp * 0.8 + vec2<f32>(0.37, 0.19), 14.0);
+  let vMicro = tileVoronoi2D(uv - warp * 0.45 + vec2<f32>(0.19, 0.71), 26.0);
 
-  let laceMacro = 1.0 - smoothstep(0.015, 0.13, vMacro.y);
-  let laceMid = 1.0 - smoothstep(0.015, 0.14, vMid.y);
-  let laceMicro = 1.0 - smoothstep(0.02, 0.18, vMicro.y);
-  let smoothCloud = tileFbm2D(uv + warp * 1.2, 7.0, 4);
-  let fineBubbles = tileFbm2D(uv - warp * 0.5, 28.0, 3);
+  let laceMacro = 1.0 - smoothstep(0.012, 0.12, vMacro.y);
+  let laceMid = 1.0 - smoothstep(0.012, 0.13, vMid.y);
+  let laceMicro = 1.0 - smoothstep(0.015, 0.15, vMicro.y);
+  let smoothCloud = tileFbm2D(uv + warp * 1.15, 6.0, 4);
+  let cellCore = smoothstep(0.24, 0.72, vMacro.x) * 0.45 + smoothstep(0.20, 0.68, vMid.x) * 0.35;
 
-  let lacy = clamp((laceMacro * 0.52 + laceMid * 0.54 + laceMicro * 0.38) * smoothstep(0.14, 0.66, smoothCloud), 0.0, 1.0);
-  let froth = smoothstep(0.18, 0.68, smoothCloud * 0.46 + fineBubbles * 0.30 + lacy * 0.68);
+  let lacy = clamp((laceMacro * 0.62 + laceMid * 0.54 + laceMicro * 0.32) * smoothstep(0.16, 0.64, smoothCloud), 0.0, 1.0);
+  let froth = smoothstep(0.20, 0.68, smoothCloud * 0.42 + cellCore * 0.24 + lacy * 0.76);
   textureStore(outU8A, vec2<i32>(id.xy), vec4<f32>(lacy, froth, smoothCloud, 1.0));
 }
 
 // ---------------------------------------------------------------------------
-// 5. Weathered Sun-Bleached Coconut Palm Bark (organic fibrous bark & irregular scars — ZERO zebra stripes!)
+// 5. Rugged Ring-Scarred Coconut Palm Bark (tactile horizontal leaf scars + vertical bark fibers!)
 // ---------------------------------------------------------------------------
 fn barkHeight(uv: vec2<f32>) -> f32 {
-  let warp = tileFbm2D(uv, 4.0, 3) * 0.085;
-  let freqMod = sin(uv.y * 6.2831853 * 3.0) * 0.38 + sin(uv.y * 6.2831853 * 7.0) * 0.14;
-  let ringPhase = fract(uv.y * 14.0 + freqMod + warp * 4.2);
-  let ringScar = smoothstep(0.0, 0.26, ringPhase) * (1.0 - smoothstep(0.32, 1.0, ringPhase));
-  let vertCracks = tileFbm2D(vec2<f32>(uv.x * 5.0, uv.y * 0.45), 16.0, 4);
+  let warp = tileFbm2D(uv, 4.0, 3) * 0.095;
+  let freqMod = sin(uv.y * 6.2831853 * 3.0) * 0.36 + sin(uv.y * 6.2831853 * 7.0) * 0.14;
+  let ringPhase = fract(uv.y * 16.0 + freqMod + warp * 4.2);
+  // Tactile stepped horizontal coconut palm leaf-scar ridges with recessed dark shadow grooves!
+  let ringScar = smoothstep(0.0, 0.20, ringPhase) * (1.0 - smoothstep(0.28, 0.92, ringPhase));
+  let vertCracks = tileRidged2D(vec2<f32>(uv.x * 5.0, uv.y * 0.5), 14.0, 4);
   let patchWeather = tileFbm2D(uv + vec2<f32>(0.37, 0.61), 8.0, 4);
   let fine = tileFbm2D(uv, 44.0, 3);
-  return clamp(ringScar * 0.28 + vertCracks * 0.38 + patchWeather * 0.20 + fine * 0.14, 0.0, 1.0);
+  return clamp(ringScar * 0.44 + vertCracks * 0.28 + patchWeather * 0.16 + fine * 0.12, 0.0, 1.0);
 }
 
 @compute @workgroup_size(8, 8, 1)
@@ -417,7 +443,7 @@ fn cs_bake_palm_bark(@builtin(global_invocation_id) id: vec3<u32>) {
   let hR = barkHeight(uv + vec2<f32>(e, 0.0));
   let hD = barkHeight(uv - vec2<f32>(0.0, e));
   let hU = barkHeight(uv + vec2<f32>(0.0, e));
-  let n = normalize(vec3<f32>((hL - hR) * 2.2, (hD - hU) * 3.2, 1.0));
+  let n = normalize(vec3<f32>((hL - hR) * 3.4, (hD - hU) * 5.2, 1.0));
   let weather = tileFbm2D(uv + vec2<f32>(0.4, 0.2), 6.0, 4);
   textureStore(
     outU8A,

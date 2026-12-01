@@ -100,49 +100,35 @@ export function createTropicalFlowersAndFoliage(
       const refUp: Vec3 = Math.abs(tang[1]) > 0.92 ? [1, 0, 0] : [0, 1, 0];
       const sideA = vec3Normalize(vec3Cross(tang, refUp));
       const sideB = vec3Cross(tang, sideA);
-      // Organic knotty swells along gnarled driftwood trunks
+      // Organic knotty swells along weathered driftwood trunks (clean rounded broken ends — ZERO pinched inside-out ribbon tips!)
       const knotSwell =
         gnarl > 0
           ? 1.0 +
             gnarl *
-              (0.16 * Math.sin(t * Math.PI * 3.2 + phase) +
-                0.08 * Math.cos(t * Math.PI * 6.5 - phase * 1.4))
+              (0.12 * Math.sin(t * Math.PI * 3.0 + phase) +
+                0.06 * Math.cos(t * Math.PI * 5.5 - phase * 1.3))
           : 1.0;
-      const rad = lerp(rStart, rEnd, t) * knotSwell;
+      const endRound = gnarl > 0 && (i === 0 || i === rings - 1) ? 0.58 : 1.0;
+      const rad = lerp(rStart, rEnd, t) * knotSwell * endRound;
 
       const ringPts: Vec3[] = [];
       for (let s = 0; s <= radialSegs; s++) {
         const a = (s / radialSegs) * Math.PI * 2;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
-        // Longitudinal twisted bark fluting & ragged splintered ends on weathered driftwood!
+        // Subtle natural weathered longitudinal grain fluting (ZERO twisted ribbon artifacts!)
         const flute =
           gnarl > 0
             ? 1.0 +
               gnarl *
-                (0.22 * Math.sin(a * 5.0 + t * 3.4 + phase) +
-                  0.12 * Math.cos(a * 9.0 - t * 2.2 + phase * 0.7) +
-                  0.07 * Math.sin(a * 14.0 + t * 6.0))
+                (0.11 * Math.sin(a * 4.0 + t * 1.4 + phase) +
+                  0.06 * Math.cos(a * 7.0 - t * 1.1 + phase * 0.7))
             : 1.0;
         const rHere = rad * flute;
         const nx = sideA[0] * ca + sideB[0] * sa;
         const ny = sideA[1] * ca + sideB[1] * sa;
         const nz = sideA[2] * ca + sideB[2] * sa;
-        // Ragged broken wood splinter lengths at driftwood log ends (kills smooth cylinder cut caps!)
-        const isEnd = gnarl > 0 && (i === 0 || i === rings - 1);
-        const endSign = i === 0 ? -1 : 1;
-        const splinter = isEnd
-          ? endSign *
-            rad *
-            (0.45 +
-              0.75 * Math.pow(0.5 + 0.5 * Math.sin(a * 3.0 + phase + i), 1.6) +
-              0.35 * Math.cos(a * 7.0 - phase))
-          : 0.0;
-        ringPts.push([
-          p[0] + nx * rHere + tang[0] * splinter,
-          p[1] + ny * rHere + tang[1] * splinter,
-          p[2] + nz * rHere + tang[2] * splinter,
-        ]);
+        ringPts.push([p[0] + nx * rHere, p[1] + ny * rHere, p[2] + nz * rHere]);
       }
       gridPos.push(ringPts);
     }
@@ -217,28 +203,44 @@ export function createTropicalFlowersAndFoliage(
       }
     }
 
-    // Close both ends of every woody tube / driftwood log cleanly so no hollow cylinder ends appear
+    // Close both ends of every woody tube / driftwood log cleanly with matching outward cap normals & driftwood UVs
     const startCenter = pts[0];
     const endCenter = pts[rings - 1];
+    const startTang = vec3Normalize([
+      pts[0][0] - pts[1][0],
+      pts[0][1] - pts[1][1],
+      pts[0][2] - pts[1][2],
+    ]);
+    const endTang = vec3Normalize([
+      pts[rings - 1][0] - pts[rings - 2][0],
+      pts[rings - 1][1] - pts[rings - 2][1],
+      pts[rings - 1][2] - pts[rings - 2][2],
+    ]);
+    const capUvStart = gnarl > 0 ? -2.0 : -1.0;
+    const capUvEnd = gnarl > 0 ? -5.5 : -1.0;
     const startCap = pushVert(
       startCenter,
-      [0, -1, 0],
-      [colStart[0] * 0.65, colStart[1] * 0.65, colStart[2] * 0.65],
+      startTang,
+      [colStart[0] * 0.72, colStart[1] * 0.72, colStart[2] * 0.72],
       0,
       rough,
       0,
       phase,
-      0.05,
+      0.03,
+      capUvStart,
+      0.0,
     );
     const endCap = pushVert(
       endCenter,
-      [0, 1, 0],
-      [colEnd[0] * 0.65, colEnd[1] * 0.65, colEnd[2] * 0.65],
+      endTang,
+      [colEnd[0] * 0.72, colEnd[1] * 0.72, colEnd[2] * 0.72],
       0,
       rough,
       windTip,
       phase,
-      0.05,
+      0.03,
+      capUvEnd,
+      0.0,
     );
     for (let s = 0; s < radialSegs; s++) {
       indices.push(startCap, baseIdx + s + 1, baseIdx + s);
@@ -931,11 +933,11 @@ export function createTropicalFlowersAndFoliage(
       );
     }
 
-    // 4 solid-stemmed sculptural orange & cobalt-blue blooms
+    // 4 gracefully curving natural olive-green stemmed sculptural orange & royal-cobalt blooms!
     for (let b = 0; b < 4; b++) {
       const ba = (b / 4) * Math.PI * 2 + rng.range(-0.35, 0.35);
       const dist = rng.range(0.1, 0.28) * scale;
-      const stemH = rng.range(0.72, 1.08) * scale;
+      const stemH = rng.range(0.76, 1.12) * scale;
       const bx = cx + Math.cos(ba) * dist;
       const bz = cz + Math.sin(ba) * dist;
       const p0: Vec3 = [
@@ -943,95 +945,103 @@ export function createTropicalFlowersAndFoliage(
         gy - 0.1,
         cz + Math.sin(ba) * 0.05,
       ];
-      // Graceful organic outward bow on Bird-of-Paradise stalks (ZERO stiff vertical wires!)
-      const bow = rng.range(0.14, 0.24) * scale;
+      // Graceful 4-point organic S-bow on sunlit olive-green Bird-of-Paradise stalks (ZERO stiff black rods!)
+      const bow = rng.range(0.18, 0.3) * scale;
+      const perpX = -Math.sin(ba);
+      const perpZ = Math.cos(ba);
+      const sideS = rng.range(-0.08, 0.08) * scale;
       const p1: Vec3 = [
-        bx + Math.cos(ba) * bow * 0.55,
-        gy + stemH * 0.56,
-        bz + Math.sin(ba) * bow * 0.55,
+        bx + Math.cos(ba) * bow * 0.32 + perpX * sideS * 0.6,
+        gy + stemH * 0.34,
+        bz + Math.sin(ba) * bow * 0.32 + perpZ * sideS * 0.6,
+      ];
+      const p2: Vec3 = [
+        bx + Math.cos(ba) * bow * 0.78 + perpX * sideS,
+        gy + stemH * 0.72,
+        bz + Math.sin(ba) * bow * 0.78 + perpZ * sideS,
       ];
       const top: Vec3 = [
-        bx + Math.cos(ba) * (0.08 + bow),
+        bx + Math.cos(ba) * (0.1 + bow) + perpX * sideS * 0.5,
         gy + stemH,
-        bz + Math.sin(ba) * (0.08 + bow),
+        bz + Math.sin(ba) * (0.1 + bow) + perpZ * sideS * 0.5,
       ];
 
-      // Solid cylindrical green stalk connecting bloom to ground!
+      // Luminous natural tropical olive-green cylindrical flower stalk!
       addWoodyTube(
-        [p0, p1, top],
-        0.018 * scale,
-        0.011 * scale,
-        [0.025, 0.08, 0.016],
-        [0.055, 0.135, 0.028],
+        [p0, p1, p2, top],
+        0.02 * scale,
+        0.0125 * scale,
+        [0.085, 0.185, 0.036],
+        [0.135, 0.245, 0.052],
         0.16,
         phase + b,
-        5,
-        0.45,
+        6,
+        0.38,
       );
-      // Horizontal boat-shaped spathe
+      // Fuller sculptural boat-shaped spathe (1.32x richer bloom presence!)
       addBlade(
         top,
         ba,
-        0.15,
-        0.21 * scale,
-        0.055 * scale,
+        0.14,
+        0.26 * scale,
+        0.072 * scale,
         0.05,
-        [0.055, 0.125, 0.032],
-        [0.34, 0.08, 0.055],
-        0.4,
-        0.36,
+        [0.075, 0.165, 0.042],
+        [0.42, 0.095, 0.068],
+        0.44,
+        0.34,
         0.14,
         0.18,
         phase + b,
-        0.3,
-        3,
+        0.32,
+        4,
         0,
       );
-      // 3 fiery orange sepals + royal cobalt inner petals
+      // 3 fiery orange sepals + royal cobalt inner petals (generous hero tropical scale!)
       for (let s = 0; s < 3; s++) {
         addBlade(
           [
-            top[0] + Math.cos(ba) * 0.04,
-            top[1] + 0.015,
-            top[2] + Math.sin(ba) * 0.04,
+            top[0] + Math.cos(ba) * 0.05,
+            top[1] + 0.018,
+            top[2] + Math.sin(ba) * 0.05,
           ],
-          ba + (s - 1) * 0.2,
-          0.74 + s * 0.15,
-          0.18 * scale,
-          0.046 * scale,
+          ba + (s - 1) * 0.22,
+          0.72 + s * 0.16,
+          0.23 * scale,
+          0.062 * scale,
           0.14,
-          [0.78, 0.18, 0.01],
-          [0.92, 0.38, 0.015],
+          [0.82, 0.2, 0.012],
+          [0.96, 0.42, 0.018],
           0.78,
-          0.34,
+          0.32,
           0.15,
           0.22,
           phase + b + s,
           0.38,
-          4,
+          5,
           0,
         );
       }
       addBlade(
         [
-          top[0] + Math.cos(ba) * 0.075,
-          top[1] + 0.015,
-          top[2] + Math.sin(ba) * 0.075,
+          top[0] + Math.cos(ba) * 0.09,
+          top[1] + 0.018,
+          top[2] + Math.sin(ba) * 0.09,
         ],
         ba,
         0.44,
-        0.13 * scale,
-        0.038 * scale,
+        0.17 * scale,
+        0.052 * scale,
         0.06,
-        [0.025, 0.085, 0.68],
-        [0.075, 0.2, 0.85],
-        0.7,
-        0.3,
+        [0.028, 0.105, 0.76],
+        [0.085, 0.24, 0.92],
+        0.72,
+        0.28,
         0.16,
         0.22,
         phase + b,
-        0.45,
-        3,
+        0.46,
+        4,
         0,
       );
     }
@@ -1186,49 +1196,49 @@ export function createTropicalFlowersAndFoliage(
       const wx = cx + dx * (t - 0.5) * length - dz * bend;
       const wz = cz + dz * (t - 0.5) * length + dx * bend;
       const gy = sampleIslandHeight(wx, wz);
-      // Embed lower ~42% into wind-drifted sand (slight rise at gnarled knot mid-span, buried ends!)
-      const buryLift = Math.sin(t * Math.PI) * radius * 0.28 - radius * 0.18;
+      // Embed lower ~42% cleanly into wind-drifted coral sand (anchored solid ends, gentle bowed center!)
+      const buryLift = Math.sin(t * Math.PI) * radius * 0.18 - radius * 0.24;
       pts.push([wx, gy + buryLift, wz]);
     }
-    const bleachedA: Vec3 = [0.54, 0.49, 0.41];
-    const bleachedB: Vec3 = [0.38, 0.33, 0.27];
+    const bleachedA: Vec3 = [0.56, 0.52, 0.45];
+    const bleachedB: Vec3 = [0.42, 0.38, 0.32];
     addWoodyTube(
       pts,
-      radius * 1.18,
-      radius * 0.52,
+      radius * 1.12,
+      radius * 0.56,
       bleachedA,
       bleachedB,
       0.0,
       phase,
       14,
-      0.96,
-      1.25,
+      0.95,
+      0.34,
     );
 
-    // One gnarled weathered broken branch knot arcing naturally upward (NO awkward straight lower stick!)
+    // One natural weathered broken side limb arcing organically upward (clean tapered end!)
     const fork = pts[9];
     const bYaw = yaw + 0.58;
     const bMid: Vec3 = [
       fork[0] + Math.cos(bYaw) * length * 0.14,
-      fork[1] + radius * 0.65,
+      fork[1] + radius * 0.62,
       fork[2] + Math.sin(bYaw) * length * 0.14,
     ];
     const bTip: Vec3 = [
-      fork[0] + Math.cos(bYaw + 0.34) * length * 0.26,
-      fork[1] + radius * 1.02,
-      fork[2] + Math.sin(bYaw + 0.34) * length * 0.26,
+      fork[0] + Math.cos(bYaw + 0.34) * length * 0.25,
+      fork[1] + radius * 0.96,
+      fork[2] + Math.sin(bYaw + 0.34) * length * 0.25,
     ];
     addWoodyTube(
       [fork, bMid, bTip],
-      radius * 0.44,
-      radius * 0.12,
+      radius * 0.42,
+      radius * 0.16,
       bleachedA,
       bleachedB,
       0.0,
       phase + 2.1,
       8,
       0.95,
-      1.0,
+      0.28,
     );
   };
 
@@ -1610,8 +1620,12 @@ export function createTropicalFlowersAndFoliage(
   addBeachVineMat(12.2, 9.4, 1.55, 7);
   addBeachVineMat(14.3, 10.4, 1.35, 6);
   addBeachVineMat(10.4, 8.9, 1.4, 6);
-  // Dense basal coastal ferns & arched sea-oats framing cleanly BEHIND/BESIDE the driftwood & cobbles!
+  // Dense basal coastal ferns, sea-oats & tiny coral-shell scatter framing driftwood & embedded close-up stones!
   addFernOrGrass(16.1, 10.95, false, 1.04);
+  addFernOrGrass(15.35, 10.92, true, 0.72);
+  addFernOrGrass(16.35, 10.45, false, 0.65);
+  addCoralDebrisCluster(15.85, 10.42, 10);
+  addCoralDebrisCluster(13.45, 11.75, 10);
   addFernOrGrass(11.5, 11.55, true, 0.98);
   addFernOrGrass(11.9, 9.5, true, 0.96);
   addFernOrGrass(14.55, 8.15, true, 0.92);
@@ -1758,8 +1772,8 @@ export function createTropicalFlowersAndFoliage(
     }
   }
 
-  // 8. Fine Multi-Tier Rainforest Canopy Clothing Distant Hillsides
-  //    (Strictly excludes narrow sunlit sunrise right ridge crest so ZERO bare sticks appear!)
+  // 8. Dense Multi-Tier Rainforest Canopy Clothing Distant Hillsides
+  //    (Excludes exposed left-headland silhouette ridge AND sunlit right sunrise crest so ZERO lonely stick tree appears in 02/05!)
   const forestZones: Array<[number, number, number, number, number]> = [
     [-124, -22, 16, 76, 88], // Lush dense left hillside rainforest (08-overview far left!)
     [-22, 20, 28, 68, 34], // Deep backshore jungle wall behind the palm grove
@@ -1772,6 +1786,8 @@ export function createTropicalFlowersAndFoliage(
       const z = shorelineZ(x) + zOff;
       const gy = sampleIslandHeight(x, z);
       if (gy < 2.2 || gy > 30.0) continue;
+      // Keep exposed left-headland silhouette hill clear of isolated skinny canopy trees (fixes 02-morning & 05-sunset!)
+      if (x > -88 && x < -18 && zOff < 36.0) continue;
       // Keep narrow sunlit right sunrise ridge crest completely clear of tall canopy trunks!
       if (x > 20 && x < 82 && zOff < 29.0) continue;
       // Keep overview camera & foreground beach completely free of large canopy trees!
@@ -1779,7 +1795,7 @@ export function createTropicalFlowersAndFoliage(
       if (Math.hypot(x - 32.0, z - 26.0) < 22.0) continue;
       if (Math.hypot(x - 19.0, z - 12.0) < 12.0) continue;
       if (Math.hypot(x + 8.5, z - 7.2) < 12.0) continue;
-      addRainforestCanopyTree(x, z, rng.range(2.8, 5.4), rng.range(5.0, 9.8));
+      addRainforestCanopyTree(x, z, rng.range(3.6, 6.2), rng.range(5.4, 9.6));
     }
   }
 

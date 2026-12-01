@@ -282,8 +282,8 @@ export class TerrainPass {
       },
     });
 
-    // 2. While pipelines compile asynchronously, build procedural terrain & boulders on CPU
-    this.terrainMesh = createTerrainMesh(device, 288);
+    // 2. While pipelines compile asynchronously, build high-detail procedural terrain (384x384) & boulders on CPU
+    this.terrainMesh = createTerrainMesh(device, 384);
     this.boulders = createCoastalBoulders(device);
 
     this.mainBg = device.createBindGroup({

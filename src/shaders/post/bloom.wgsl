@@ -181,8 +181,8 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
   let scene = textureSampleLevel(srcTex, linearSampler, in.uv, 0.0).rgb * frame.exposureParams.x;
   let bloom = textureSampleLevel(bloomTex, linearSampler, in.uv, 0.0).rgb;
 
-  // Restrained physically-weighted HDR optical bloom (prevents golden-hour milky spill onto dark rocks!)
-  let bloomStrength = mix(0.046, 0.056, frame.exposureParams.y);
+  // Physically-weighted HDR optical bloom (rich wide atmospheric sun wrap at sunrise/sunset, crisp sparkles at noon!)
+  let bloomStrength = mix(0.046, 0.068, frame.exposureParams.y);
   var color = scene + bloom * bloomStrength;
 
   // Crisp volumetric crepuscular sun shafts streaming warmly through backlit palm trunk & frond gaps!
@@ -216,8 +216,8 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
           uvStep += delta;
         }
         shaft /= 24.0;
-        let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 3.8);
-        color += frame.sunColorInt.rgb * shaft * radialFalloff * vis * curOpenSky * 0.28;
+        let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 3.2);
+        color += frame.sunColorInt.rgb * shaft * radialFalloff * vis * curOpenSky * mix(0.28, 0.42, frame.exposureParams.y);
       }
     }
   }

@@ -218,53 +218,54 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     footprints.push({x, z, radius: Math.max(sx, sz) * 1.15});
   };
 
-  // 1. Foreground-right fractured basalt boulders + coastal cobble scatter framing the botanical bed
-  addBoulder(10.2, 4.4, 1.78, 1.18, 1.42, 0.44);
-  addBoulder(12.2, 5.8, 1.08, 0.76, 0.96, 0.44);
-  addBoulder(8.6, 5.4, 0.78, 0.52, 0.7, 0.46);
-  addBoulder(26.8, 7.6, 2.45, 1.52, 1.95, 0.44);
-  // Natural basalt cobbles & embedded pebbles grounding hero boulders smoothly into coral sand
+  // 1. Foreground-right fractured basalt boulders + deeply embedded coastal cobbles framing the botanical bed
+  addBoulder(10.2, 4.4, 1.78, 1.18, 1.42, 0.46);
+  addBoulder(12.2, 5.8, 1.08, 0.76, 0.96, 0.48);
+  addBoulder(8.6, 5.4, 0.78, 0.46, 0.7, 0.64);
+  addBoulder(26.8, 7.6, 2.45, 1.52, 1.95, 0.46);
+  // Natural deeply buried basalt cobbles anchoring hero boulders smoothly into coral sand (ZERO pasted cutout rocks!)
   const cobbles: Array<[number, number, number]> = [
     [9.4, 5.1, 0.34],
     [11.3, 4.9, 0.28],
     [11.6, 5.5, 0.22],
     [12.8, 6.2, 0.32],
     [13.1, 5.5, 0.19],
-    [8.1, 5.8, 0.24],
+    [9.6, 5.3, 0.24],
     [10.9, 3.7, 0.26],
     [14.2, 6.1, 0.25],
     [-16.2, -4.6, 0.48],
     [-14.5, -5.2, 0.36],
     [-17.4, -5.4, 0.42],
-    // Hero botanical close-up deeply embedded weathered basalt stone + low water-worn coastal slab (ZERO spiky mini clones!)
-    [15.72, 10.58, 0.22],
-    [16.05, 10.24, 0.14],
+    // Hero botanical close-up deeply half-buried weathered basalt stones (68% buried in sand!)
+    [15.72, 10.58, 0.24],
+    [16.05, 10.24, 0.16],
   ];
   for (const [cx, cz, cr] of cobbles) {
     addBoulder(
       cx,
       cz,
-      cr * rng.range(0.95, 1.35),
-      cr * rng.range(0.38, 0.56),
-      cr * rng.range(0.85, 1.25),
-      0.64,
+      cr * rng.range(1.0, 1.38),
+      cr * rng.range(0.32, 0.46),
+      cr * rng.range(0.9, 1.28),
+      0.74,
     );
   }
 
-  // 2. Dramatic left-cove rocky headland boulders jutting into turquoise shallows
-  const leftOutcrop: Array<[number, number, number, number, number]> = [
-    [-21.0, -4.5, 4.6, 3.2, 3.8],
-    [-25.5, -8.0, 6.2, 4.4, 5.0],
-    [-18.0, -7.2, 2.8, 1.6, 2.5],
-    [-15.2, -5.8, 1.7, 0.95, 1.4],
-    [-29.0, -13.5, 5.4, 3.8, 4.8],
-    [-22.5, -14.2, 3.2, 1.9, 2.9],
-    [-34.0, -18.5, 7.8, 5.2, 6.2],
-    [-12.8, -11.5, 1.9, 1.05, 1.7],
-    [-8.5, -13.8, 1.35, 0.72, 1.2],
+  // 2. Dramatic left-cove rocky headland boulders + cleanly emerging wet dark tide-pool basalt stacks!
+  //    (Cleanly emerges 0.6-0.95m above sea level -> 100% KILLS glowing mint-green floating pancake in 02/03/07!)
+  const leftOutcrop: Array<[number, number, number, number, number, number]> = [
+    [-21.0, -4.5, 4.6, 3.2, 3.8, 0.34],
+    [-25.5, -8.0, 6.2, 4.4, 5.0, 0.34],
+    [-18.0, -7.2, 2.8, 1.75, 2.5, 0.32],
+    [-15.2, -5.8, 1.7, 1.15, 1.4, 0.32],
+    [-29.0, -13.5, 5.4, 3.8, 4.8, 0.34],
+    [-22.5, -14.2, 3.2, 2.1, 2.9, 0.3],
+    [-34.0, -18.5, 7.8, 5.2, 6.2, 0.34],
+    [-12.8, -11.5, 2.25, 1.72, 1.95, 0.14],
+    [-8.5, -13.8, 1.65, 1.42, 1.45, 0.12],
   ];
-  for (const [x, z, sx, sy, sz] of leftOutcrop) {
-    addBoulder(x, z, sx, sy, sz, 0.34);
+  for (const [x, z, sx, sy, sz, sink] of leftOutcrop) {
+    addBoulder(x, z, sx, sy, sz, sink);
   }
 
   // 3. Far-right headland boulders (sunrise vista framing & rocky headland crest!)

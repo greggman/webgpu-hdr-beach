@@ -150,11 +150,11 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
   let matType = in.params.z;
   let cVar = in.params.w;
 
-  // Sun-bleached weathered silver-taupe coconut bark (organic fibrous texture — ZERO painted zebra stripes!)
-  let barkDark = vec3<f32>(0.155, 0.140, 0.122);
-  let barkLight = mix(vec3<f32>(0.34, 0.31, 0.27), vec3<f32>(0.42, 0.385, 0.34), cVar);
-  var albedo = mix(barkDark, barkLight, barkSample.b * 0.46 + barkSample.a * 0.54);
-  var roughness = 0.90 - barkSample.b * 0.08;
+  // Rugged sun-bleached silver-tan to weathered brown ringed coconut bark (tactile leaf scars + mossy lower base!)
+  let barkDark = mix(vec3<f32>(0.105, 0.092, 0.078), vec3<f32>(0.145, 0.128, 0.108), cVar);
+  let barkLight = mix(vec3<f32>(0.34, 0.305, 0.26), vec3<f32>(0.45, 0.405, 0.35), cVar);
+  var albedo = mix(barkDark, barkLight, barkSample.b * 0.58 + barkSample.a * 0.42);
+  var roughness = 0.92 - barkSample.b * 0.10;
   var rootAo = 1.0;
 
   if (matType > 1.5) {
@@ -168,16 +168,16 @@ fn fs_palm_wood(in: PalmVsOut) -> @location(0) vec4<f32> {
     albedo = vec3<f32>(0.078, 0.048, 0.022) * (0.68 + 0.40 * barkSample.b);
     roughness = 0.94;
   } else {
-    // Smooth organic sandy root-bole transition (ZERO artificial sharp painted dark ring at trunk base!)
+    // Organic weathered mossy/earthy root-bole transition grounding trunk cleanly into sand/humus!
     let baseFactor = clamp(matType / 0.5, 0.0, 1.0);
-    let sandDust = (1.0 - smoothstep(0.0, 0.45, baseFactor)) * 0.55;
-    albedo = mix(albedo, vec3<f32>(0.38, 0.34, 0.28), sandDust);
-    rootAo = mix(0.68, 1.0, smoothstep(0.0, 0.65, baseFactor));
+    let mossBase = (1.0 - smoothstep(0.0, 0.55, baseFactor)) * smoothstep(0.32, 0.76, barkSample.a);
+    albedo = mix(albedo, vec3<f32>(0.16, 0.18, 0.11), mossBase * 0.45);
+    rootAo = mix(0.58, 1.0, smoothstep(0.0, 0.65, baseFactor));
   }
 
-  let bumpX = (barkSample.r * 2.0 - 1.0) * 0.32;
-  let bumpY = (barkSample.g * 2.0 - 1.0) * 0.36;
-  let N = normalize(baseN + vec3<f32>(bumpX, bumpY * 0.48, bumpY));
+  let bumpX = (barkSample.r * 2.0 - 1.0) * 0.48;
+  let bumpY = (barkSample.g * 2.0 - 1.0) * 0.62;
+  let N = normalize(baseN + vec3<f32>(bumpX, bumpY * 0.55, bumpY));
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
@@ -235,19 +235,25 @@ fn fs_palm_frond(
   let tn = (normSss.xy * 2.0 - 1.0) * 0.36;
   let N = normalize(baseN + vec3<f32>(tn.x, tn.y * 0.35, tn.y));
 
-  // Wide organic botanical crown variety across trees (deep mature emerald, sunlit olive-emerald & fresh chartreuse crowns!)
+  // Wide organic botanical crown variety across trees (deep dark pine-emerald elders, lush mid-emerald,
+  // sunlit warm golden-olive palms, bright chartreuse spears, & weathered golden-brown dead fronds!)
   let isDry = smoothstep(0.84, 0.90, in.params.w);
   let isSpear = smoothstep(0.70, 0.78, in.params.w) * (1.0 - isDry);
-  let treeHue = clamp(in.params.w / 0.70, 0.0, 1.0);
-  let deepMature = vec3<f32>(0.22, 0.50, 0.22);
-  let sunlitOlive = vec3<f32>(0.68, 0.82, 0.26);
-  let baseGreen = mix(deepMature, sunlitOlive, treeHue);
-  let spearCol = vec3<f32>(0.82, 1.04, 0.30);
-  let greenTint = mix(baseGreen, spearCol, isSpear * 0.62);
-  let dryCol = vec3<f32>(0.36, 0.28, 0.145) * (0.70 + 0.48 * albedoAlpha.g * 3.0);
+  let treeHue = clamp(in.params.w / 0.68, 0.0, 1.0);
+  let deepElder = vec3<f32>(0.14, 0.44, 0.20);
+  let midEmerald = vec3<f32>(0.42, 0.68, 0.20);
+  let warmSunOlive = vec3<f32>(0.84, 0.88, 0.24);
+  let baseGreen = select(
+    mix(deepElder, midEmerald, treeHue * 2.0),
+    mix(midEmerald, warmSunOlive, (treeHue - 0.5) * 2.0),
+    treeHue > 0.5
+  );
+  let spearCol = vec3<f32>(0.90, 1.12, 0.28);
+  let greenTint = mix(baseGreen, spearCol, isSpear * 0.70);
+  let dryCol = vec3<f32>(0.34, 0.24, 0.115) * (0.72 + 0.48 * albedoAlpha.g * 3.0);
   let albedo = mix(albedoAlpha.rgb * greenTint, dryCol, isDry);
-  let sssThickness = normSss.b * (1.0 - isDry * 0.68);
-  let roughness = mix(clamp(normSss.a * 0.82, 0.26, 0.42), 0.84, isDry);
+  let sssThickness = normSss.b * (1.0 - isDry * 0.72);
+  let roughness = mix(clamp(normSss.a * 0.80, 0.24, 0.42), 0.86, isDry);
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
