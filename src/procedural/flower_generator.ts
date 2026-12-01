@@ -163,7 +163,9 @@ export function createTropicalFlowersAndFoliage(
     }
   };
 
-  // --- Helper B: Curved Ribbed Botanical Leaf / Petal Blade ---
+  // --- Helper B: High-Tessellation 5-Across Curved Botanical Leaf / Silky Petal ---
+  // Smooth ovate/heart-shaped silhouette with recessed V-midrib, arched dome shoulders,
+  // organic wavy margins, and smooth curved normals (eliminates 2008-era origami triangles!)
   const addBlade = (
     origin: Vec3,
     yaw: number,
@@ -179,73 +181,98 @@ export function createTropicalFlowersAndFoliage(
     windTip: number,
     phase: number,
     sheen: number,
-    segs = 5,
+    segs = 7,
     ruffle = 0,
+    ovate = false,
   ) => {
     const cy = Math.cos(yaw);
     const sy = Math.sin(yaw);
     const rx = -sy;
     const rz = cy;
     const baseIdx = verts.length / 14;
+    const effSegs = Math.max(4, segs);
+    const colsAcross = 5;
 
-    for (let i = 0; i <= segs; i++) {
-      const t = i / segs;
+    for (let i = 0; i <= effSegs; i++) {
+      const t = i / effSegs;
       const horiz = t * length * Math.cos(pitch);
-      const lift = t * length * Math.sin(pitch) - arch * t * t * length;
+      // Organic natural droop with smooth tip curl
+      const lift =
+        t * length * Math.sin(pitch) -
+        arch * (0.72 * t * t + 0.28 * t * t * t) * length;
       const cx = origin[0] + cy * horiz;
       const cz = origin[2] + sy * horiz;
       const cyPos = origin[1] + lift;
 
-      const wFactor = Math.sin(Math.pow(t, 0.72) * Math.PI);
-      const hw = width * 0.5 * Math.max(0.015, wFactor);
-      const cup = hw * 0.24;
-      const ruff = ruffle * Math.sin(t * Math.PI * 5.0 + phase) * width * 0.13;
+      // Smooth botanical leaf/petal contour: wide rounded shoulder + gently tapered tip
+      const baseEnv = ovate
+        ? Math.pow(Math.sin(Math.pow(t, 0.58) * Math.PI), 0.72)
+        : Math.sin(Math.pow(t, 0.68) * Math.PI);
+      // Subtle serrated/organic margin undulation along mature hibiscus leaves
+      const serrate =
+        ovate && t > 0.15 && t < 0.92
+          ? 1.0 + 0.055 * Math.sin(t * Math.PI * 10.0 + phase)
+          : 1.0;
+      const hw = width * 0.5 * Math.max(0.012, baseEnv * serrate);
 
-      const col: Vec3 = [
+      // Center midrib subtly lighter/paler chlorophyll than outer lamina
+      const colEdge: Vec3 = [
         lerp(baseCol[0], tipCol[0], t),
         lerp(baseCol[1], tipCol[1], t),
         lerp(baseCol[2], tipCol[2], t),
       ];
+      const colMid: Vec3 = [
+        colEdge[0] * 1.12 + 0.004,
+        colEdge[1] * 1.16 + 0.008,
+        colEdge[2] * 1.05,
+      ];
+
       const wW = lerp(windBase, windTip, t * t);
-      const slopeY = Math.sin(pitch) - 2 * arch * t;
+      const slopeY = Math.sin(pitch) - arch * (1.44 * t + 0.84 * t * t);
       const nUp = vec3Normalize([
         -cy * slopeY,
         Math.cos(pitch) + 0.35,
         -sy * slopeY,
       ]);
 
-      pushVert(
-        [cx - rx * hw, cyPos + cup + ruff, cz - rz * hw],
-        vec3Normalize([nUp[0] - rx * 0.32, nUp[1], nUp[2] - rz * 0.32]),
-        col,
-        sss,
-        rough,
-        wW,
-        phase,
-        sheen,
-      );
-      pushVert([cx, cyPos, cz], nUp, col, sss, rough, wW, phase, sheen);
-      pushVert(
-        [cx + rx * hw, cyPos + cup - ruff, cz + rz * hw],
-        vec3Normalize([nUp[0] + rx * 0.32, nUp[1], nUp[2] + rz * 0.32]),
-        col,
-        sss,
-        rough,
-        wW,
-        phase,
-        sheen,
-      );
+      // 5 cross-section stations: [-1.0, -0.52, 0.0 (midrib V-crease), +0.52, +1.0]
+      const xs = [-1.0, -0.52, 0.0, 0.52, 1.0];
+      for (let c = 0; c < colsAcross; c++) {
+        const u = xs[c];
+        const absU = Math.abs(u);
+        // Natural V-trough at midrib curving gently over rounded shoulders toward margin
+        const cup = hw * (0.28 * absU - 0.1 * absU * absU);
+        const ruff =
+          ruffle *
+          absU *
+          absU *
+          Math.sin(t * Math.PI * 6.0 + u * 2.2 + phase) *
+          width *
+          0.11;
+        const px = cx + rx * (hw * u);
+        const py = cyPos + cup + ruff;
+        const pz = cz + rz * (hw * u);
+        const tilt = u * 0.42;
+        const nVec = vec3Normalize([
+          nUp[0] + rx * tilt,
+          nUp[1] + (1.0 - absU) * 0.14,
+          nUp[2] + rz * tilt,
+        ]);
+        const vCol = c === 2 ? colMid : colEdge;
+        pushVert([px, py, pz], nVec, vCol, sss, rough, wW, phase, sheen);
+      }
     }
 
-    for (let i = 0; i < segs; i++) {
-      const r = baseIdx + i * 3;
-      const n = r + 3;
-      indices.push(r, n, r + 1, r + 1, n, n + 1);
-      indices.push(r + 1, n + 1, r + 2, r + 2, n + 1, n + 2);
+    for (let i = 0; i < effSegs; i++) {
+      const r = baseIdx + i * colsAcross;
+      const n = r + colsAcross;
+      for (let c = 0; c < colsAcross - 1; c++) {
+        indices.push(r + c, n + c, r + c + 1, r + c + 1, n + c, n + c + 1);
+      }
     }
   };
 
-  // --- 1. Detailed 5-Petal Ruffled Hibiscus Attached Strictly to Branch Tip ---
+  // --- 1. Sculpted Overlapping 5-Petal Ruffled Silk Hibiscus Blossom ---
   const addHibiscusBloom = (
     center: Vec3,
     faceYaw: number,
@@ -255,108 +282,128 @@ export function createTropicalFlowersAndFoliage(
     phase: number,
   ) => {
     const palettes: Array<[Vec3, Vec3]> = [
-      // Rich tropical scarlet-crimson hibiscus (deep velvet ruby throat)
+      // Deep velvet ruby throat -> blazing tropical crimson-scarlet rim
       [
-        [0.14, 0.004, 0.008],
-        [0.72, 0.028, 0.038],
+        [0.09, 0.002, 0.006],
+        [0.74, 0.024, 0.036],
       ],
-      // Deep magenta-fuchsia hibiscus
+      // Deep plum-crimson throat -> lush tropical magenta-rose rim
       [
-        [0.18, 0.006, 0.036],
-        [0.68, 0.042, 0.24],
+        [0.12, 0.004, 0.028],
+        [0.72, 0.045, 0.28],
       ],
-      // Warm tropical sunset-coral-gold hibiscus
+      // Rich burgundy-coral throat -> glowing Hawaiian sunset-apricot gold rim
       [
-        [0.36, 0.02, 0.008],
-        [0.84, 0.34, 0.018],
+        [0.28, 0.012, 0.006],
+        [0.88, 0.36, 0.016],
       ],
     ];
     const [throatCol, rimCol] = palettes[variant % palettes.length];
 
     // Small green calyx cup directly underneath bloom joining branch cleanly
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 5; k++) {
       addBlade(
-        [center[0], center[1] - 0.015 * scale, center[2]],
-        faceYaw + k * 1.57,
-        0.15,
-        0.055 * scale,
-        0.028 * scale,
-        0.15,
-        [0.018, 0.062, 0.012],
-        [0.038, 0.105, 0.018],
-        0.22,
-        0.45,
+        [center[0], center[1] - 0.016 * scale, center[2]],
+        faceYaw + (k / 5) * Math.PI * 2,
+        0.16,
+        0.058 * scale,
+        0.03 * scale,
+        0.16,
+        [0.014, 0.056, 0.01],
+        [0.034, 0.098, 0.018],
+        0.25,
+        0.44,
         0.06,
         0.08,
         phase,
-        0.2,
-        2,
+        0.22,
+        4,
         0,
+        false,
       );
     }
 
+    // 5 wide, rounded, gracefully overlapping silky ruffled petals (cupped bell trumpet!)
     for (let p = 0; p < 5; p++) {
-      const a = faceYaw + (p / 5) * Math.PI * 2 + rng.range(-0.07, 0.07);
-      // Tilt blossom slightly outward in faceYaw direction so blooms present lush
-      // faces to the viewer instead of flat horizontal plates!
+      const a = faceYaw + (p / 5) * Math.PI * 2 + rng.range(-0.05, 0.05);
       const alignOut = Math.cos(a - faceYaw);
-      const petalPitch = tiltPitch + 0.28 - alignOut * 0.28;
+      const petalPitch = tiltPitch + 0.34 - alignOut * 0.28;
+      // Subtle per-petal height stagger avoids Z-fighting where rounded petals overlap!
+      const pOrigin: Vec3 = [
+        center[0],
+        center[1] + (p % 2) * 0.004 * scale,
+        center[2],
+      ];
       addBlade(
-        center,
+        pOrigin,
         a,
         petalPitch,
-        0.155 * scale,
-        0.142 * scale,
-        0.24,
+        0.168 * scale,
+        0.172 * scale,
+        0.28,
         throatCol,
         rimCol,
-        0.72,
-        0.44,
+        0.78,
+        0.38,
         0.06,
         0.13,
-        phase + p * 0.6,
-        0.25,
-        5,
-        0.95,
+        phase + p * 0.7,
+        0.32,
+        8,
+        1.05,
+        true,
       );
     }
 
-    // Protruding staminal column + golden pollen cluster
-    const stLen = 0.125 * scale;
+    // Gracefully curved staminal column topped with 10 delicate golden pollen beads!
+    const stLen = 0.132 * scale;
+    const stMid: Vec3 = [
+      center[0] + Math.cos(faceYaw) * 0.025 * scale,
+      center[1] + stLen * 0.56,
+      center[2] + Math.sin(faceYaw) * 0.025 * scale,
+    ];
     const stTip: Vec3 = [
-      center[0] + Math.cos(faceYaw) * 0.045 * scale,
+      center[0] + Math.cos(faceYaw) * 0.068 * scale,
       center[1] + stLen,
-      center[2] + Math.sin(faceYaw) * 0.045 * scale,
+      center[2] + Math.sin(faceYaw) * 0.068 * scale,
     ];
     addWoodyTube(
-      [center, stTip],
-      0.008 * scale,
-      0.005 * scale,
+      [center, stMid, stTip],
+      0.0075 * scale,
+      0.004 * scale,
       rimCol,
-      [0.86, 0.64, 0.04],
+      [0.86, 0.18, 0.14],
       0.12,
       phase,
-      4,
-      0.5,
+      5,
+      0.46,
     );
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 10; k++) {
+      const ka = faceYaw + (k / 10) * Math.PI * 2;
+      const ringT = 0.72 + (k % 3) * 0.12;
+      const ax =
+        lerp(center[0], stTip[0], ringT) + Math.cos(ka) * 0.008 * scale;
+      const ay = lerp(center[1], stTip[1], ringT);
+      const az =
+        lerp(center[2], stTip[2], ringT) + Math.sin(ka) * 0.008 * scale;
       addBlade(
-        stTip,
-        faceYaw + k * 1.57,
-        0.2,
-        0.022 * scale,
+        [ax, ay, az],
+        ka,
+        0.25,
         0.018 * scale,
-        0.1,
-        [0.88, 0.62, 0.03],
-        [0.95, 0.78, 0.08],
-        0.65,
-        0.5,
+        0.014 * scale,
         0.12,
+        [0.92, 0.68, 0.03],
+        [0.98, 0.84, 0.09],
+        0.72,
+        0.48,
+        0.11,
         0.14,
-        phase,
-        0.2,
-        1,
+        phase + k,
+        0.22,
+        4,
         0,
+        true,
       );
     }
   };
@@ -425,20 +472,21 @@ export function createTropicalFlowersAndFoliage(
       addBlade(
         [lx, lgy + rng.range(0.05, 0.22), lz],
         la + rng.range(-0.35, 0.35),
-        rng.range(0.12, 0.58),
-        rng.range(0.32, 0.52),
-        rng.range(0.18, 0.28),
+        rng.range(0.12, 0.54),
+        rng.range(0.3, 0.48),
+        rng.range(0.2, 0.3),
         0.42,
-        [0.011 * shade, 0.048 * shade, 0.01 * shade],
-        [0.03 * shade, 0.105 * shade, 0.018 * shade],
-        0.42,
-        0.38,
+        [0.01 * shade, 0.045 * shade, 0.009 * shade],
+        [0.028 * shade, 0.102 * shade, 0.016 * shade],
+        0.46,
+        0.28,
         0.02,
         0.09,
         phase + k * 0.4,
-        0.38,
-        4,
-        0.14,
+        0.52,
+        6,
+        0.12,
+        true,
       );
     }
 
@@ -505,20 +553,21 @@ export function createTropicalFlowersAndFoliage(
               node[2] + rng.range(-0.05, 0.05),
             ],
             la,
-            rng.range(-0.06, 0.68),
-            rng.range(0.26, 0.42),
-            rng.range(0.16, 0.25),
-            0.38,
-            [0.012 * shade, 0.052 * shade, 0.01 * shade],
-            [0.034 * shade, 0.118 * shade, 0.02 * shade],
-            0.48,
+            rng.range(-0.04, 0.64),
+            rng.range(0.24, 0.38),
+            rng.range(0.18, 0.27),
             0.36,
+            [0.011 * shade, 0.048 * shade, 0.009 * shade],
+            [0.032 * shade, 0.114 * shade, 0.018 * shade],
+            0.52,
+            0.26,
             0.04,
             0.13,
             phase + b + l * 0.3,
-            0.42,
-            4,
-            0.18,
+            0.58,
+            6,
+            0.14,
+            true,
           );
         }
       }
@@ -872,23 +921,251 @@ export function createTropicalFlowersAndFoliage(
     );
   };
 
+  // --- 7B. Creeping Beach Morning-Glory Vines (Ipomoea) Grounding Sand Edges ---
+  const addBeachMorningGloryVine = (
+    cx: number,
+    cz: number,
+    dirYaw: number,
+    length: number,
+  ) => {
+    const segs = 10;
+    const pts: Vec3[] = [];
+    const phase = rng.range(0, 40);
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const wiggle = Math.sin(t * Math.PI * 2.5 + phase) * 0.32;
+      const wx = cx + Math.cos(dirYaw) * t * length - Math.sin(dirYaw) * wiggle;
+      const wz = cz + Math.sin(dirYaw) * t * length + Math.cos(dirYaw) * wiggle;
+      const gy = sampleIslandHeight(wx, wz);
+      if (gy < 0.72) break;
+      pts.push([wx, gy + 0.028, wz]);
+    }
+    if (pts.length < 3) return;
+    addWoodyTube(
+      pts,
+      0.012,
+      0.006,
+      [0.04, 0.08, 0.022],
+      [0.055, 0.105, 0.028],
+      0.02,
+      phase,
+      4,
+      0.55,
+    );
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i];
+      for (const side of [-1, 1]) {
+        const la = dirYaw + side * rng.range(0.85, 1.45);
+        addBlade(
+          p,
+          la,
+          rng.range(0.08, 0.28),
+          rng.range(0.14, 0.22),
+          rng.range(0.13, 0.19),
+          0.22,
+          [0.016, 0.068, 0.016],
+          [0.038, 0.125, 0.026],
+          0.45,
+          0.24,
+          0.01,
+          0.04,
+          phase + i,
+          0.62,
+          5,
+          0.08,
+          true,
+        );
+      }
+      // Occasional delicate pink-lavender beach morning-glory bloom hugging sand
+      if (i % 4 === 2 && rng.next() < 0.6) {
+        for (let bp = 0; bp < 5; bp++) {
+          addBlade(
+            [p[0], p[1] + 0.025, p[2]],
+            (bp / 5) * Math.PI * 2 + phase,
+            0.35,
+            0.062,
+            0.052,
+            0.16,
+            [0.24, 0.03, 0.22],
+            [0.64, 0.28, 0.56],
+            0.7,
+            0.38,
+            0.02,
+            0.04,
+            phase + bp,
+            0.32,
+            4,
+            0.2,
+            true,
+          );
+        }
+      }
+    }
+  };
+
+  // --- 7C. Bleached Coral Rubble, Seashells & Coastal Litter Scatter ---
+  const addCoralDebrisCluster = (cx: number, cz: number, count: number) => {
+    for (let i = 0; i < count; i++) {
+      const px = cx + rng.range(-1.8, 1.8);
+      const pz = cz + rng.range(-1.4, 1.4);
+      const gy = sampleIslandHeight(px, pz);
+      if (gy < 0.78 || overlapsBoulder(px, pz, 0.25)) continue;
+      const isTwig = rng.next() < 0.35;
+      if (isTwig) {
+        // Curved weathered silver-bleached coastal driftwood twig (never dark straight pencil!)
+        const yaw = rng.range(0, Math.PI * 2);
+        const len = rng.range(0.24, 0.55);
+        const bend = rng.range(-0.08, 0.08);
+        const mx = px + Math.cos(yaw) * len * 0.5 - Math.sin(yaw) * bend;
+        const mz = pz + Math.sin(yaw) * len * 0.5 + Math.cos(yaw) * bend;
+        const ex = px + Math.cos(yaw) * len;
+        const ez = pz + Math.sin(yaw) * len;
+        const p0: Vec3 = [px, gy + 0.012, pz];
+        const p1: Vec3 = [mx, sampleIslandHeight(mx, mz) + 0.02, mz];
+        const p2: Vec3 = [ex, sampleIslandHeight(ex, ez) + 0.012, ez];
+        addWoodyTube(
+          [p0, p1, p2],
+          0.011,
+          0.005,
+          [0.36, 0.32, 0.27],
+          [0.28, 0.25, 0.21],
+          0,
+          0,
+          5,
+          0.92,
+        );
+      } else {
+        // Tiny bleached coral chip or warm pearly shell resting flush on sand
+        const r = rng.range(0.035, 0.085);
+        const yaw = rng.range(0, Math.PI * 2);
+        const coralTone = rng.range(0.46, 0.68);
+        addBlade(
+          [px, gy + 0.012, pz],
+          yaw,
+          0.18,
+          r * 1.6,
+          r * 1.15,
+          0.35,
+          [coralTone * 0.92, coralTone * 0.86, coralTone * 0.76],
+          [coralTone, coralTone * 0.96, coralTone * 0.88],
+          0.1,
+          0.72,
+          0,
+          0,
+          0,
+          0.12,
+          4,
+          0,
+          true,
+        );
+      }
+    }
+  };
+
+  // --- 7D. Dense Tropical Broadleaf Rainforest Canopy Tree (Clothes ALL Hillsides!) ---
+  // Multi-tier billowing broadleaf jungle crown domes + branching trunk eliminate
+  // smooth bald Windows-XP green/brown hills in overview & sunrise!
+  const addRainforestCanopyTree = (
+    cx: number,
+    cz: number,
+    crownRadius: number,
+    height: number,
+  ) => {
+    const gy = sampleIslandHeight(cx, cz);
+    if (gy < 2.0 || overlapsBoulder(cx, cz, 1.0)) return;
+    const phase = rng.range(0, 60);
+    const trunkTop: Vec3 = [
+      cx + rng.range(-0.6, 0.6),
+      gy + height * 0.56,
+      cz + rng.range(-0.6, 0.6),
+    ];
+    addWoodyTube(
+      [[cx, gy - 0.3, cz], trunkTop],
+      crownRadius * 0.12,
+      crownRadius * 0.06,
+      [0.065, 0.048, 0.034],
+      [0.08, 0.06, 0.042],
+      0.04,
+      phase,
+      5,
+      0.92,
+    );
+
+    // 4-6 overlapping rounded billowing emerald/jade foliage canopy sub-domes!
+    const lobes = 5;
+    for (let lb = 0; lb < lobes; lb++) {
+      const a = (lb / lobes) * Math.PI * 2 + rng.range(-0.35, 0.35);
+      const dist = lb === 0 ? 0 : crownRadius * rng.range(0.32, 0.62);
+      const lRad = crownRadius * (lb === 0 ? 0.72 : rng.range(0.48, 0.68));
+      const lx = trunkTop[0] + Math.cos(a) * dist;
+      const lz = trunkTop[2] + Math.sin(a) * dist;
+      const ly =
+        trunkTop[1] + height * (lb === 0 ? 0.36 : rng.range(0.1, 0.32));
+
+      // Build bumpy multi-hue jungle canopy cluster using arched broadleaf fans
+      const leafCount = 12;
+      const hueVar = rng.range(0.72, 1.24);
+      for (let lf = 0; lf < leafCount; lf++) {
+        const la = (lf / leafCount) * Math.PI * 2 + rng.range(-0.3, 0.3);
+        const elev = rng.range(-0.18, 0.72);
+        const shade = lerp(0.56, 1.16, (elev + 0.2) / 0.95) * hueVar;
+        addBlade(
+          [
+            lx + Math.cos(la) * lRad * 0.22,
+            ly + elev * lRad * 0.42,
+            lz + Math.sin(la) * lRad * 0.22,
+          ],
+          la,
+          elev,
+          lRad * rng.range(0.75, 1.15),
+          lRad * rng.range(0.55, 0.85),
+          0.42,
+          [0.012 * shade, 0.048 * shade, 0.01 * shade],
+          [0.036 * shade, 0.118 * shade, 0.02 * shade],
+          0.42,
+          0.46,
+          0.02,
+          0.08,
+          phase + lb + lf * 0.3,
+          0.35,
+          4,
+          0.16,
+          true,
+        );
+      }
+    }
+  };
+
   // =========================================================================
   // Art-Directed Grounded Placement Across Dry Upper Beach & Botanical Beds
   // =========================================================================
 
-  // 1. Hero Right Foreground Botanical Garden (clearly visible in hero, noon,
-  //    sunset, AND starred up-close in flowers preset — strictly on dry coral sand!)
-  addGroundedWoodyShrub(13.4, 8.2, 1.35, 1.05, 0, true); // Lush crimson hibiscus + plumeria bush
-  addGroundedWoodyShrub(11.0, 9.2, 1.3, 1.0, 1, true); // Deep magenta hibiscus + plumeria
-  addGroundedWoodyShrub(15.2, 9.8, 1.4, 1.12, 2, true); // Warm sunset-gold hibiscus
-  addGroundedWoodyShrub(8.2, 8.5, 1.25, 0.95, 0, true); // Visible right along lower-left hero frame!
-  addBirdOfParadiseClump(12.2, 9.4, 1.18); // Sculptural grounded bird-of-paradise centerpiece!
+  // 1. Hero Right Foreground Botanical Garden (richly grounded with creeping vines,
+  //    ferns, sea-oats, weathered driftwood & coral/shell rubble!)
+  addGroundedWoodyShrub(13.4, 8.2, 1.35, 1.05, 0, true);
+  addGroundedWoodyShrub(11.0, 9.2, 1.3, 1.0, 1, true);
+  addGroundedWoodyShrub(15.2, 9.8, 1.4, 1.12, 2, true);
+  addGroundedWoodyShrub(8.2, 8.5, 1.25, 0.95, 0, true);
+  addBirdOfParadiseClump(12.2, 9.4, 1.18);
   addBirdOfParadiseClump(14.8, 7.6, 1.08);
   addBirdOfParadiseClump(9.4, 7.6, 1.05);
   addFernOrGrass(11.5, 7.5, true, 1.18);
   addFernOrGrass(13.6, 6.8, true, 1.08);
   addFernOrGrass(9.8, 7.2, false, 1.15);
   addFernOrGrass(14.5, 10.6, true, 1.15);
+  addFernOrGrass(12.4, 10.8, false, 1.05);
+  addFernOrGrass(15.8, 10.4, false, 1.12);
+  addFernOrGrass(10.6, 8.2, true, 1.0);
+  // Creeping beach morning-glory vines knitting shrubs smoothly into the coral sand!
+  addBeachMorningGloryVine(13.2, 8.6, 1.25, 2.6);
+  addBeachMorningGloryVine(11.4, 9.4, 0.75, 2.8);
+  addBeachMorningGloryVine(14.8, 9.5, 2.25, 2.5);
+  addBeachMorningGloryVine(9.0, 8.4, 1.65, 2.4);
+  addBeachMorningGloryVine(13.8, 7.6, 0.35, 2.2);
+  // Natural coral fragments, shells & small bleached twigs around botanical beds
+  addCoralDebrisCluster(13.2, 9.8, 22);
+  addCoralDebrisCluster(10.8, 7.8, 18);
+  addCoralDebrisCluster(15.6, 11.2, 16);
   addGroundedWoodyShrub(23.2, 10.8, 1.55, 1.2, 0, true);
   addGroundedWoodyShrub(25.2, 8.8, 1.35, 1.05, 2, true);
 
@@ -898,17 +1175,20 @@ export function createTropicalFlowersAndFoliage(
   addBirdOfParadiseClump(-14.2, 6.8, 1.15);
   addGroundedWoodyShrub(-11.4, 11.2, 1.45, 1.1, 2, true);
   addGroundedWoodyShrub(-22.8, 7.2, 1.65, 1.25, 0, true);
+  addBeachMorningGloryVine(-15.0, 8.0, 0.9, 3.0);
+  addCoralDebrisCluster(-15.8, 6.4, 16);
 
   // 3. Sunrise-Side Grounded Flower Beds (clearly framing lower-right of sunrise!)
   addGroundedWoodyShrub(-1.5, 8.4, 1.3, 1.0, 0, true);
   addBirdOfParadiseClump(0.8, 7.6, 1.08);
   addGroundedWoodyShrub(3.5, 9.8, 1.45, 1.12, 1, true);
   addGroundedWoodyShrub(6.8, 10.6, 1.45, 1.12, 2, true);
+  addBeachMorningGloryVine(-1.0, 8.2, 0.6, 2.4);
 
-  // 4. Weathered Bleached Driftwood Logs on Upper Coral Sand Berm
-  addDriftwoodLog(12.2, 6.6, 0.42, 2.8, 0.14); // Star prop in flowers close-up & hero!
+  // 4. Weathered Bleached Driftwood Logs on Upper Coral Sand Berm (clear of sunset lens!)
+  addDriftwoodLog(12.6, 7.2, 0.42, 2.6, 0.13);
   addDriftwoodLog(-6.8, 5.6, -0.35, 3.2, 0.15);
-  addDriftwoodLog(20.5, 5.2, 0.85, 2.4, 0.12);
+  addDriftwoodLog(-12.2, 8.4, 0.65, 2.4, 0.12);
 
   // 5. Scattered Fallen Waxy Plumerias Resting Flush on Dry Upper Sand Only!
   for (let i = 0; i < 24; i++) {
@@ -927,27 +1207,49 @@ export function createTropicalFlowersAndFoliage(
   }
 
   // 6. Coastal Sword Ferns & Dune Grass Along Upper Vegetation Line (Strictly Dry Sand)
-  for (let i = 0; i < 110; i++) {
-    const x = rng.range(-52, 52);
+  for (let i = 0; i < 130; i++) {
+    const x = rng.range(-56, 56);
     const zBase = shorelineZ(x);
     const z = zBase + rng.range(9.0, 22.0);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 1.15 || gy > 7.5) continue;
+    if (gy < 1.15 || gy > 7.8) continue;
     if (Math.hypot(x - 18.8, z - 11.5) < 3.4) continue;
+    if (Math.hypot(x - 21.8, z - 7.8) < 3.6) continue;
     if (Math.hypot(x + 8.5, z - 7.2) < 3.4) continue;
-    addFernOrGrass(x, z, rng.next() < 0.48, rng.range(0.8, 1.35));
+    addFernOrGrass(x, z, rng.next() < 0.48, rng.range(0.82, 1.38));
   }
 
   // 7. Dense Behind-Beach Coastal Jungle Understory Clothing the Inland Hillside!
-  //    Eliminates bare bald mud/sand hills behind the palm grove across all vistas.
-  for (let i = 0; i < 155; i++) {
-    const x = rng.range(-72, 68);
-    const z = shorelineZ(x) + rng.range(12.0, 44.0);
+  for (let i = 0; i < 165; i++) {
+    const x = rng.range(-84, 78);
+    const z = shorelineZ(x) + rng.range(12.0, 48.0);
     const gy = sampleIslandHeight(x, z);
-    if (gy < 1.6 || gy > 18.0) continue;
+    if (gy < 1.6 || gy > 22.0) continue;
     if (Math.hypot(x - 18.8, z - 11.5) < 5.0) continue;
     if (Math.hypot(x - 17.8, z - 13.8) < 4.5) continue;
     addCoastalJungleScrub(x, z, rng.range(2.2, 4.4), rng.range(1.8, 3.6));
+  }
+
+  // 8. Dense Tropical Broadleaf Rainforest Canopy Forest Clothing ALL Hillsides!
+  //    Eliminates bare green hill on left of 08-overview AND bare brown ridge on right of 01-sunrise!
+  const forestZones: Array<[number, number, number, number, number]> = [
+    [-124, -20, 10, 76, 86], // Lush dense left coastal rainforest hillside (08-overview, 02, 03, 06!)
+    [-20, 22, 24, 66, 34], // Deep backshore jungle wall behind the palm grove
+    [24, 118, 4, 58, 72], // Right headland forested ridge behind sunrise palms (01-sunrise!)
+  ];
+  for (const [xMin, xMax, zOffMin, zOffMax, count] of forestZones) {
+    for (let i = 0; i < count; i++) {
+      const x = rng.range(xMin, xMax);
+      const z = shorelineZ(x) + rng.range(zOffMin, zOffMax);
+      const gy = sampleIslandHeight(x, z);
+      if (gy < 1.8 || gy > 30.0) continue;
+      // Keep overview camera & its immediate foreground corridor completely unobstructed
+      if (Math.hypot(x - 52.0, z - 44.0) < 23.0) continue;
+      if (Math.hypot(x - 38.0, z - 30.0) < 16.0) continue;
+      if (Math.hypot(x - 19.0, z - 12.0) < 9.0) continue;
+      if (Math.hypot(x + 8.5, z - 7.2) < 9.0) continue;
+      addRainforestCanopyTree(x, z, rng.range(3.2, 6.8), rng.range(5.5, 11.5));
+    }
   }
 
   // Extra flowering shrubs along the sweeping bay edge

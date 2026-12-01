@@ -200,7 +200,7 @@ export class TerrainPass {
       multisample: {count: sceneSampleCount},
     });
 
-    // Planar reflection 1x pipelines (front-face inverted by Y mirror -> cullMode: 'front')
+    // Planar reflection 1x pipelines (reflView uses right-handed lookAt with det=+1 -> cullMode: 'back'!)
     cache.addRender('terrain-refl', device, {
       label: 'terrain-refl-render-pipeline',
       layout: mainPl,
@@ -214,7 +214,7 @@ export class TerrainPass {
         entryPoint: 'fs_terrain',
         targets: [{format: 'rgba16float'}],
       },
-      primitive: {topology: 'triangle-list', cullMode: 'front'},
+      primitive: {topology: 'triangle-list', cullMode: 'back'},
       depthStencil: {
         format: 'depth32float',
         depthWriteEnabled: true,
@@ -236,7 +236,7 @@ export class TerrainPass {
         entryPoint: 'fs_boulder',
         targets: [{format: 'rgba16float'}],
       },
-      primitive: {topology: 'triangle-list', cullMode: 'front'},
+      primitive: {topology: 'triangle-list', cullMode: 'back'},
       depthStencil: {
         format: 'depth32float',
         depthWriteEnabled: true,

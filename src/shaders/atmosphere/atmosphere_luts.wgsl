@@ -28,12 +28,13 @@ const EARTH_RADIUS_KM: f32 = 6360.0;
 const ATMOS_RADIUS_KM: f32 = 6460.0;
 const CAMERA_ALT_KM: f32 = 0.15;
 
-// Rich tropical marine atmosphere with strong Ozone Chappuis band for dramatic
-// deep sapphire zenith + vibrant rose-coral-gold sunset/sunrise transitions.
-const RAYLEIGH_SCAT: vec3<f32> = vec3<f32>(5.50e-3, 13.0e-3, 34.5e-3);
-const MIE_SCAT: f32 = 2.45e-3;
-const MIE_ABS: f32 = 2.65e-3;
-const OZONE_ABS: vec3<f32> = vec3<f32>(1.25e-3, 2.75e-3, 0.085e-3);
+// Rich South Pacific marine atmosphere: crisp deep Caribbean cerulean Rayleigh zenith,
+// clean clear tropical air (low Mie dust haze at noon), and strong Ozone Chappuis band
+// for vibrant cobalt-violet / crimson-coral / fiery tangerine twilight skies.
+const RAYLEIGH_SCAT: vec3<f32> = vec3<f32>(4.45e-3, 12.2e-3, 38.5e-3);
+const MIE_SCAT: f32 = 1.65e-3;
+const MIE_ABS: f32 = 1.85e-3;
+const OZONE_ABS: vec3<f32> = vec3<f32>(1.45e-3, 3.05e-3, 0.080e-3);
 
 const RAYLEIGH_H: f32 = 8.0;
 const MIE_H: f32 = 1.25;
@@ -246,8 +247,8 @@ fn cs_sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
   var T = vec3<f32>(1.0);
   var L = vec3<f32>(0.0);
 
-  // Calibrated solar irradiance for crisp Caribbean cerulean noon & rich golden sunset
-  let solarIrradiance = vec3<f32>(16.0, 15.6, 15.4);
+  // Calibrated solar irradiance for dazzling Bora Bora cerulean noon & rich golden sunset
+  let solarIrradiance = vec3<f32>(19.5, 19.2, 19.6);
 
   for (var i = 0; i < steps; i++) {
     let t0 = f32(i) / f32(steps);
@@ -277,13 +278,13 @@ fn cs_sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
     T *= stepT;
   }
 
-  // Enrich tropical twilight horizon with authentic coral/apricot afterglow & cobalt zenith
+  // Enrich tropical twilight horizon with authentic fiery tangerine -> crimson -> twilight violet
   let golden = frame.exposureParams.y;
   if (golden > 0.01) {
-    let horizBelt = exp(-abs(rd.y) * 5.8) * smoothstep(-0.1, 0.02, rd.y);
-    let sunSide = pow(clamp(cosSun * 0.5 + 0.5, 0.0, 1.0), 2.2);
-    let coralGlow = mix(vec3<f32>(0.22, 0.14, 0.34), vec3<f32>(1.15, 0.36, 0.14), sunSide);
-    L += coralGlow * horizBelt * golden * 0.65;
+    let horizBelt = exp(-abs(rd.y) * 5.2) * smoothstep(-0.1, 0.015, rd.y);
+    let sunSide = pow(clamp(cosSun * 0.5 + 0.5, 0.0, 1.0), 2.4);
+    let coralGlow = mix(vec3<f32>(0.24, 0.10, 0.38), vec3<f32>(1.65, 0.42, 0.10), sunSide);
+    L += coralGlow * horizBelt * golden * 0.85;
   }
 
   // Deep velvety tropical night airglow + subtle moonlight scatter

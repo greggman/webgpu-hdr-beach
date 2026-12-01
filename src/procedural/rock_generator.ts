@@ -96,49 +96,46 @@ function buildFracturedBoulderGeometry(
     tris = next;
   }
 
-  // Generate 14 natural volcanic cleavage/fracture planes (creates sharp chiseled facets!)
+  // Generate 18 sharp volcanic basalt cleavage planes (crisp chiseled Seychelles/Kauai crags!)
   const rng = new SeededRng(seed * 997 + 17);
   const planes: Array<{n: [number, number, number]; d: number}> = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 18; i++) {
     const n = vec3Normalize([
       rng.range(-1, 1),
-      rng.range(-0.65, 1.0),
+      rng.range(-0.45, 1.0),
       rng.range(-1, 1),
     ]);
-    planes.push({n, d: rng.range(0.74, 0.96)});
+    planes.push({n, d: rng.range(0.7, 0.94)});
   }
 
   const ox = seed * 13.7;
   const oz = seed * 7.3;
   const displaced: Array<[number, number, number]> = rawPos.map(([x, y, z]) => {
-    // 1. Intersect with planar volcanic cleavage facets (smooth-min for weathered bevels)
-    let r = 1.12;
+    // 1. Sharp angular planar cleavage facets with tight weathered bevels (k = 0.045)
+    let r = 1.14;
     for (const pl of planes) {
       const proj = vec3Dot([x, y, z], pl.n);
-      if (proj > 0.15) {
+      if (proj > 0.14) {
         const planeR = pl.d / proj;
-        // Soft-min bevel between rock faces (crisp edges without sharp zero-radius crease)
-        const k = 0.08;
+        const k = 0.045;
         const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (planeR - r)) / k));
         r = planeR * (1 - h) + r * h - k * h * (1 - h);
       }
     }
 
-    // 2. Stepped basalt strata + ridged crag detail
-    const macro = fbm2D(x * 1.8 + ox, z * 1.8 + y * 1.4 + oz, 4);
-    const crag = ridgedFbm2D(x * 3.2 - ox, y * 3.8 + z * 2.6 + oz, 4);
-    const strataStep = Math.sin(y * 14.0 + macro * 4.5);
-    const strata =
-      Math.sign(strataStep) * Math.pow(Math.abs(strataStep), 0.65) * 0.038;
+    // 2. Angular volcanic ridges + subtle non-periodic basalt fractures
+    const macro = fbm2D(x * 1.9 + ox, z * 1.9 + y * 1.5 + oz, 4);
+    const crag = ridgedFbm2D(x * 3.6 - ox, y * 3.4 + z * 2.9 + oz, 4);
+    const micro = ridgedFbm2D(x * 7.2 + oz, z * 7.2 - y * 5.8 + ox, 3);
+    r = r * (0.82 + 0.22 * crag + 0.07 * micro + 0.08 * (macro - 0.5));
 
-    r = r * (0.86 + 0.18 * crag + 0.1 * (macro - 0.5)) + strata;
+    // 3. Smooth C-infinity flared grounding skirt (ZERO discontinuous step / ZERO folded normals!)
+    const baseT = Math.max(0, Math.min(1, (-y - 0.15) / 0.85));
+    const smoothBase = baseT * baseT * (3 - 2 * baseT);
+    const radialFlare = 1.0 + 0.12 * smoothBase;
+    const sy = y * (0.76 - 0.16 * smoothBase);
 
-    let sy = y * 0.76;
-    if (sy < -0.32) {
-      sy = -0.32 + (sy + 0.32) * 0.42;
-      r *= 1.06;
-    }
-    return [x * r, sy * r, z * r];
+    return [x * r * radialFlare, sy * r, z * r * radialFlare];
   });
 
   // Compute crisp area-weighted vertex normals
@@ -214,11 +211,35 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     footprints.push({x, z, radius: Math.max(sx, sz) * 1.15});
   };
 
-  // 1. Foreground-right fractured basalt boulders framing the botanical bed
-  addBoulder(10.2, 4.4, 1.75, 1.12, 1.4, 0.36);
-  addBoulder(12.2, 5.8, 1.05, 0.72, 0.95, 0.35);
-  addBoulder(8.6, 5.4, 0.75, 0.48, 0.68, 0.36);
-  addBoulder(26.8, 7.6, 2.4, 1.48, 1.9, 0.38);
+  // 1. Foreground-right fractured basalt boulders + coastal cobble scatter framing the botanical bed
+  addBoulder(10.2, 4.4, 1.78, 1.18, 1.42, 0.44);
+  addBoulder(12.2, 5.8, 1.08, 0.76, 0.96, 0.44);
+  addBoulder(8.6, 5.4, 0.78, 0.52, 0.7, 0.46);
+  addBoulder(26.8, 7.6, 2.45, 1.52, 1.95, 0.44);
+  // Natural basalt cobbles & embedded pebbles grounding hero boulders smoothly into coral sand
+  const cobbles: Array<[number, number, number]> = [
+    [9.4, 5.1, 0.34],
+    [11.3, 4.9, 0.28],
+    [11.6, 5.5, 0.22],
+    [12.8, 6.2, 0.32],
+    [13.1, 5.5, 0.19],
+    [8.1, 5.8, 0.24],
+    [10.9, 3.7, 0.26],
+    [14.2, 6.1, 0.25],
+    [-16.2, -4.6, 0.48],
+    [-14.5, -5.2, 0.36],
+    [-17.4, -5.4, 0.42],
+  ];
+  for (const [cx, cz, cr] of cobbles) {
+    addBoulder(
+      cx,
+      cz,
+      cr * rng.range(0.9, 1.3),
+      cr * rng.range(0.55, 0.85),
+      cr * rng.range(0.85, 1.25),
+      0.52,
+    );
+  }
 
   // 2. Dramatic left-cove rocky headland boulders jutting into turquoise shallows
   const leftOutcrop: Array<[number, number, number, number, number]> = [
@@ -254,10 +275,11 @@ export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
     const x = clusterLeft ? rng.range(-48, -11) : rng.range(16, 56);
     const zBase = shorelineZ(x);
     const z = zBase + rng.range(-9, 12);
-    // Keep camera positions and hero flower bed clear
+    // Keep camera positions, hero flower bed, and sunset lower frame edge cleanly clear
     if (Math.hypot(x - 14.2, z - 8.5) < 4.5) continue;
-    if (Math.hypot(x - 19.0, z - 11.5) < 3.5) continue;
-    if (Math.hypot(x + 8.5, z - 7.2) < 3.5) continue;
+    if (Math.hypot(x - 19.0, z - 11.5) < 4.2) continue;
+    if (Math.hypot(x - 21.0, z - 7.0) < 4.8) continue;
+    if (Math.hypot(x + 8.5, z - 7.2) < 3.8) continue;
     const s = rng.range(0.45, 2.0);
     addBoulder(
       x,

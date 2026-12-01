@@ -150,20 +150,26 @@ fn cs_bake_weather(@builtin(global_invocation_id) id: vec3<u32>) {
     tileableNoise2D(uv + warp * 0.6, 4.0) * 0.30 +
     tileableNoise2D(uv + warp * 0.3, 8.0) * 0.18;
 
-  // Substantial cohesive cloud formations (~45% sky coverage) with clear blue sky windows
-  let coverage = smoothstep(0.32, 0.72, macroBank);
-  // Taller cumulus turrets in the heart of cloud banks
-  let cloudType = smoothstep(0.28, 0.78, tileableNoise2D(uv + vec2<f32>(0.42, 0.25), 3.0) * 0.6 + macroBank * 0.4);
-  // Wispy cirrus coverage stored cleanly in .b
-  let cirrusWarp = vec2<f32>(
-    tileableNoise2D(uv * vec2<f32>(1.0, 2.5) + vec2<f32>(0.2, 0.6), 4.0),
-    tileableNoise2D(uv * vec2<f32>(1.0, 2.5) + vec2<f32>(0.7, 0.3), 4.0)
-  ) * 0.28;
+  // Substantial cohesive cloud formations (~46% sky coverage) with clear cerulean windows
+  let coverage = smoothstep(0.33, 0.70, macroBank);
+  // Taller billowing cumulus turrets in the heart of cloud banks
+  let cloudType = smoothstep(0.24, 0.76, tileableNoise2D(uv + vec2<f32>(0.42, 0.25), 3.0) * 0.58 + macroBank * 0.42);
+  // Organic domain-warped wispy mares'-tail cirrus (NOT straight diagonal parallel stripes!)
+  let cWarp1 = vec2<f32>(
+    tileableNoise2D(uv + vec2<f32>(0.21, 0.61), 3.0) - 0.5,
+    tileableNoise2D(uv + vec2<f32>(0.74, 0.32), 3.0) - 0.5
+  ) * 0.42;
+  let cWarp2 = vec2<f32>(
+    tileableNoise2D(uv + cWarp1 + vec2<f32>(0.45, 0.17), 6.0) - 0.5,
+    tileableNoise2D(uv + cWarp1 + vec2<f32>(0.12, 0.83), 6.0) - 0.5
+  ) * 0.18;
+  let cPos = uv + cWarp1 + cWarp2;
   let cirrusRaw =
-    tileableNoise2D(uv * vec2<f32>(1.0, 3.0) + cirrusWarp, 3.0) * 0.55 +
-    tileableNoise2D(uv * vec2<f32>(2.0, 6.0) + cirrusWarp * 0.7, 6.0) * 0.30 +
-    tileableNoise2D(uv * vec2<f32>(4.0, 12.0) + cirrusWarp * 0.4, 12.0) * 0.15;
-  let cirrus = smoothstep(0.46, 0.80, cirrusRaw);
+    tileableNoise2D(vec2<f32>(cPos.x * 1.0, cPos.y * 2.0), 4.0) * 0.50 +
+    tileableNoise2D(vec2<f32>(cPos.x * 2.0, cPos.y * 3.0), 8.0) * 0.32 +
+    tileableNoise2D(cPos, 16.0) * 0.18;
+  let cirrusMask = smoothstep(0.40, 0.76, tileableNoise2D(uv + cWarp1 * 0.5, 2.0));
+  let cirrus = smoothstep(0.48, 0.82, cirrusRaw) * cirrusMask;
 
   textureStore(outWeather, vec2<i32>(id.xy), vec4<f32>(coverage, cloudType, cirrus, 1.0));
 }

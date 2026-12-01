@@ -180,8 +180,8 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
   let scene = textureSampleLevel(srcTex, linearSampler, in.uv, 0.0).rgb * frame.exposureParams.x;
   let bloom = textureSampleLevel(bloomTex, linearSampler, in.uv, 0.0).rgb;
 
-  // Crisp refined optical bloom blend — never creates a milky veil over shadows or sand
-  let bloomStrength = mix(0.042, 0.068, frame.exposureParams.y);
+  // Crisp refined optical bloom wrapping softly over backlit palms & glittering HDR wave peaks
+  let bloomStrength = mix(0.052, 0.088, frame.exposureParams.y);
   var color = scene + bloom * bloomStrength;
 
   // Delicate screen-space volumetric crepuscular sun shafts during golden hour / sunrise / sunset

@@ -80,26 +80,27 @@ export function packFrameUniforms(
   // 64..79: reflViewProj
   out.set(cam.reflViewProj, 64);
 
-  // Compute 2-cascade shadow matrices centered near the beach cove
+  // Compute 2-cascade shadow matrices centered over the beach cove & distant mountains
   const safeLightDir: Vec3 = [
     tod.shadowLightDir[0],
-    Math.max(0.14, tod.shadowLightDir[1]),
+    Math.max(0.16, tod.shadowLightDir[1]),
     tod.shadowLightDir[2],
   ];
-  // Cascade 0: crisp foreground palms, flowers, rocks & beach sand
+  // Cascade 0: razor-sharp beach cove covering ALL palms, flowers, rocks & dry sand
+  // (5.6cm/texel, sampled by world-bounds even from the elevated overview camera!)
   computeCascadeMatrix(
-    [8.0, 2.0, -4.0],
+    [0.0, 2.0, 4.0],
     safeLightDir,
-    46.0,
-    240.0,
+    58.0,
+    180.0,
     shadowMapRes,
     tmpShadow0,
   );
-  // Cascade 1: broader cove, headlands & nearby ridges
+  // Cascade 1: broader bay, headlands & volcanic mountain ridges
   computeCascadeMatrix(
-    [-110.0, 40.0, -240.0],
+    [-120.0, 45.0, -240.0],
     safeLightDir,
-    480.0,
+    520.0,
     1400.0,
     shadowMapRes,
     tmpShadow1,

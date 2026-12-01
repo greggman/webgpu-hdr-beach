@@ -165,19 +165,21 @@ fn volcanoPeak(
   let angle = atan2(dz, dx);
   let r = sqrt(r2);
 
-  let warp = (fbm2D(vec2<f32>(x * 0.006 + 2.1, z * 0.006 - 1.4), 3) - 0.5) * 0.55;
-  let primaryArete = abs(sin((angle + warp) * 3.5 + cx * 0.01));
-  let secondaryRills = abs(sin((angle + warp * 1.3) * 7.0 - r * 1.8));
+  let warp = (fbm2D(vec2<f32>(x * 0.0058 + 2.1, z * 0.0058 - 1.4), 3) - 0.5) * 0.62;
+  let primaryArete = abs(sin((angle + warp) * 3.0 + cx * 0.013));
+  let secondaryRills = abs(sin((angle + warp * 1.35) * 7.5 + cx * 0.023));
+  let tertiaryFlutes = abs(sin((angle + warp * 1.7) * 16.0 - r * 0.55));
   let gullies =
     0.72 +
-    0.20 * pow(primaryArete, 0.85) * smoothstep(0.08, 0.50, r) +
-    0.09 * pow(secondaryRills, 0.9) * smoothstep(0.16, 0.65, r);
+    0.16 * pow(primaryArete, 0.85) * smoothstep(0.14, 0.52, r) +
+    0.09 * pow(secondaryRills, 0.82) * smoothstep(0.16, 0.60, r) +
+    0.05 * pow(tertiaryFlutes, 0.88) * smoothstep(0.20, 0.72, r);
 
   let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0052 + 1.7, z * 0.0052 - 2.3), 5);
-  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.016 - 4.1, z * 0.016 + 3.7), 3);
+  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.018 - 4.1, z * 0.018 + 3.7), 3);
   let sharpProfile = pow(envelope, 0.88);
 
-  return maxHeight * sharpProfile * gullies * (0.54 + 0.44 * ridgeMacro + 0.14 * ridgeDetail);
+  return maxHeight * sharpProfile * gullies * (0.56 + 0.42 * ridgeMacro + 0.14 * ridgeDetail);
 }
 
 fn evalIslandHeight(x: f32, z: f32) -> f32 {
@@ -258,13 +260,14 @@ fn sandHeight(uv: vec2<f32>) -> f32 {
   let warp = vec2<f32>(
     tileFbm2D(uv + vec2<f32>(0.21, 0.67), 4.0, 3),
     tileFbm2D(uv + vec2<f32>(0.63, 0.14), 4.0, 3)
-  ) * 0.22;
-  // Gentle multi-directional wind ripples + rich fine coral sand grain (no harsh stripes)
-  let r1 = sin((uv.y * 5.0 + warp.x * 7.0) * 6.2831853) * 0.5 + 0.5;
-  let r2 = sin((uv.x * 3.0 + uv.y * 4.0 + warp.y * 6.0) * 6.2831853) * 0.5 + 0.5;
-  let grainMed = tileFbm2D(uv, 24.0, 4);
-  let grainFine = tileFbm2D(uv, 64.0, 3);
-  return r1 * 0.28 + r2 * 0.14 + grainMed * 0.34 + grainFine * 0.24;
+  ) * 0.18;
+  // Crisp asymmetric wind-blown beach ripples + tangible fine coral/quartz sand grain!
+  let phase1 = fract(uv.y * 7.0 + warp.x * 5.0);
+  let r1 = pow(sin(phase1 * 3.14159265), 1.45) * (0.65 + 0.35 * smoothstep(0.0, 0.72, phase1));
+  let r2 = sin((uv.x * 4.0 + uv.y * 5.0 + warp.y * 5.0) * 6.2831853) * 0.5 + 0.5;
+  let grainMed = tileFbm2D(uv, 28.0, 4);
+  let grainFine = tileNoise2D(uv, 96.0) * 0.6 + tileNoise2D(uv + vec2<f32>(0.13, 0.41), 160.0) * 0.4;
+  return r1 * 0.38 + r2 * 0.12 + grainMed * 0.24 + grainFine * 0.26;
 }
 
 @compute @workgroup_size(8, 8, 1)
@@ -279,9 +282,9 @@ fn cs_bake_sand_pbr(@builtin(global_invocation_id) id: vec3<u32>) {
   let hR = sandHeight(uv + vec2<f32>(e, 0.0));
   let hD = sandHeight(uv - vec2<f32>(0.0, e));
   let hU = sandHeight(uv + vec2<f32>(0.0, e));
-  let n = normalize(vec3<f32>((hL - hR) * 2.4, (hD - hU) * 2.4, 1.0));
-  let grainTone = tileFbm2D(uv, 20.0, 4) * 0.6 + tileNoise2D(uv, 96.0) * 0.4;
-  let sparkle = pow(hash21(vec2<f32>(id.xy) * 1.37), 9.0);
+  let n = normalize(vec3<f32>((hL - hR) * 3.6, (hD - hU) * 3.6, 1.0));
+  let grainTone = tileFbm2D(uv, 24.0, 4) * 0.55 + tileNoise2D(uv, 112.0) * 0.45;
+  let sparkle = pow(hash21(vec2<f32>(id.xy) * 1.37), 7.5);
   textureStore(
     outU8A,
     vec2<i32>(id.xy),
@@ -290,7 +293,8 @@ fn cs_bake_sand_pbr(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Sharp Fractured Volcanic Basalt & Coastal Granite Rock PBR
+// 3. Sharp Fractured Volcanic Basalt & Vertical Fluted Cliff Rock PBR
+//    (ZERO horizontal contour stripes — fractured Voronoi blocks + vertical fluting!)
 // ---------------------------------------------------------------------------
 @compute @workgroup_size(8, 8, 1)
 fn cs_bake_rock_pbr(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -303,16 +307,17 @@ fn cs_bake_rock_pbr(@builtin(global_invocation_id) id: vec3<u32>) {
     tileFbm2D(uv + vec2<f32>(0.1, 0.3), 4.0, 4),
     tileFbm2D(uv + vec2<f32>(0.7, 0.2), 4.0, 4)
   ) * 0.14;
-  // Ridged fractures + sedimentary/basalt strata + sharp micro-pitting
-  let ridged0 = tileRidged2D(uv + warp, 4.0, 4);
-  let ridged1 = tileRidged2D(uv - warp * 0.5, 12.0, 4);
-  let strata = sin((uv.y * 12.0 + warp.x * 18.0) * 6.2831853) * 0.5 + 0.5;
-  let microPit = tileFbm2D(uv, 36.0, 4);
-  let fissure = smoothstep(0.08, 0.45, ridged0) * (0.72 + 0.28 * ridged1);
+  // Angular fractured basalt Voronoi blocks + vertical volcanic erosion flutes + micro-granite pitting
+  let vorBlock = tileVoronoi2D(uv + warp * 0.85, 6.0);
+  let vorCrack = smoothstep(0.02, 0.18, vorBlock.y);
+  let ridged0 = tileRidged2D(uv + warp, 5.0, 4);
+  let ridged1 = tileRidged2D(vec2<f32>(uv.x * 2.0, uv.y * 0.5) - warp * 0.4, 8.0, 4);
+  let microPit = tileFbm2D(uv, 40.0, 4);
+  let fissure = clamp(vorCrack * 0.65 + smoothstep(0.08, 0.44, ridged0) * 0.45, 0.0, 1.0);
 
-  let height = clamp(ridged0 * 0.38 + ridged1 * 0.24 + strata * 0.20 + microPit * 0.18, 0.0, 1.0);
-  let rough = clamp(0.76 + 0.18 * (1.0 - strata) + 0.12 * (1.0 - microPit), 0.55, 0.98);
-  let moss = smoothstep(0.45, 0.82, tileFbm2D(uv + vec2<f32>(0.4, 0.8), 6.0, 4));
+  let height = clamp(ridged0 * 0.34 + ridged1 * 0.28 + vorCrack * 0.20 + microPit * 0.18, 0.0, 1.0);
+  let rough = clamp(0.76 + 0.16 * (1.0 - vorCrack) + 0.12 * (1.0 - microPit), 0.58, 0.98);
+  let moss = smoothstep(0.42, 0.80, tileFbm2D(uv + vec2<f32>(0.4, 0.8), 6.0, 4));
   textureStore(outU8A, vec2<i32>(id.xy), vec4<f32>(height, fissure, rough, moss));
 }
 
@@ -349,13 +354,13 @@ fn cs_bake_foam(@builtin(global_invocation_id) id: vec3<u32>) {
 // 5. Refined Weathered Coconut Palm Bark (smooth ring scars, zero sawtooth)
 // ---------------------------------------------------------------------------
 fn barkHeight(uv: vec2<f32>) -> f32 {
-  let warp = tileFbm2D(uv, 4.0, 3) * 0.045;
-  // Soft weathered horizontal coconut leaf-scar rings
-  let ringPhase = fract(uv.y * 12.0 + warp * 2.5);
-  let ringScar = smoothstep(0.0, 0.25, ringPhase) * smoothstep(1.0, 0.35, ringPhase);
-  let fibers = tileFbm2D(vec2<f32>(uv.x * 2.5, uv.y * 0.4), 14.0, 4);
-  let fine = tileFbm2D(uv, 32.0, 3);
-  return clamp(ringScar * 0.42 + fibers * 0.38 + fine * 0.20, 0.0, 1.0);
+  let warp = tileFbm2D(uv, 4.0, 3) * 0.065;
+  // Subtle organic weathered silvery-brown coconut leaf-scars (ZERO stark zebra stripes!)
+  let ringPhase = fract(uv.y * 14.0 + warp * 3.8);
+  let ringScar = smoothstep(0.0, 0.32, ringPhase) * smoothstep(1.0, 0.40, ringPhase);
+  let fibers = tileFbm2D(vec2<f32>(uv.x * 3.0, uv.y * 0.35), 16.0, 4);
+  let fine = tileFbm2D(uv, 36.0, 3);
+  return clamp(ringScar * 0.24 + fibers * 0.50 + fine * 0.26, 0.0, 1.0);
 }
 
 @compute @workgroup_size(8, 8, 1)

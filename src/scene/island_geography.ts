@@ -115,26 +115,31 @@ function volcanoPeak(
   const angle = Math.atan2(dz, dx);
   const r = Math.sqrt(r2);
 
-  // Domain-warped radial hydraulic erosion gullies & noble volcanic arêtes (Bora Bora / Moorea)
-  const warp = (fbm2D(x * 0.006 + 2.1, z * 0.006 - 1.4, 3) - 0.5) * 0.55;
-  const primaryArete = Math.abs(Math.sin((angle + warp) * 3.5 + cx * 0.01));
+  // Natural Bora Bora / Moorea volcanic pinnacle + radial hydraulic erosion flutes
+  // (asymmetric central citadel + deep vertical ravines, avoiding uniform shark-tooth spacing)
+  const warp = (fbm2D(x * 0.0058 + 2.1, z * 0.0058 - 1.4, 3) - 0.5) * 0.62;
+  const primaryArete = Math.abs(Math.sin((angle + warp) * 3.0 + cx * 0.013));
   const secondaryRills = Math.abs(
-    Math.sin((angle + warp * 1.3) * 7.0 - r * 1.8),
+    Math.sin((angle + warp * 1.35) * 7.5 + cx * 0.023),
+  );
+  const tertiaryFlutes = Math.abs(
+    Math.sin((angle + warp * 1.7) * 16.0 - r * 0.55),
   );
   const gullies =
     0.72 +
-    0.2 * Math.pow(primaryArete, 0.85) * smoothstep(0.08, 0.5, r) +
-    0.09 * Math.pow(secondaryRills, 0.9) * smoothstep(0.16, 0.65, r);
+    0.16 * Math.pow(primaryArete, 0.85) * smoothstep(0.14, 0.52, r) +
+    0.09 * Math.pow(secondaryRills, 0.82) * smoothstep(0.16, 0.6, r) +
+    0.05 * Math.pow(tertiaryFlutes, 0.88) * smoothstep(0.2, 0.72, r);
 
   const ridgeMacro = ridgedFbm2D(x * 0.0052 + 1.7, z * 0.0052 - 2.3, 5);
-  const ridgeDetail = ridgedFbm2D(x * 0.016 - 4.1, z * 0.016 + 3.7, 3);
+  const ridgeDetail = ridgedFbm2D(x * 0.018 - 4.1, z * 0.018 + 3.7, 3);
   const sharpProfile = Math.pow(envelope, 0.88);
 
   return (
     maxHeight *
     sharpProfile *
     gullies *
-    (0.54 + 0.44 * ridgeMacro + 0.14 * ridgeDetail)
+    (0.56 + 0.42 * ridgeMacro + 0.14 * ridgeDetail)
   );
 }
 

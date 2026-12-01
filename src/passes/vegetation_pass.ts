@@ -264,7 +264,7 @@ export class VegetationPass {
       multisample: {count: sceneSampleCount},
     });
 
-    // Planar reflection 1x pipelines
+    // Planar reflection 1x pipelines (reflView uses right-handed lookAt -> cullMode: 'back'!)
     cache.addRender('palm-wood-refl', device, {
       label: 'palm-wood-refl-render-pipeline',
       layout: palmPl,
@@ -278,7 +278,7 @@ export class VegetationPass {
         entryPoint: 'fs_palm_wood',
         targets: [{format: 'rgba16float'}],
       },
-      primitive: {topology: 'triangle-list', cullMode: 'front'},
+      primitive: {topology: 'triangle-list', cullMode: 'back'},
       depthStencil: {
         format: 'depth32float',
         depthWriteEnabled: true,
@@ -459,12 +459,11 @@ export class VegetationPass {
     pass.setIndexBuffer(this.palms.frondIndexBuffer, 'uint32');
     pass.drawIndexed(this.palms.frondIndexCount);
 
-    if (cascade === 0) {
-      pass.setPipeline(cache.getRender('flowers-shadow'));
-      pass.setVertexBuffer(0, this.flowers.vertexBuffer);
-      pass.setIndexBuffer(this.flowers.indexBuffer, 'uint32');
-      pass.drawIndexed(this.flowers.indexCount);
-    }
+    // Cast crisp shadows from flowers, shrubs AND hillside rainforest canopy trees in both cascades!
+    pass.setPipeline(cache.getRender('flowers-shadow'));
+    pass.setVertexBuffer(0, this.flowers.vertexBuffer);
+    pass.setIndexBuffer(this.flowers.indexBuffer, 'uint32');
+    pass.drawIndexed(this.flowers.indexCount);
   }
 
   encodeMainInPass(

@@ -104,15 +104,21 @@ fn sampleRockTriplanar(wp: vec3<f32>, n: vec3<f32>, scale: f32) -> vec4<f32> {
   return sx * w.x + sy * w.y + sz * w.z;
 }
 
+fn applyNightPurkinje(col: vec3<f32>, night: f32) -> vec3<f32> {
+  let lum = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let scotopic = vec3<f32>(lum * 0.72, lum * 0.88, lum * 1.18);
+  return mix(col, scotopic, night * 0.80);
+}
+
 fn sampleShadow(wp: vec3<f32>, wn: vec3<f32>) -> f32 {
-  let clip = frame.shadowViewProj0 * vec4<f32>(wp + wn * 0.12, 1.0);
+  let clip = frame.shadowViewProj0 * vec4<f32>(wp + wn * 0.04, 1.0);
   let ndc = clip.xyz / clip.w;
   let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
   if (uv.x < 0.01 || uv.x > 0.99 || uv.y < 0.01 || uv.y > 0.99 || ndc.z <= 0.0 || ndc.z >= 1.0) {
     return 1.0;
   }
-  let texel = 1.6 / 2048.0;
-  let bias = frame.terrainBounds.w * 1.4;
+  let texel = 1.4 / 2048.0;
+  let bias = 0.00055;
   var s = 0.0;
   s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv, 0, ndc.z - bias);
   s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv + vec2<f32>(texel, 0.0), 0, ndc.z - bias);
@@ -140,13 +146,12 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let V = normalize(frame.cameraPosTime.xyz - wp);
   let camDist = length(frame.cameraPosTime.xyz - wp);
 
-  // Smooth multi-scale triplanar rock detail with grazing-angle safe perturbation
-  // (eliminates quad-derivative sign flips & dark speckles on foreground boulder bevels!)
-  let rMacro = sampleRockTriplanar(wp, baseN, 0.14);
-  let rMed = sampleRockTriplanar(wp, baseN, 0.40);
-  let rMicro = sampleRockTriplanar(wp, baseN, 0.95);
+  // Smooth multi-scale triplanar granite/basalt detail with safe micro-relief
+  let rMacro = sampleRockTriplanar(wp, baseN, 0.22);
+  let rMed = sampleRockTriplanar(wp, baseN, 0.68);
+  let rMicro = sampleRockTriplanar(wp, baseN, 2.2);
 
-  let bumpH = rMacro.r * 0.58 + rMed.r * 0.34 + rMicro.r * 0.08;
+  let bumpH = rMacro.r * 0.45 + rMed.r * 0.35 + rMicro.r * 0.20;
   let dHdx = dpdx(bumpH);
   let dHdy = dpdy(bumpH);
   let dPdx = dpdx(wp);
@@ -157,51 +162,51 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let ndvBase = max(0.0, dot(baseN, V));
   var surfGrad = vec3<f32>(0.0);
   if (abs(det) > 1e-4) {
-    surfGrad = clamp((r1 * dHdx + r2 * dHdy) / det, vec3<f32>(-0.85), vec3<f32>(0.85));
+    surfGrad = clamp((r1 * dHdx + r2 * dHdy) / det, vec3<f32>(-1.1), vec3<f32>(1.1));
   }
-  let grazingSafe = smoothstep(0.16, 0.55, ndvBase);
-  let bumpScale = 0.11 * grazingSafe * (1.0 - smoothstep(22.0, 90.0, camDist));
+  let grazingSafe = smoothstep(0.18, 0.55, ndvBase);
+  let bumpScale = 0.16 * grazingSafe * (1.0 - smoothstep(28.0, 110.0, camDist));
   let N = normalize(baseN - surfGrad * bumpScale);
 
-  // Authentic weathered volcanic basalt / coastal granite palette (#2b2927 -> #5a5248)
-  let darkBasalt = mix(vec3<f32>(0.045, 0.042, 0.040), vec3<f32>(0.068, 0.060, 0.054), in.tint);
-  let lightBasalt = mix(vec3<f32>(0.18, 0.165, 0.148), vec3<f32>(0.24, 0.215, 0.185), in.tint);
-  var albedo = mix(darkBasalt, lightBasalt, rMacro.r * 0.45 + rMed.r * 0.35 + rMicro.r * 0.20);
+  // Authentic weathered volcanic basalt / coastal slate-granite palette (#353330 -> #767068)
+  let darkBasalt = mix(vec3<f32>(0.036, 0.036, 0.038), vec3<f32>(0.058, 0.054, 0.050), in.tint);
+  let lightBasalt = mix(vec3<f32>(0.155, 0.150, 0.142), vec3<f32>(0.225, 0.205, 0.182), in.tint);
+  var albedo = mix(darkBasalt, lightBasalt, rMacro.r * 0.38 + rMed.r * 0.36 + rMicro.r * 0.26);
 
-  // Deepen crevices & volcanic fissures
-  let creviceAo = mix(0.35, 1.0, rMacro.g * 0.55 + rMed.g * 0.45);
+  // Deepen fracture crevices & crystalline mineral pits
+  let creviceAo = mix(0.28, 1.0, rMacro.g * 0.55 + rMed.g * 0.45);
   albedo *= creviceAo;
 
-  // Weathered coastal lichen / tropical moss on sheltered upper ledges above tide
-  let mossMask =
+  // Pale coastal sage/ochre lichen & moss flecks on upper weathered ledges above tide
+  let lichenMask =
     smoothstep(0.42, 0.85, baseN.y) *
-    smoothstep(0.95, 2.2, wp.y) *
-    smoothstep(0.45, 0.78, rMed.a);
-  albedo = mix(albedo, vec3<f32>(0.055, 0.095, 0.028), mossMask * 0.55);
+    smoothstep(0.85, 2.0, wp.y) *
+    smoothstep(0.50, 0.82, rMed.a);
+  albedo = mix(albedo, vec3<f32>(0.10, 0.125, 0.068), lichenMask * 0.48);
 
-  // Crisp glossy wet intertidal splash band near sea level (albedo x0.42, rough 0.15)
-  let wetBand = 1.0 - smoothstep(0.18, 0.95 + rMacro.r * 0.32, wp.y);
-  albedo *= mix(1.0, 0.42, wetBand);
+  // Clean glossy wet intertidal splash band near sea level (albedo x0.45, smooth rough 0.22)
+  let wetBand = 1.0 - smoothstep(0.12, 0.72 + rMacro.r * 0.25, wp.y);
+  albedo *= mix(1.0, 0.45, wetBand);
 
-  // Fine coral-sand drift nestled at rock base & upward hollows near beach level
+  // Fine coral-sand drift nestled organically at rock base & upward crevices + dark contact AO
   let terrainUv = clamp((wp.xz - frame.terrainBounds.xy) * frame.terrainBounds.z, vec2<f32>(0.001), vec2<f32>(0.999));
   let groundY = textureSampleLevel(heightfieldTex, clampSampler, terrainUv, 0.0).r;
   let heightAboveSand = max(0.0, wp.y - groundY);
-  let sandGroundMask = (1.0 - smoothstep(0.02, 0.28, heightAboveSand)) * smoothstep(0.3, 0.75, baseN.y) * (1.0 - wetBand);
-  albedo = mix(albedo, vec3<f32>(0.48, 0.43, 0.36), sandGroundMask * 0.55);
-  // Subtle contact AO darkening right where rock meets sand
-  let contactAo = mix(0.62, 1.0, smoothstep(0.0, 0.35, heightAboveSand));
+  let sandGroundMask = (1.0 - smoothstep(0.02, 0.24, heightAboveSand)) * smoothstep(0.28, 0.72, baseN.y) * (1.0 - wetBand);
+  albedo = mix(albedo, vec3<f32>(0.48, 0.43, 0.36), sandGroundMask * 0.58);
+  let contactAo = mix(0.45, 1.0, smoothstep(0.0, 0.32, heightAboveSand));
 
-  // Matte weathered dry basalt (0.78-0.94) vs silky wet intertidal rock (0.22)
-  let dryRough = clamp(0.76 + (rMed.b - 0.5) * 0.28 + mossMask * 0.12, 0.65, 0.96);
+  // Matte weathered dry basalt (0.78-0.96) vs clean wet tidal rock (0.22)
+  let dryRough = clamp(0.80 + (rMed.b - 0.5) * 0.24 + lichenMask * 0.10, 0.72, 0.96);
   let roughness = mix(dryRough, 0.22, wetBand);
   let ndv = max(0.001, dot(N, V));
-  let f0 = vec3<f32>(0.038);
+  let f0 = vec3<f32>(0.036);
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
   let sunInt = frame.sunColorInt.w;
   let moonInt = frame.moonDirInt.w;
+  let night = frame.moonColorNight.w;
   let shadow = sampleShadow(wp, baseN);
 
   var direct = vec3<f32>(0.0);
@@ -211,7 +216,7 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
       let H = normalize(V + sunDir);
       let D = ggxD(max(0.0, dot(N, H)), roughness);
       let F = fresnel(max(0.0, dot(V, H)), f0);
-      let spec = D * F * 0.22;
+      let spec = D * F * 0.20;
       direct += ((vec3<f32>(1.0) - F) * albedo / PI + spec) * frame.sunColorInt.rgb * sunInt * ndl * shadow;
     }
   }
@@ -221,22 +226,24 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
       let H = normalize(V + moonDir);
       let D = ggxD(max(0.0, dot(N, H)), roughness);
       let F = fresnel(max(0.0, dot(V, H)), f0);
-      direct += ((vec3<f32>(1.0) - F) * albedo / PI + D * F * 0.18) * frame.moonColorNight.rgb * moonInt * ndl * shadow;
+      direct += ((vec3<f32>(1.0) - F) * albedo / PI + D * F * 0.16) * frame.moonColorNight.rgb * moonInt * ndl * shadow;
     }
   }
 
-  let skyUp = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb;
-  let skyH = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb;
+  let skyUp = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, vec3<f32>(2.4));
+  let skyH = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb, vec3<f32>(2.4));
   let skyIrrad = mix(skyH, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let sandBounce = vec3<f32>(0.34, 0.30, 0.24) * (sunInt * 0.05 + 0.008) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
-  let diffIbl = albedo * (skyIrrad * 0.34 + sandBounce) * creviceAo * contactAo;
+  let sandBounce = vec3<f32>(0.26, 0.23, 0.18) * (sunInt * 0.032 + 0.005) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0);
+  let diffIbl = albedo * (skyIrrad * 0.22 + sandBounce) * creviceAo * contactAo;
 
   let R = reflect(-V, N);
-  let reflDir = normalize(vec3<f32>(R.x, max(0.02, R.y), R.z));
-  let envSpec = textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb;
-  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.2) * mix(0.25, 1.05, wetBand);
+  let reflDir = normalize(vec3<f32>(R.x, max(0.04, R.y), R.z));
+  let envSpec = min(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(reflDir), 0.0).rgb, vec3<f32>(3.0));
+  // Smooth grazing attenuation prevents artificial bright metallic edge bleed on lower rock silhouettes!
+  let specIbl = envSpec * fresnel(ndv, f0) * pow(1.0 - roughness, 2.4) * mix(0.14, 0.72, wetBand) * contactAo * grazingSafe;
 
   var color = direct + diffIbl + specIbl;
+  color = applyNightPurkinje(color, night);
 
   // Atmospheric aerial perspective
   let viewDir = normalize(wp - frame.cameraPosTime.xyz);

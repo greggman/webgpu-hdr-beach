@@ -61,42 +61,44 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
     smoothstep(-0.07, 0.035, sunDir[1]) *
     (1 - smoothstep(0.11, 0.38, sunDir[1]));
 
-  // Rich warm golden-coral low-angle sunlight transitioning to crisp tropical noon
-  const airMass = smoothstep(-0.015, 0.36, sunDir[1]);
+  // Rich warm golden-coral low-angle sunlight transitioning to crisp dazzling tropical noon
+  const airMass = smoothstep(-0.015, 0.34, sunDir[1]);
   const sunColor: Vec3 = [
     1.0,
-    lerp(0.32, 0.96, Math.pow(airMass, 0.68)),
-    lerp(0.08, 0.9, Math.pow(airMass, 1.15)),
+    lerp(0.28, 0.97, Math.pow(airMass, 0.65)),
+    lerp(0.06, 0.92, Math.pow(airMass, 1.12)),
   ];
 
-  // Calibrated direct illuminance
+  // Strong physical direct solar illuminance gives crisp 6:1 sunlit-to-cool-shadow
+  // tropical contrast and genuine >2.0..25+ HDR ocean glints even at morning & noon!
   const sunIntensity =
-    dayFactor * lerp(3.8, 7.6, smoothstep(0.015, 0.45, sunDir[1]));
+    dayFactor * lerp(5.4, 12.2, smoothstep(0.015, 0.42, sunDir[1]));
 
   // Cool silvery moonlight
   const moonUp = smoothstep(-0.02, 0.12, moonDir[1]);
-  const moonColor: Vec3 = [0.62, 0.76, 1.0];
-  const moonIntensity = nightFactor * moonUp * 0.42;
+  const moonColor: Vec3 = [0.64, 0.78, 1.0];
+  const moonIntensity = nightFactor * moonUp * 0.46;
 
   const useMoonShadow = sunDir[1] < 0.02 && moonDir[1] > 0.04;
   const shadowLightDir = useMoonShadow ? moonDir : sunDir;
 
   // Calibrated EV exposure curve:
-  // Noon ~0.46 keeps white sand crisp (~0.32-0.76 linear) and midday sky deep cerulean;
-  // Golden hour & sunset lift cleanly to ~0.72 for saturated coral-gold & twilight drama;
-  // Night sits at ~1.92 for deep sapphire starry skies and crisp moonlit contrast.
-  let exposure = 0.46;
+  // Noon/Morning ~0.48 keeps sunlit coral sand luminous (~0.62-0.88) while unlocking
+  // genuine >1.5-20+ HDR headroom in cumulus crests, surf highlights & ocean glints;
+  // Golden hour & sunset sit at ~0.62 for fiery tangerine-coral drama & rich dark silhouettes;
+  // Night stays at ~1.92 for deep sapphire starry skies and crisp moonlit ocean glitter.
+  let exposure = 0.48;
   if (sunDir[1] > 0.3) {
-    exposure = 0.46;
+    exposure = 0.48;
   } else if (sunDir[1] > 0.03) {
     const t = smoothstep(0.03, 0.3, sunDir[1]);
-    exposure = lerp(0.72, 0.46, t);
+    exposure = lerp(0.62, 0.48, t);
   } else if (sunDir[1] > -0.1) {
     const t = smoothstep(-0.1, 0.03, sunDir[1]);
-    exposure = lerp(1.38, 0.72, t);
+    exposure = lerp(1.32, 0.62, t);
   } else {
     const t = smoothstep(-0.26, -0.1, sunDir[1]);
-    exposure = lerp(1.92, 1.38, t);
+    exposure = lerp(1.92, 1.32, t);
   }
 
   const starAngle = (hours / 24) * Math.PI * 2 * 0.5;
