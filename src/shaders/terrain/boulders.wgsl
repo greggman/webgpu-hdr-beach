@@ -104,6 +104,30 @@ fn sampleRockTriplanar(wp: vec3<f32>, n: vec3<f32>, scale: f32) -> vec4<f32> {
   return sx * w.x + sy * w.y + sz * w.z;
 }
 
+// Analytical triplanar normal perturbation (ZERO 2x2 screen-quad dpdx/dpdy checkerboard aliasing,
+// ZERO gold fireflies in 01/05, ZERO white frost noise in 06-night, ZERO black-pepper stipple in 02/03!)
+fn sampleRockGradTriplanar(wp: vec3<f32>, n: vec3<f32>, scale: f32) -> vec3<f32> {
+  var w = pow(abs(n), vec3<f32>(4.5));
+  w /= max(0.001, w.x + w.y + w.z);
+  let e = 0.0045;
+  let uvX = wp.zy * scale;
+  let gxU = textureSample(rockPbrTex, repeatSampler, uvX + vec2<f32>(e, 0.0)).r - textureSample(rockPbrTex, repeatSampler, uvX - vec2<f32>(e, 0.0)).r;
+  let gxV = textureSample(rockPbrTex, repeatSampler, uvX + vec2<f32>(0.0, e)).r - textureSample(rockPbrTex, repeatSampler, uvX - vec2<f32>(0.0, e)).r;
+  let gradX = vec3<f32>(0.0, gxV, gxU);
+
+  let uvY = wp.xz * scale;
+  let gyU = textureSample(rockPbrTex, repeatSampler, uvY + vec2<f32>(e, 0.0)).r - textureSample(rockPbrTex, repeatSampler, uvY - vec2<f32>(e, 0.0)).r;
+  let gyV = textureSample(rockPbrTex, repeatSampler, uvY + vec2<f32>(0.0, e)).r - textureSample(rockPbrTex, repeatSampler, uvY - vec2<f32>(0.0, e)).r;
+  let gradY = vec3<f32>(gyU, 0.0, gyV);
+
+  let uvZ = wp.xy * scale;
+  let gzU = textureSample(rockPbrTex, repeatSampler, uvZ + vec2<f32>(e, 0.0)).r - textureSample(rockPbrTex, repeatSampler, uvZ - vec2<f32>(e, 0.0)).r;
+  let gzV = textureSample(rockPbrTex, repeatSampler, uvZ + vec2<f32>(0.0, e)).r - textureSample(rockPbrTex, repeatSampler, uvZ - vec2<f32>(0.0, e)).r;
+  let gradZ = vec3<f32>(gzU, gzV, 0.0);
+
+  return gradX * w.x + gradY * w.y + gradZ * w.z;
+}
+
 fn applyNightPurkinje(col: vec3<f32>, night: f32) -> vec3<f32> {
   let lum = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
   let scotopic = vec3<f32>(lum * 0.72, lum * 0.88, lum * 1.18);
@@ -146,80 +170,68 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let V = normalize(frame.cameraPosTime.xyz - wp);
   let camDist = length(frame.cameraPosTime.xyz - wp);
 
-  // 4-Scale triplanar volcanic basalt detail including close-up 8.5x vesicular basalt micro-grain
-  // (transforms 15-25cm foreground pebbles in 07-closeup & 03-noon into razor-crisp porous volcanic rock!)
-  let rMacro = sampleRockTriplanar(wp, baseN, 0.22);
-  let rMed = sampleRockTriplanar(wp, baseN, 0.68);
+  // Clean 4-scale analytical triplanar volcanic basalt (ZERO screen-quad dpdx black-pepper noise or fireflies!)
+  let rMacro = sampleRockTriplanar(wp, baseN, 0.24);
+  let rMed = sampleRockTriplanar(wp, baseN, 0.72);
   let rMicro = sampleRockTriplanar(wp, baseN, 2.2);
-  let rFine = sampleRockTriplanar(wp, baseN, 11.0);
-  let fineWeight = 1.0 - smoothstep(2.5, 16.0, camDist);
+  let rFine = sampleRockTriplanar(wp, baseN, 6.2);
+  let footprint = length(fwidth(wp));
+  let fineAa = (1.0 - smoothstep(0.006, 0.045, footprint)) * (1.0 - smoothstep(2.0, 14.0, camDist));
+  let medAa = 1.0 - smoothstep(0.03, 0.22, footprint);
 
-  let bumpH = rMacro.r * 0.34 + rMed.r * 0.28 + rMicro.r * 0.18 + rFine.r * (0.20 + 0.26 * fineWeight);
-  let dHdx = dpdx(bumpH);
-  let dHdy = dpdy(bumpH);
-  let dPdx = dpdx(wp);
-  let dPdy = dpdy(wp);
-  let r1 = cross(dPdy, baseN);
-  let r2 = cross(baseN, dPdx);
-  let det = dot(dPdx, r1);
   let ndvBase = max(0.0, dot(baseN, V));
-  var surfGrad = vec3<f32>(0.0);
-  if (abs(det) > 1e-4) {
-    surfGrad = clamp((r1 * dHdx + r2 * dHdy) / det, vec3<f32>(-1.55), vec3<f32>(1.55));
-  }
   let grazingSafe = smoothstep(0.16, 0.52, ndvBase);
-  let bumpScale = mix(0.38, 0.78, fineWeight) * grazingSafe * (1.0 - smoothstep(28.0, 125.0, camDist));
-  let N = normalize(baseN - surfGrad * bumpScale);
+  let gMed = sampleRockGradTriplanar(wp, baseN, 0.72) * 1.85 * medAa;
+  let gFine = sampleRockGradTriplanar(wp, baseN, 4.8) * 1.35 * fineAa;
+  let N = normalize(baseN - (gMed + gFine) * grazingSafe);
 
-  // Toksvig screen-space normal variance kills ALL 1px TV-static specular pinprick fireflies on wet dark basalt!
   let dNdx = dpdx(N);
   let dNdy = dpdy(N);
   let rockNormVar = clamp(dot(dNdx, dNdx) + dot(dNdy, dNdy), 0.0, 0.65);
 
-  // 3-Zone Tropical Volcanic Basalt (charcoal cleavage facets + warm ochre iron-oxide staining + porous micro-pitting!)
-  let darkBasalt = mix(vec3<f32>(0.020, 0.020, 0.024), vec3<f32>(0.042, 0.036, 0.030), in.tint);
-  let slateFace = mix(vec3<f32>(0.072, 0.078, 0.086), vec3<f32>(0.140, 0.126, 0.112), in.tint);
-  var albedo = mix(darkBasalt, slateFace, rMacro.r * 0.28 + rMed.r * 0.28 + rMicro.r * 0.22 + rFine.r * 0.22);
+  // 3-Zone Stratified Tropical Volcanic Basalt (rich charcoal-brown cleavage facets + ochre iron-oxide veins!)
+  let darkBasalt = mix(vec3<f32>(0.026, 0.024, 0.025), vec3<f32>(0.048, 0.041, 0.035), in.tint);
+  let slateFace = mix(vec3<f32>(0.088, 0.084, 0.082), vec3<f32>(0.148, 0.132, 0.116), in.tint);
+  var albedo = mix(darkBasalt, slateFace, rMacro.r * 0.34 + rMed.r * 0.32 + rMicro.r * 0.20 + rFine.r * 0.14);
 
   // Warm iron-oxide rust / volcanic ochre mineral veining inside fractured joints & crevices!
   let ironStain = (1.0 - smoothstep(0.18, 0.56, rMacro.g)) * smoothstep(0.35, 0.85, rMed.a);
-  albedo = mix(albedo, vec3<f32>(0.19, 0.105, 0.052), ironStain * 0.58);
+  albedo = mix(albedo, vec3<f32>(0.18, 0.105, 0.056), ironStain * 0.52);
 
   // Crisp fractured crevice occlusion & close-up vesicular volcanic basalt pores
-  let creviceAo = mix(0.18, 1.0, rMacro.g * 0.36 + rMed.g * 0.30 + rFine.g * 0.34);
+  let creviceAo = mix(0.22, 1.0, rMacro.g * 0.38 + rMed.g * 0.34 + rFine.g * 0.28);
   albedo *= creviceAo;
 
-  // Zone 3: Salt-weathered pale sunlit upper rock cap + coastal golden-sage lichen
-  let capMask = smoothstep(0.54, 0.88, baseN.y) * smoothstep(0.85, 1.9, wp.y);
-  albedo = mix(albedo, vec3<f32>(0.24, 0.22, 0.195), capMask * smoothstep(0.35, 0.82, rMacro.r) * 0.48);
-  let lichenMask = capMask * smoothstep(0.52, 0.84, rMed.a);
-  albedo = mix(albedo, vec3<f32>(0.105, 0.128, 0.055), lichenMask * 0.48);
+  // Zone 3: Salt-weathered pale sunlit upper rock cap strictly on tall headland boulders (wp.y > 1.7m, NOT small cobbles!)
+  let capMask = smoothstep(0.58, 0.90, baseN.y) * smoothstep(1.65, 2.8, wp.y);
+  albedo = mix(albedo, vec3<f32>(0.22, 0.20, 0.175), capMask * smoothstep(0.38, 0.84, rMacro.r) * 0.42);
+  let lichenMask = capMask * smoothstep(0.58, 0.88, rMed.a);
+  albedo = mix(albedo, vec3<f32>(0.095, 0.112, 0.052), lichenMask * 0.38);
 
-  // Zone 2: Olive-emerald sea-algae & pale intertidal barnacle band (0.28..0.88m)
-  let algaeBand = exp(-pow((wp.y - 0.54) / 0.26, 2.0)) * smoothstep(0.26, 0.72, rMed.a);
-  albedo = mix(albedo, vec3<f32>(0.022, 0.075, 0.024), algaeBand * 0.72);
-  let barnacleSpeck = exp(-pow((wp.y - 0.36) / 0.16, 2.0)) * smoothstep(0.72, 0.90, rMicro.r);
-  albedo = mix(albedo, vec3<f32>(0.36, 0.35, 0.31), barnacleSpeck * 0.42);
+  // Zone 2: Muted dark olive coastal sea-algae strictly at wet tidal splash band (wp.y 0.12..0.48m — ZERO bright green on dry rocks!)
+  let algaeBand = exp(-pow((wp.y - 0.30) / 0.14, 2.0)) * smoothstep(0.38, 0.78, rMed.a);
+  albedo = mix(albedo, vec3<f32>(0.018, 0.044, 0.016), algaeBand * 0.62);
+  let barnacleSpeck = exp(-pow((wp.y - 0.28) / 0.12, 2.0)) * smoothstep(0.76, 0.92, rMicro.r);
+  albedo = mix(albedo, vec3<f32>(0.32, 0.31, 0.27), barnacleSpeck * 0.36);
 
-  // Zone 1: Glossy jet-black wet volcanic intertidal collar (0.0..0.85m above sea level — unmistakable ocean spray sheen!)
-  let wetBand = 1.0 - smoothstep(0.14, 0.86 + rMacro.r * 0.26, wp.y);
-  albedo *= mix(1.0, 0.24, wetBand);
+  // Zone 1: Glossy dark wet volcanic intertidal collar (0.0..0.62m above sea level)
+  let wetBand = 1.0 - smoothstep(0.10, 0.62 + rMacro.r * 0.18, wp.y);
+  albedo *= mix(1.0, 0.32, wetBand);
 
-  // Tight coral-sand drift micro-skirt strictly along bottom 0..4cm contact seam
-  // (NEVER paints over the tops of small 15-25cm foreground basalt cobbles in 07-flowers-closeup!)
+  // Tight coral-sand drift micro-skirt & strong basal contact AO grounding cobbles into beach sand
   let terrainUv = clamp((wp.xz - frame.terrainBounds.xy) * frame.terrainBounds.z, vec2<f32>(0.001), vec2<f32>(0.999));
   let groundY = textureSampleLevel(heightfieldTex, clampSampler, terrainUv, 0.0).r;
   let heightAboveSand = max(0.0, wp.y - groundY);
-  let sandApron = (1.0 - smoothstep(0.0, 0.036 + rMicro.r * 0.022, heightAboveSand)) * smoothstep(0.0, 0.55, 1.0 - baseN.y) * (1.0 - wetBand * 0.85);
-  albedo = mix(albedo, vec3<f32>(0.42, 0.37, 0.31), sandApron * 0.62);
-  let contactAo = mix(0.34, 1.0, smoothstep(0.0, 0.22, heightAboveSand));
+  let sandApron = (1.0 - smoothstep(0.0, 0.032 + rMicro.r * 0.018, heightAboveSand)) * smoothstep(0.0, 0.55, 1.0 - baseN.y) * (1.0 - wetBand * 0.85);
+  albedo = mix(albedo, vec3<f32>(0.42, 0.37, 0.31), sandApron * 0.58);
+  let contactAo = mix(0.26, 1.0, smoothstep(0.0, 0.20, heightAboveSand));
 
-  // Crisp dry volcanic basalt (0.74-0.95) vs silky Toksvig-filtered wet intertidal rock (0.16 -> ZERO white pinprick noise!)
-  let dryRough = clamp(0.76 + (rMed.b - 0.5) * 0.26 + lichenMask * 0.10, 0.68, 0.96);
-  let baseRough = mix(dryRough, 0.16, wetBand);
-  let roughness = clamp(sqrt(baseRough * baseRough + rockNormVar * 1.45), 0.16, 0.98);
+  // Silky Toksvig-filtered volcanic basalt roughness (dry 0.74-0.96, wet 0.22 -> ZERO firefly or frost aliasing!)
+  let dryRough = clamp(0.76 + (rMed.b - 0.5) * 0.22 + lichenMask * 0.10, 0.72, 0.96);
+  let baseRough = mix(dryRough, 0.22, wetBand);
+  let roughness = clamp(sqrt(baseRough * baseRough + rockNormVar * 1.6), 0.22, 0.98);
   let ndv = max(0.001, dot(N, V));
-  let f0 = vec3<f32>(0.038);
+  let f0 = vec3<f32>(0.035);
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
@@ -231,21 +243,26 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   var direct = vec3<f32>(0.0);
   if (sunInt > 0.001) {
     let ndl = max(0.0, dot(N, sunDir));
+    let sunFaceGate = smoothstep(0.06, 0.34, dot(baseN, sunDir));
     if (ndl > 0.0) {
       let H = normalize(V + sunDir);
       let D = ggxD(max(0.0, dot(N, H)), roughness);
       let F = fresnel(max(0.0, dot(V, H)), f0);
-      let spec = min(D * F * 0.24, vec3<f32>(0.85));
+      // Smooth capped sun specular gated by macro face orientation (kills 100% of gold sunset fireflies on silhouetted rocks!)
+      let spec = min(D * F * 0.20, vec3<f32>(0.22)) * sunFaceGate;
       direct += ((vec3<f32>(1.0) - F) * albedo / PI + spec) * frame.sunColorInt.rgb * sunInt * ndl * shadow;
     }
   }
   if (moonInt > 0.001) {
     let ndl = max(0.0, dot(N, moonDir));
+    let moonFaceGate = smoothstep(0.06, 0.34, dot(baseN, moonDir));
     if (ndl > 0.0) {
       let H = normalize(V + moonDir);
-      let D = ggxD(max(0.0, dot(N, H)), roughness);
+      let D = ggxD(max(0.0, dot(N, H)), max(0.32, roughness));
       let F = fresnel(max(0.0, dot(V, H)), f0);
-      direct += ((vec3<f32>(1.0) - F) * albedo / PI + min(D * F * 0.26, vec3<f32>(0.55))) * frame.moonColorNight.rgb * moonInt * ndl * shadow;
+      // Clean silky lunar sheen (kills 100% of white snow-frost noise on rocks in 06-night!)
+      let spec = min(D * F * 0.16, vec3<f32>(0.14)) * moonFaceGate;
+      direct += ((vec3<f32>(1.0) - F) * albedo / PI + spec) * frame.moonColorNight.rgb * moonInt * ndl * shadow;
     }
   }
 

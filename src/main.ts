@@ -195,6 +195,7 @@ async function bootstrap(): Promise<void> {
     worldTextures,
     atmospherePass,
     oceanSim,
+    shadows,
     4,
   );
   const bloomPass = new BloomPass(device, pipelineCache, frameUniformBuffer);

@@ -226,16 +226,16 @@ export function createCoconutPalms(
     palmCurves.push(computeTrunkControlPoints(cand));
   };
 
-  // 1. Hero Left-Cove Palms (lush 30-frond canopies & bold organic S-curves — ZERO lampposts or sparse pinwheels!)
-  addPalm(-15.8, 6.2, 10.6, -0.78, 5.4, 0.56, 30);
-  addPalm(-20.6, 5.2, 16.4, -1.32, 4.4, 0.44, 32);
-  addPalm(-24.8, 3.0, 7.6, -1.02, 4.6, 0.54, 28);
-  addPalm(-28.8, 6.8, 14.4, -1.96, 4.4, 0.46, 30);
-  addPalm(-17.4, 12.6, 17.8, -1.18, 4.8, 0.48, 32);
-  addPalm(-33.0, -1.2, 11.6, -0.88, 5.0, 0.52, 29);
-  addPalm(-38.0, -7.2, 15.2, -1.38, 4.6, 0.44, 30);
-  addPalm(-12.2, 15.2, 8.8, -1.88, 4.0, 0.48, 28);
-  addPalm(-25.4, 13.0, 13.0, -1.08, 4.2, 0.44, 30);
+  // 1. Hero Left-Cove Palms (lush 30-frond canopies & organically DIVERSE leans/heights — ZERO parallel cloning!)
+  addPalm(-15.8, 6.2, 10.4, -0.52, 5.6, 0.58, 30);
+  addPalm(-20.6, 5.2, 17.2, -1.68, 4.1, 0.42, 32);
+  addPalm(-24.8, 3.0, 6.8, -0.94, 4.8, 0.56, 27);
+  addPalm(-28.8, 6.8, 14.8, -2.18, 4.2, 0.46, 30);
+  addPalm(-17.4, 12.6, 18.4, -1.16, 4.4, 0.44, 32);
+  addPalm(-33.0, -1.2, 11.2, -0.44, 5.2, 0.54, 29);
+  addPalm(-38.0, -7.2, 15.6, -1.52, 4.6, 0.48, 30);
+  addPalm(-12.2, 15.2, 8.2, -2.04, 3.6, 0.5, 28);
+  addPalm(-25.4, 13.0, 12.8, -0.74, 3.9, 0.44, 30);
 
   // 2. Hero Right-Side & Cove Framing Palms (full 30-frond fountains & graceful non-crossing sea-swept S-curves!)
   addPalm(11.4, 19.8, 14.4, -1.82, 4.4, 0.52, 32);
@@ -424,18 +424,18 @@ export function createCoconutPalms(
       }
     }
 
-    // --- B. Prominent Hanging Clusters of 12-15 Green & Golden-Brown Coconuts ---
+    // --- B. Prominent Hanging Clusters of 12-16 Green & Golden-Brown Coconuts ---
     const crownCenter = p3;
-    const coconutCount = 12 + Math.floor(spec.seed % 4);
+    const coconutCount = 12 + Math.floor(spec.seed % 5);
     for (let c = 0; c < coconutCount; c++) {
       const ca = (c / coconutCount) * Math.PI * 2 + spec.seed;
-      const dist = 0.3 + (c % 2) * 0.13;
+      const dist = 0.34 + (c % 2) * 0.15;
       const cx = crownCenter[0] + Math.cos(ca) * dist;
-      const cy = crownCenter[1] - 0.38 - (c % 3) * 0.15;
+      const cy = crownCenter[1] - 0.44 - (c % 3) * 0.17;
       const cz = crownCenter[2] + Math.sin(ca) * dist;
-      const rx = 0.18;
-      const ry = 0.23;
-      const rz = 0.18;
+      const rx = 0.215;
+      const ry = 0.27;
+      const rz = 0.215;
       const cBase = woodVerts.length / 12;
       const latSteps = 5;
       const lonSteps = 8;
@@ -480,11 +480,15 @@ export function createCoconutPalms(
     }
 
     // --- C. Lush Asymmetric 4-Tier Wind-Sculpted Coconut Crowns ---
-    // Breaks symmetrical umbrella spokes with strong trade-wind lean, 3-4 golden-ochre dried lower fronds,
-    // upright bright lime-green central spears & irregular organic frond lengths!
+    // Breaks symmetrical umbrella spokes with strong trade-wind lean, varied 0-4 golden-ochre dried lower fronds
+    // per tree (so no two palms look like cloned identical rings!), upright chartreuse young spears & per-tree crown radius!
     const goldenAngle = 2.39996323;
-    const agedCount = spec.height > 9.5 ? 4 : 3;
-    const spearCount = 3;
+    const agedCount =
+      spec.height > 9.5
+        ? Math.min(4, Math.floor(rng.range(0, 4.6)))
+        : Math.min(2, Math.floor(rng.range(0, 2.6)));
+    const spearCount = rng.int(2, 4);
+    const crownRadiusScale = rng.range(0.84, 1.2);
     const crownTiltYaw = spec.leanAngle + rng.range(-0.95, 0.95);
     const tradeWindYaw = Math.PI * 1.18;
     for (let f = 0; f < spec.frondCount; f++) {
@@ -496,14 +500,15 @@ export function createCoconutPalms(
         yaw += Math.sin(tradeWindYaw - yaw) * 0.34;
       }
       const asym = 1.0 + 0.32 * Math.cos(yaw - crownTiltYaw);
-      const frondLen = isYoungSpear
-        ? rng.range(2.8, 3.8) * lerp(0.85, 1.15, (spec.height - 6) / 12)
-        : isAgedLower
-          ? rng.range(3.4, 4.6) * lerp(0.85, 1.15, (spec.height - 6) / 12)
-          : lerp(3.6, 5.8, Math.sin(tier * Math.PI * 0.86)) *
-            lerp(0.84, 1.24, (spec.height - 6) / 12) *
-            asym *
-            rng.range(0.84, 1.18);
+      const frondLen =
+        (isYoungSpear
+          ? rng.range(2.7, 3.7) * lerp(0.85, 1.15, (spec.height - 6) / 12)
+          : isAgedLower
+            ? rng.range(3.3, 4.5) * lerp(0.85, 1.15, (spec.height - 6) / 12)
+            : lerp(3.5, 5.7, Math.sin(tier * Math.PI * 0.86)) *
+              lerp(0.84, 1.22, (spec.height - 6) / 12) *
+              asym *
+              rng.range(0.84, 1.18)) * crownRadiusScale;
       const halfWidth =
         frondLen *
         (isAgedLower

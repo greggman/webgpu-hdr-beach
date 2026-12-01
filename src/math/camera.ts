@@ -58,10 +58,10 @@ const STATIC_PRESETS: Record<
     target: [38.0, 5.4, -20.0],
     fovDeg: 48,
   },
-  // Distinct midday turquoise-lagoon vista: stepped closer to the sunlit coral cove
-  // to showcase crystal shallow caustics, lacy surf, fractured basalt & volcanic peaks
+  // Distinct midday turquoise-lagoon vista: stepped cleanly past the foreground boulder
+  // to showcase dark wet coral swash, crystal shallow caustics, lacy surf & Mount Otemanu volcanic peaks
   noon: {
-    eye: [14.8, 4.0, 9.6],
+    eye: [14.6, 4.25, 8.6],
     target: [-19.5, 3.6, -34.0],
     fovDeg: 49,
   },

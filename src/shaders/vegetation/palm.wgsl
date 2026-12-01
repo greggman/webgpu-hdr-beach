@@ -235,16 +235,18 @@ fn fs_palm_frond(
   let tn = (normSss.xy * 2.0 - 1.0) * 0.36;
   let N = normalize(baseN + vec3<f32>(tn.x, tn.y * 0.35, tn.y));
 
-  // Natural tropical coconut-palm emerald-olive + distinct sun-dried golden-ochre lower fronds & bright young heart spears!
+  // Deep glossy tropical coconut-palm emerald-olive (rich per-tree hue variety — ZERO neon lime!)
+  // + sun-dried golden-ochre lower fronds & vibrant chartreuse central heart spears!
   let isDry = smoothstep(0.84, 0.90, in.params.w);
   let isSpear = smoothstep(0.70, 0.78, in.params.w) * (1.0 - isDry);
-  let baseGreen = mix(vec3<f32>(0.54, 0.78, 0.44), vec3<f32>(0.86, 0.92, 0.48), clamp(in.params.w / 0.70, 0.0, 1.0));
-  let spearCol = vec3<f32>(1.15, 1.38, 0.42);
-  let greenTint = mix(baseGreen, spearCol, isSpear * 0.65);
-  let dryCol = vec3<f32>(0.34, 0.23, 0.085) * (0.72 + 0.52 * albedoAlpha.g * 3.0);
+  let treeHue = clamp(in.params.w / 0.70, 0.0, 1.0);
+  let baseGreen = mix(vec3<f32>(0.28, 0.58, 0.25), vec3<f32>(0.58, 0.74, 0.28), treeHue);
+  let spearCol = vec3<f32>(0.82, 1.04, 0.30);
+  let greenTint = mix(baseGreen, spearCol, isSpear * 0.62);
+  let dryCol = vec3<f32>(0.32, 0.21, 0.075) * (0.72 + 0.52 * albedoAlpha.g * 3.0);
   let albedo = mix(albedoAlpha.rgb * greenTint, dryCol, isDry);
-  let sssThickness = normSss.b * (1.0 - isDry * 0.65);
-  let roughness = mix(normSss.a, 0.82, isDry);
+  let sssThickness = normSss.b * (1.0 - isDry * 0.68);
+  let roughness = mix(clamp(normSss.a * 0.82, 0.26, 0.42), 0.84, isDry);
 
   let sunDir = normalize(frame.sunDirElev.xyz);
   let moonDir = normalize(frame.moonDirInt.xyz);
@@ -257,17 +259,19 @@ fn fs_palm_frond(
   var direct = vec3<f32>(0.0);
   if (sunInt > 0.001) {
     let rawNdl = dot(N, sunDir);
-    let wrapNdl = clamp((rawNdl + 0.18) / 1.18, 0.0, 1.0);
+    let wrapNdl = clamp((rawNdl + mix(0.16, 0.04, golden)) / mix(1.16, 1.04, golden), 0.0, 1.0);
     let H = normalize(V + sunDir);
-    let spec = pow(max(0.0, dot(N, H)), 56.0) * (1.0 - roughness) * 0.09 * max(0.0, rawNdl);
+    let spec = pow(max(0.0, dot(N, H)), 64.0) * (1.0 - roughness) * 0.14 * max(0.0, rawNdl);
 
-    // Warm golden-amber backlit olive translucency at sunrise/sunset & vibrant chartreuse backlit glow at midday!
-    let backAlign = pow(clamp(dot(V, -normalize(sunDir + N * 0.22)), 0.0, 1.0), 3.0);
-    let sssWarmTint = mix(vec3<f32>(1.45, 1.78, 0.32), vec3<f32>(2.75, 1.05, 0.16), golden);
+    // Strictly edge-weighted warm backlit SSS: backlit sunrise/sunset headland palms read as dark warm
+    // silhouettes with blazing golden-amber frond rims (ZERO washed-out lime-green distant silhouettes!)
+    let backAlign = pow(clamp(dot(V, -normalize(sunDir + N * 0.20)), 0.0, 1.0), mix(3.2, 4.6, golden));
+    let edgeThin = smoothstep(0.18, 0.92, in.uv.x) * (0.45 + 0.55 * abs(in.uv.y - 0.5) * 2.0);
+    let sssWarmTint = mix(vec3<f32>(1.35, 1.68, 0.26), vec3<f32>(2.90, 0.95, 0.14), golden);
     let sssCol = albedo * sssWarmTint;
-    let sss = sssCol * (backAlign * 1.48 + max(0.0, -rawNdl) * 0.20) * sssThickness;
+    let sss = sssCol * (backAlign * 1.42 * mix(0.65 + 0.35 * edgeThin, edgeThin, golden) + max(0.0, -rawNdl) * mix(0.16, 0.05, golden)) * sssThickness;
 
-    let effShadow = mix(0.10, 1.0, shadow);
+    let effShadow = mix(0.08, 1.0, shadow);
     direct += ((albedo / PI) * wrapNdl + vec3<f32>(spec)) * frame.sunColorInt.rgb * sunInt * effShadow;
     direct += sss * frame.sunColorInt.rgb * sunInt * shadow;
   }
@@ -280,14 +284,15 @@ fn fs_palm_frond(
   let skyUp = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(vec3<f32>(0.0, 0.85, -0.52)), 0.0).rgb, 2.2);
   let skyH = clampPeak(textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(N.x, 0.12, N.z))), 0.0).rgb, 2.2);
   let skyIrrad = mix(skyH, skyUp, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-  let goldenSil = mix(1.0, 0.50, frame.exposureParams.y);
-  let sandBounce = vec3<f32>(0.24, 0.20, 0.15) * (sunInt * 0.03 + 0.004) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * goldenSil;
-  let crownAo = mix(0.32, 1.0, smoothstep(0.0, 0.40, in.params.z));
-  var color = direct + albedo * (skyIrrad * 0.19 * goldenSil + sandBounce) * crownAo;
+  let goldenSil = mix(1.0, 0.32, golden);
+  let sandBounce = vec3<f32>(0.24, 0.20, 0.15) * (sunInt * 0.026 + 0.004) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * goldenSil;
+  let crownAo = mix(0.28, 1.0, smoothstep(0.0, 0.42, in.params.z));
+  var color = direct + albedo * (skyIrrad * 0.17 * goldenSil + sandBounce) * crownAo;
 
+  // Crisp cool blue-sky waxy cuticle specular on glossy coconut leaflets (separates crowns cleanly by day!)
   let ndv = max(0.001, dot(N, V));
-  let fres = 0.012 + 0.065 * pow(1.0 - ndv, 4.5);
-  color += clampPeak(skyUp, 1.4) * fres * (1.0 - roughness) * 0.14 * crownAo;
+  let fres = 0.018 + 0.115 * pow(1.0 - ndv, 4.0);
+  color += clampPeak(skyUp, 1.6) * fres * (1.0 - roughness) * 0.28 * crownAo * mix(1.0, 0.45, golden);
 
   // Apply realistic Purkinje scotopic desaturation at night (kills glowing neon green crowns!)
   color = applyNightPurkinje(color, night) * mix(1.0, 0.58, night);

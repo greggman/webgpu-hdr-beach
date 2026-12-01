@@ -158,34 +158,35 @@ fn volcanoMassif(
 ) -> f32 {
   let dx = (x - cx) / rx;
   let dz = (z - cz) / rz;
-  let asymX = dx + (fbm2D(vec2<f32>(x * 0.0048 + 1.1, z * 0.0048 - 2.2), 3) - 0.5) * 0.52;
-  let asymZ = dz + (fbm2D(vec2<f32>(x * 0.0048 - 3.3, z * 0.0048 + 1.9), 3) - 0.5) * 0.52;
+  let asymX = dx * 0.88 + dz * 0.22 + (fbm2D(vec2<f32>(x * 0.0038 + 1.1, z * 0.0038 - 2.2), 3) - 0.5) * 0.56;
+  let asymZ = dz * 1.12 - dx * 0.18 + (fbm2D(vec2<f32>(x * 0.0038 - 3.3, z * 0.0038 + 1.9), 3) - 0.5) * 0.52;
   let r2 = asymX * asymX + asymZ * asymZ;
   if (r2 > 7.5) {
     return 0.0;
   }
-  let envelope = exp(-r2 * 0.98) * smoothstep(7.5, 4.2, r2);
+  let envelope = exp(-r2 * 0.88) * smoothstep(7.5, 4.0, r2);
   let angle = atan2(asymZ, asymX);
   let r = sqrt(r2);
 
-  let warp = (fbm2D(vec2<f32>(x * 0.0068 + 2.1, z * 0.0068 - 1.4), 3) - 0.5) * 0.82;
-  let primaryButtress = abs(sin((angle + warp) * 3.0 + cx * 0.013));
-  let secondaryFlute = abs(sin((angle + warp * 1.35) * 7.0 + cx * 0.023));
-  let fineRill = abs(sin((angle + warp * 1.65) * 13.0 - r * 0.42));
+  let warp = (fbm2D(vec2<f32>(x * 0.0052 + 2.1, z * 0.0052 - 1.4), 3) - 0.5) * 0.78;
+  let mainSpine = abs(sin((angle + warp) * 2.0 + cx * 0.011));
+  let amphitheaterGully = abs(sin((angle + warp * 1.25) * 5.0 + cx * 0.019));
   let gullies =
-    0.54 +
-    0.29 * pow(primaryButtress, 0.62) * smoothstep(0.08, 0.44, r) +
-    0.15 * pow(secondaryFlute, 0.68) * smoothstep(0.12, 0.52, r) +
-    0.08 * pow(fineRill, 0.75) * smoothstep(0.18, 0.64, r);
+    0.58 +
+    0.26 * pow(mainSpine, 0.75) * smoothstep(0.12, 0.48, r) +
+    0.16 * pow(amphitheaterGully, 0.82) * smoothstep(0.18, 0.62, r);
 
-  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0065 + 1.7, z * 0.0065 - 2.3), 5);
-  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.017 - 4.1, z * 0.017 + 3.7), 3);
-  let rawProfile = pow(envelope, 0.72);
-  let shoulderStep = select(rawProfile, rawProfile * (0.86 + 0.38 * smoothstep(0.38, 0.62, rawProfile)), isMonolith);
-  let craggyCrown = shoulderStep / (1.0 + 0.52 * shoulderStep * shoulderStep);
-  let notchStrength = select(0.14, 0.24, isMonolith);
-  let notch = 1.0 - notchStrength * smoothstep(0.52, 0.88, rawProfile) * (0.35 + 0.65 * pow(sin(angle * 2.0 + warp * 2.2) * 0.5 + 0.5, 1.4));
-  let baseH = maxHeight * 1.16 * craggyCrown * notch * gullies * (0.42 + 0.48 * ridgeMacro + 0.18 * ridgeDetail);
+  let ridgeMacro = ridgedFbm2D(vec2<f32>(x * 0.0052 + 1.7, z * 0.0052 - 2.3), 5);
+  let ridgeDetail = ridgedFbm2D(vec2<f32>(x * 0.0145 - 4.1, z * 0.0145 + 3.7), 3);
+  let rawProfile = pow(envelope, select(0.78, 0.68, isMonolith));
+  let shoulder = select(
+    rawProfile / (1.0 + 0.85 * rawProfile * rawProfile),
+    rawProfile / (1.0 + 0.62 * rawProfile * rawProfile),
+    isMonolith
+  );
+  let escBias = 0.84 + 0.24 * smoothstep(-0.6, 0.7, asymX + warp * 0.5);
+  let scaleM = select(1.32, 1.26, isMonolith);
+  let baseH = maxHeight * scaleM * shoulder * escBias * gullies * (0.46 + 0.42 * ridgeMacro + 0.16 * ridgeDetail);
 
   return max(0.0, baseH);
 }
@@ -216,35 +217,35 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
     h += headlandTotal * rockyNoise;
   }
 
-  // Craggy cleft volcanic sea-stack islet
-  let stackDx = (x - 118.0) / 30.0;
-  let stackDz = (z + 245.0) / 24.0;
+  // Weathered coastal sea-stack islet (craggy flat-shouldered plateau, NOT a smooth cone!)
+  let stackDx = (x - 118.0) / 34.0;
+  let stackDz = (z + 245.0) / 26.0;
   let stackR2 = stackDx * stackDx + stackDz * stackDz;
   if (stackR2 < 5.5) {
-    let stackEnv = exp(-stackR2 * 1.35) * smoothstep(5.5, 2.4, stackR2);
-    let cleft = 0.72 + 0.42 * abs(sin(stackDx * 2.4 + 0.55));
-    let stackCrag = 0.55 + 0.65 * ridgedFbm2D(vec2<f32>(x * 0.055, z * 0.055), 4);
-    h += 44.0 * stackEnv * stackCrag * cleft;
+    let stackEnv = exp(-stackR2 * 1.25) * smoothstep(5.5, 2.2, stackR2);
+    let flatStep = stackEnv / (1.0 + 0.72 * stackEnv * stackEnv);
+    let stackCrag = 0.58 + 0.56 * ridgedFbm2D(vec2<f32>(x * 0.048 + 1.3, z * 0.048 - 0.8), 4);
+    h += 42.0 * flatStep * stackCrag;
   }
 
   let coveMask = smoothstep(95.0, 225.0, length(vec2<f32>(x, z)));
-  let ridgeDistZ = (z + 640.0 - sin(x * 0.0042) * 115.0) / 210.0;
-  let ridgeSpanX = max(0.0, abs(x + 165.0) - 480.0) / 260.0;
-  let ridgeEnv = exp(-(ridgeDistZ * ridgeDistZ * 1.15 + ridgeSpanX * ridgeSpanX * 1.35));
-  var calderaSpine = 0.0;
+  let ridgeDistZ = (z + 650.0 - sin(x * 0.0034 + 0.4) * 120.0) / 230.0;
+  let ridgeSpanX = max(0.0, abs(x + 140.0) - 520.0) / 280.0;
+  let ridgeEnv = exp(-(ridgeDistZ * ridgeDistZ * 1.05 + ridgeSpanX * ridgeSpanX * 1.25));
+  var calderaSaddle = 0.0;
   if (ridgeEnv > 0.002) {
-    let spineWarp = fbm2D(vec2<f32>(x * 0.0045 + 1.2, z * 0.0045 - 2.1), 3);
-    let spineCrag = ridgedFbm2D(vec2<f32>(x * 0.0068 + spineWarp * 0.4, z * 0.0068 - spineWarp * 0.3), 5);
-    let amphitheater = 0.56 + 0.44 * abs(sin(x * 0.017 + spineWarp * 2.8));
-    calderaSpine = 152.0 * ridgeEnv * (0.42 + 0.62 * spineCrag) * amphitheater;
+    let sw = fbm2D(vec2<f32>(x * 0.0038 + 1.2, z * 0.0038 - 2.1), 3);
+    let sc = ridgedFbm2D(vec2<f32>(x * 0.0052 + sw * 0.45, z * 0.0052 - sw * 0.35), 4);
+    let undul = 0.62 + 0.38 * sin(x * 0.009 + sw * 2.2);
+    calderaSaddle = 148.0 * ridgeEnv * (0.48 + 0.52 * sc) * undul;
   }
 
-  let p1 = volcanoMassif(x, z, -315.0, -575.0, 235.0, 190.0, 320.0, true);
-  let p2 = volcanoMassif(x, z, -595.0, -515.0, 230.0, 195.0, 235.0, false);
-  let p3 = volcanoMassif(x, z, -55.0, -755.0, 225.0, 180.0, 238.0, true);
-  let p4 = volcanoMassif(x, z, 375.0, -790.0, 235.0, 190.0, 195.0, false);
-  let p5 = volcanoMassif(x, z, -240.0, 225.0, 185.0, 92.0, 76.0, false);
-  let peaks = max(max(max(calderaSpine, p1), max(p2, p3)), max(p4, p5)) * coveMask;
+  let pHero = volcanoMassif(x, z, -305.0, -595.0, 265.0, 215.0, 315.0, true);
+  let pWest = volcanoMassif(x, z, -635.0, -525.0, 290.0, 225.0, 195.0, false);
+  let pEast = volcanoMassif(x, z, 25.0, -775.0, 295.0, 220.0, 218.0, false);
+  let pFarRight = volcanoMassif(x, z, 435.0, -830.0, 295.0, 215.0, 155.0, false);
+  let pRear = volcanoMassif(x, z, -240.0, 225.0, 185.0, 92.0, 74.0, false);
+  let peaks = max(max(max(calderaSaddle, pHero), max(pWest, pEast)), max(pFarRight, pRear)) * coveMask;
   h += peaks;
   return h;
 }

@@ -5,6 +5,7 @@ import oceanWgsl from '../shaders/ocean/ocean.wgsl';
 import depthResolveWgsl from '../shaders/post/depth_resolve.wgsl';
 import {AtmospherePass} from './atmosphere_pass';
 import {OceanSimPass} from './ocean_sim_pass';
+import {ShadowMapResources} from './shadow_pass';
 
 function warpOceanCoord(
   t: number,
@@ -36,6 +37,7 @@ export class WaterPass {
   private readonly worldTextures: ProceduralWorldTextures;
   private readonly atmosphere: AtmospherePass;
   private readonly oceanSim: OceanSimPass;
+  private readonly shadows: ShadowMapResources;
   private readonly oceanBgl: GPUBindGroupLayout;
   private readonly depthResolveBgl: GPUBindGroupLayout;
 
@@ -57,6 +59,7 @@ export class WaterPass {
     worldTextures: ProceduralWorldTextures,
     atmosphere: AtmospherePass,
     oceanSim: OceanSimPass,
+    shadows: ShadowMapResources,
     sceneSampleCount: number,
   ) {
     this.device = device;
@@ -64,6 +67,7 @@ export class WaterPass {
     this.worldTextures = worldTextures;
     this.atmosphere = atmosphere;
     this.oceanSim = oceanSim;
+    this.shadows = shadows;
 
     // 1. Shader modules & layouts -> kick off async pipelines immediately
     const depthResolveMod = device.createShaderModule({
@@ -152,6 +156,16 @@ export class WaterPass {
           binding: 11,
           visibility: GPUShaderStage.FRAGMENT,
           texture: {sampleType: 'float'},
+        },
+        {
+          binding: 12,
+          visibility: GPUShaderStage.FRAGMENT,
+          sampler: {type: 'comparison'},
+        },
+        {
+          binding: 13,
+          visibility: GPUShaderStage.FRAGMENT,
+          texture: {sampleType: 'depth', viewDimension: '2d-array'},
         },
       ],
     });
@@ -317,6 +331,8 @@ export class WaterPass {
         {binding: 9, resource: opaqueColorView},
         {binding: 10, resource: this.resolvedDepthView},
         {binding: 11, resource: this.planarReflColorView},
+        {binding: 12, resource: this.shadows.comparisonSampler},
+        {binding: 13, resource: this.shadows.arrayView},
       ],
     });
   }

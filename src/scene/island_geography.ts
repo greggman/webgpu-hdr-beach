@@ -72,48 +72,42 @@ export function sampleIslandHeight(x: number, z: number): number {
     h += headlandTotal * rockyNoise;
   }
 
-  // 3. Scenic craggy cleft volcanic sea-stack islet in the right-mid distance (sunrise vista!)
-  const stackDx = (x - 118) / 30;
-  const stackDz = (z + 245) / 24;
+  // 3. Scenic weathered coastal sea-stack islet in the sunrise mid-distance (broad craggy plateau + cliff shoulder)
+  const stackDx = (x - 118) / 34;
+  const stackDz = (z + 245) / 26;
   const stackR2 = stackDx * stackDx + stackDz * stackDz;
   if (stackR2 < 5.5) {
-    const stackEnv = Math.exp(-stackR2 * 1.35) * smoothstep(5.5, 2.4, stackR2);
-    // Asymmetric twin-crag basalt sea-stack cleft instead of a smooth single hump!
-    const cleft = 0.72 + 0.42 * Math.abs(Math.sin(stackDx * 2.4 + 0.55));
-    const stackCrag = 0.55 + 0.65 * ridgedFbm2D(x * 0.055, z * 0.055, 4);
-    h += 44.0 * stackEnv * stackCrag * cleft;
+    const stackEnv = Math.exp(-stackR2 * 1.25) * smoothstep(5.5, 2.2, stackR2);
+    const flatStep = stackEnv / (1.0 + 0.72 * stackEnv * stackEnv);
+    const stackCrag =
+      0.58 + 0.56 * ridgedFbm2D(x * 0.048 + 1.3, z * 0.048 - 0.8, 4);
+    h += 42.0 * flatStep * stackCrag;
   }
 
-  // 4. Iconic Mount Otemanu / Moorea / Na Pali Volcanic Caldera Massif across the bay
-  //    (Continuous serrated ridge spine + sheer stepped monolith crown + rocky coastal foothills — ZERO smooth cones!)
+  // 4. Iconic Asymmetric Moorea / Mount Otemanu / Na Pali Volcanic Massif across the bay
+  //    (1 grand asymmetric monolith + sweeping forested saddle ridges + receding outer flanks — ZERO repeating shark-teeth!)
   const coveMask = smoothstep(95, 225, Math.hypot(x, z));
-  // Broad serrated volcanic caldera wall linking the entire bay skyline organically
-  const ridgeDistZ = (z + 640 - Math.sin(x * 0.0042) * 115) / 210;
-  const ridgeSpanX = Math.max(0, Math.abs(x + 165) - 480) / 260;
+  const ridgeDistZ = (z + 650 - Math.sin(x * 0.0034 + 0.4) * 120) / 230;
+  const ridgeSpanX = Math.max(0, Math.abs(x + 140) - 520) / 280;
   const ridgeEnv = Math.exp(
-    -(ridgeDistZ * ridgeDistZ * 1.15 + ridgeSpanX * ridgeSpanX * 1.35),
+    -(ridgeDistZ * ridgeDistZ * 1.05 + ridgeSpanX * ridgeSpanX * 1.25),
   );
-  let calderaSpine = 0;
+  let calderaSaddle = 0;
   if (ridgeEnv > 0.002) {
-    const spineWarp = fbm2D(x * 0.0045 + 1.2, z * 0.0045 - 2.1, 3);
-    const spineCrag = ridgedFbm2D(
-      x * 0.0068 + spineWarp * 0.4,
-      z * 0.0068 - spineWarp * 0.3,
-      5,
-    );
-    const amphitheater =
-      0.56 + 0.44 * Math.abs(Math.sin(x * 0.017 + spineWarp * 2.8));
-    calderaSpine = 152 * ridgeEnv * (0.42 + 0.62 * spineCrag) * amphitheater;
+    const sw = fbm2D(x * 0.0038 + 1.2, z * 0.0038 - 2.1, 3);
+    const sc = ridgedFbm2D(x * 0.0052 + sw * 0.45, z * 0.0052 - sw * 0.35, 4);
+    const undul = 0.62 + 0.38 * Math.sin(x * 0.009 + sw * 2.2);
+    calderaSaddle = 148 * ridgeEnv * (0.48 + 0.52 * sc) * undul;
   }
 
-  const p1 = volcanoMassif(x, z, -315, -575, 235, 190, 320, true); // Central Mount Otemanu stepped monolith
-  const p2 = volcanoMassif(x, z, -595, -515, 230, 195, 235, false); // Western jagged Na Pali cathedral ridge
-  const p3 = volcanoMassif(x, z, -55, -755, 225, 180, 238, true); // Eastern stepped volcanic bastion
-  const p4 = volcanoMassif(x, z, 375, -790, 235, 190, 195, false); // Far-right sunrise massif
-  const p5 = volcanoMassif(x, z, -240, 225, 185, 92, 76, false); // Rear inland ridge
+  const pHero = volcanoMassif(x, z, -305, -595, 265, 215, 315, true);
+  const pWest = volcanoMassif(x, z, -635, -525, 290, 225, 195, false);
+  const pEast = volcanoMassif(x, z, 25, -775, 295, 220, 218, false);
+  const pFarRight = volcanoMassif(x, z, 435, -830, 295, 215, 155, false);
+  const pRear = volcanoMassif(x, z, -240, 225, 185, 92, 74, false);
 
-  // Smooth max-blend merges monoliths & continuous caldera ridge seamlessly with rocky foothill aprons!
-  const peaks = Math.max(calderaSpine, p1, p2, p3, p4, p5) * coveMask;
+  const peaks =
+    Math.max(calderaSaddle, pHero, pWest, pEast, pFarRight, pRear) * coveMask;
   h += peaks;
 
   return h;
@@ -131,54 +125,46 @@ function volcanoMassif(
 ): number {
   const dx = (x - cx) / rx;
   const dz = (z - cz) / rz;
-  // Strong geological domain warp breaks ALL radial cone symmetry into dramatic jagged buttresses!
   const asymX =
-    dx + (fbm2D(x * 0.0048 + 1.1, z * 0.0048 - 2.2, 3) - 0.5) * 0.52;
+    dx * 0.88 +
+    dz * 0.22 +
+    (fbm2D(x * 0.0038 + 1.1, z * 0.0038 - 2.2, 3) - 0.5) * 0.56;
   const asymZ =
-    dz + (fbm2D(x * 0.0048 - 3.3, z * 0.0048 + 1.9, 3) - 0.5) * 0.52;
+    dz * 1.12 -
+    dx * 0.18 +
+    (fbm2D(x * 0.0038 - 3.3, z * 0.0038 + 1.9, 3) - 0.5) * 0.52;
   const r2 = asymX * asymX + asymZ * asymZ;
   if (r2 > 7.5) {
     return 0;
   }
-  const envelope = Math.exp(-r2 * 0.98) * smoothstep(7.5, 4.2, r2);
+  const envelope = Math.exp(-r2 * 0.88) * smoothstep(7.5, 4.0, r2);
   const angle = Math.atan2(asymZ, asymX);
   const r = Math.sqrt(r2);
 
-  // Deeply carved radial Na Pali amphitheater gullies & sharp knife-edge volcanic buttresses!
-  const warp = (fbm2D(x * 0.0068 + 2.1, z * 0.0068 - 1.4, 3) - 0.5) * 0.82;
-  const primaryButtress = Math.abs(Math.sin((angle + warp) * 3.0 + cx * 0.013));
-  const secondaryFlute = Math.abs(
-    Math.sin((angle + warp * 1.35) * 7.0 + cx * 0.023),
+  const warp = (fbm2D(x * 0.0052 + 2.1, z * 0.0052 - 1.4, 3) - 0.5) * 0.78;
+  const mainSpine = Math.abs(Math.sin((angle + warp) * 2.0 + cx * 0.011));
+  const amphitheaterGully = Math.abs(
+    Math.sin((angle + warp * 1.25) * 5.0 + cx * 0.019),
   );
-  const fineRill = Math.abs(Math.sin((angle + warp * 1.65) * 13.0 - r * 0.42));
   const gullies =
-    0.54 +
-    0.29 * Math.pow(primaryButtress, 0.62) * smoothstep(0.08, 0.44, r) +
-    0.15 * Math.pow(secondaryFlute, 0.68) * smoothstep(0.12, 0.52, r) +
-    0.08 * Math.pow(fineRill, 0.75) * smoothstep(0.18, 0.64, r);
+    0.58 +
+    0.26 * Math.pow(mainSpine, 0.75) * smoothstep(0.12, 0.48, r) +
+    0.16 * Math.pow(amphitheaterGully, 0.82) * smoothstep(0.18, 0.62, r);
 
-  const ridgeMacro = ridgedFbm2D(x * 0.0065 + 1.7, z * 0.0065 - 2.3, 5);
-  const ridgeDetail = ridgedFbm2D(x * 0.017 - 4.1, z * 0.017 + 3.7, 3);
-  const rawProfile = Math.pow(envelope, 0.72);
-  // Broad stepped basalt shoulder profile: Mount Otemanu monoliths feature sheer upper cliff walls + notched summit table!
-  const shoulderStep = isMonolith
-    ? rawProfile * (0.86 + 0.38 * smoothstep(0.38, 0.62, rawProfile))
-    : rawProfile;
-  const craggyCrown = shoulderStep / (1.0 + 0.52 * shoulderStep * shoulderStep);
-  // Asymmetric summit cleft / stepped basalt notch (kills smooth pyramid/triangle tip!)
-  const notch =
-    1.0 -
-    (isMonolith ? 0.24 : 0.14) *
-      smoothstep(0.52, 0.88, rawProfile) *
-      (0.35 +
-        0.65 * Math.pow(Math.sin(angle * 2.0 + warp * 2.2) * 0.5 + 0.5, 1.4));
+  const ridgeMacro = ridgedFbm2D(x * 0.0052 + 1.7, z * 0.0052 - 2.3, 5);
+  const ridgeDetail = ridgedFbm2D(x * 0.0145 - 4.1, z * 0.0145 + 3.7, 3);
+  const rawProfile = Math.pow(envelope, isMonolith ? 0.68 : 0.78);
+  const shoulder = isMonolith
+    ? rawProfile / (1.0 + 0.62 * rawProfile * rawProfile)
+    : rawProfile / (1.0 + 0.85 * rawProfile * rawProfile);
+  const escBias = 0.84 + 0.24 * smoothstep(-0.6, 0.7, asymX + warp * 0.5);
   const baseH =
     maxHeight *
-    1.16 *
-    craggyCrown *
-    notch *
+    (isMonolith ? 1.26 : 1.32) *
+    shoulder *
+    escBias *
     gullies *
-    (0.42 + 0.48 * ridgeMacro + 0.18 * ridgeDetail);
+    (0.46 + 0.42 * ridgeMacro + 0.16 * ridgeDetail);
   return Math.max(0, baseH);
 }
 

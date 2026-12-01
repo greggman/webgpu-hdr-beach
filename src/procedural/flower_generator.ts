@@ -552,8 +552,8 @@ export function createTropicalFlowersAndFoliage(
         0.018 * scale,
         0.015 * scale,
         0.12,
-        [0.92, 0.66, 0.025],
-        [0.98, 0.82, 0.08],
+        [0.98, 0.78, 0.06],
+        [1.0, 0.92, 0.16],
         0.72,
         0.44,
         0.11,
@@ -777,9 +777,9 @@ export function createTropicalFlowersAndFoliage(
         const bloomPt = b % 3 === 1 ? p2 : p3;
         addHibiscusBloom(
           [bloomPt[0], bloomPt[1] + 0.025, bloomPt[2]],
-          a + rng.range(-0.4, 0.4),
-          rng.range(0.02, 0.28),
-          rng.range(0.92, 1.22),
+          a + rng.range(-0.55, 0.55),
+          rng.range(-0.18, 0.44),
+          rng.range(0.94, 1.26),
           variant,
           phase + b * 1.1,
           heroDetail,
@@ -1394,25 +1394,25 @@ export function createTropicalFlowersAndFoliage(
 
   const addCoralDebrisCluster = (cx: number, cz: number, count: number) => {
     for (let i = 0; i < count; i++) {
-      // Cluster tightly inside shrub roots & driftwood (organic coral shell/gravel talus, ZERO isolated black ovals!)
+      // Fine bleached coral-shell grit tucked strictly beneath shrub root canopies (ZERO smooth grey pebbles on open sand!)
       const ang = rng.range(0, Math.PI * 2);
-      const dist = Math.pow(rng.next(), 1.55) * 1.45;
+      const dist = Math.pow(rng.next(), 1.8) * 0.58;
       const px = cx + Math.cos(ang) * dist;
       const pz = cz + Math.sin(ang) * dist;
       const gy = sampleIslandHeight(px, pz);
       if (gy < 0.78 || overlapsBoulder(px, pz, 0.25)) continue;
-      const isDarkBasalt = rng.next() < 0.36;
-      const tone = isDarkBasalt ? rng.range(0.09, 0.18) : rng.range(0.45, 0.65);
+      const isDarkBasalt = rng.next() < 0.18;
+      const tone = isDarkBasalt ? rng.range(0.11, 0.18) : rng.range(0.54, 0.72);
       const col: Vec3 = isDarkBasalt
         ? [tone * 1.04, tone * 0.98, tone * 0.94]
-        : [tone * 1.06, tone * 0.98, tone * 0.84];
-      const r = rng.range(0.026, 0.078);
+        : [tone * 1.05, tone * 0.98, tone * 0.86];
+      const r = rng.range(0.016, 0.042);
       addCraggyCoastalCobble(
         px,
         pz,
-        r * rng.range(0.95, 1.55),
-        r * rng.range(0.42, 0.78),
-        r * rng.range(0.85, 1.4),
+        r * rng.range(0.95, 1.45),
+        r * rng.range(0.38, 0.68),
+        r * rng.range(0.85, 1.35),
         rng.range(0, Math.PI * 2),
         col,
         rng.range(0, 100),
@@ -1528,11 +1528,11 @@ export function createTropicalFlowersAndFoliage(
   addFernOrGrass(13.1, 9.6, false, 1.02);
   addFernOrGrass(14.3, 11.6, false, 1.15);
   addFernOrGrass(12.0, 11.2, false, 1.1);
-  // Natural coral shell rubble & basalt gravel nestled strictly inside shrub/driftwood roots!
-  addCoralDebrisCluster(12.8, 9.2, 22);
-  addCoralDebrisCluster(11.0, 8.0, 18);
-  addCoralDebrisCluster(14.0, 9.8, 18);
-  addCoralDebrisCluster(15.2, 10.7, 16);
+  // Fine coral-shell grit tucked strictly beneath shrub roots (open foreground sand stays pristine!)
+  addCoralDebrisCluster(12.8, 9.2, 12);
+  addCoralDebrisCluster(11.0, 8.0, 10);
+  addCoralDebrisCluster(14.0, 9.8, 10);
+  addCoralDebrisCluster(15.2, 10.7, 8);
   // Single hero sun-bleached splintered gnarled driftwood log resting cleanly on rippled sand
   // (strictly separated from ALL grass clumps & basalt cobbles -> ZERO clipping in 07-flowers-closeup!)
   addDriftwoodLog(13.45, 11.62, -0.18, 1.85, 0.062);

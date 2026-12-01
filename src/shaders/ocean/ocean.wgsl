@@ -44,6 +44,8 @@ const PATCH_DETAIL: f32 = 14.5;
 @group(0) @binding(9) var opaqueColorTex: texture_2d<f32>;
 @group(0) @binding(10) var resolvedDepthTex: texture_2d<f32>;
 @group(0) @binding(11) var planarReflTex: texture_2d<f32>;
+@group(0) @binding(12) var shadowSampler: sampler_comparison;
+@group(0) @binding(13) var shadowMapArray: texture_depth_2d_array;
 
 struct VsOut {
   @builtin(position) pos: vec4<f32>,
@@ -143,6 +145,36 @@ fn clampPeak(c: vec3<f32>, maxVal: f32) -> vec3<f32> {
 
 fn fresnelSchlickWater(cosTheta: f32) -> f32 {
   return 0.02 + 0.98 * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+}
+
+// Real-time 2-cascade CSM shadow lookup on water surface so shadowed cove water directly behind
+// dark silhouetted headland boulders NEVER ignites an impossible direct sun specular streak (01/05)!
+fn sampleOceanShadow(wp: vec3<f32>) -> f32 {
+  let clip0 = frame.shadowViewProj0 * vec4<f32>(wp + vec3<f32>(0.0, 0.08, 0.0), 1.0);
+  let ndc0 = clip0.xyz / clip0.w;
+  let uv0 = vec2<f32>(ndc0.x * 0.5 + 0.5, 0.5 - ndc0.y * 0.5);
+  let in0 = uv0.x > 0.02 && uv0.x < 0.98 && uv0.y > 0.02 && uv0.y < 0.98 && ndc0.z > 0.0 && ndc0.z < 1.0;
+
+  let clip1 = frame.shadowViewProj1 * vec4<f32>(wp + vec3<f32>(0.0, 0.25, 0.0), 1.0);
+  let ndc1 = clip1.xyz / clip1.w;
+  let uv1 = vec2<f32>(ndc1.x * 0.5 + 0.5, 0.5 - ndc1.y * 0.5);
+  let in1 = uv1.x > 0.02 && uv1.x < 0.98 && uv1.y > 0.02 && uv1.y < 0.98 && ndc1.z > 0.0 && ndc1.z < 1.0;
+
+  let t0 = 2.0 / 4096.0;
+  let s0 = (
+    textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv0, vec2<f32>(0.002), vec2<f32>(0.998)), 0, ndc0.z - 0.0008) +
+    textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv0 + vec2<f32>(t0, t0), vec2<f32>(0.002), vec2<f32>(0.998)), 0, ndc0.z - 0.0008) +
+    textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv0 - vec2<f32>(t0, t0), vec2<f32>(0.002), vec2<f32>(0.998)), 0, ndc0.z - 0.0008)
+  ) / 3.0;
+  let s1 = textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv1, vec2<f32>(0.002), vec2<f32>(0.998)), 1, ndc1.z - 0.0018);
+
+  if (in0) {
+    return s0;
+  }
+  if (in1) {
+    return s1;
+  }
+  return 1.0;
 }
 
 @fragment
@@ -336,9 +368,10 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let F = clamp(fresnelSchlickWater(ndv) * shallowReflScale, 0.020, mix(0.92, 0.34, overviewElev * (1.0 - night)));
 
   // -------------------------------------------------------------------------
-  // 4. Anti-Aliased Dual-Lobe HDR GGX Sun & Moon Specular Glitter Path
-  //    (Toksvig AA kills ALL 1px firefly static in 04-golden-hour & 06-night!)
+  // 4. Shadow-Gated Anti-Aliased Dual-Lobe HDR GGX Sun & Moon Specular Glitter
+  //    (Shadow map occlusion prevents blazing sun glints directly behind dark headlands in 01 & 05!)
   // -------------------------------------------------------------------------
+  let waterShadow = sampleOceanShadow(wp);
   var specGlitter = vec3<f32>(0.0);
   if (sunInt > 0.001 && sunDir.y > -0.02) {
     // Attenuate micro-capillary facet glint gently in shallow twilight water to kill 1px white firefly dots in 04!
@@ -359,7 +392,7 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
     let dTight = ggxD(ndh, roughTight);
     let dWide = ggxD(ndh, roughWide);
     let specF = fresnelSchlickWater(max(0.0, dot(V, H)));
-    let sunGlint = (dTight * 1.80 + dWide * 0.12) * specF * smoothstep(0.0, 0.04, ndl);
+    let sunGlint = (dTight * 1.80 + dWide * 0.12) * specF * smoothstep(0.0, 0.04, ndl) * waterShadow;
     specGlitter += frame.sunColorInt.rgb * sunInt * sunGlint * 3.0;
   }
 
@@ -457,12 +490,14 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
     textureSampleLevel(skyReflLut, clampSampler, dirToSkyUv(normalize(vec3<f32>(sunDir.x, 0.14, sunDir.z))), 0.0).rgb,
     2.8
   );
-  // Crisp snowy white aerated sea-foam by day, warm rose-gold at twilight, delicate silver at night!
-  let sunFoamScatter = frame.sunColorInt.rgb * sunInt * (0.28 + 0.44 * max(0.0, sunDir.y)) * 0.21;
-  let dayFoamLit = sunFoamScatter + skyAmbient * 0.40 * (1.0 - night * 0.90) + skyHorizFoam * 0.28 * frame.exposureParams.y;
+  // Crisp snowy white aerated sea-foam (anchored <0.95 SDR by day so 03-noon HDR heatmap stays clean on glints & clouds!)
+  let sunFoamScatter = frame.sunColorInt.rgb * sunInt * (0.24 + 0.36 * max(0.0, sunDir.y)) * 0.17 * mix(0.45, 1.0, waterShadow);
+  let dayFoamLit = sunFoamScatter + skyAmbient * 0.34 * (1.0 - night * 0.90) + skyHorizFoam * 0.26 * frame.exposureParams.y;
   let nightFoamLit = frame.moonColorNight.rgb * (moonInt * 0.30 + 0.018) * night;
-  var foamColor = vec3<f32>(0.98, 0.99, 1.0) * (dayFoamLit + nightFoamLit);
-  let reflFloor = clampPeak(reflection, 2.0) * mix(0.44, 0.74, frame.exposureParams.y) * (1.0 - night);
+  var foamColor = vec3<f32>(0.96, 0.98, 1.0) * (dayFoamLit + nightFoamLit);
+  let foamCap = mix(1.95, 3.0, frame.exposureParams.y);
+  foamColor = clampPeak(foamColor, foamCap);
+  let reflFloor = clampPeak(reflection, 1.8) * mix(0.38, 0.72, frame.exposureParams.y) * (1.0 - night);
   foamColor = max(foamColor, reflFloor);
   waterCol = mix(waterCol, foamColor, totalFoam);
 
