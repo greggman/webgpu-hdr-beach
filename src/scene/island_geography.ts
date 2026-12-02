@@ -20,12 +20,17 @@ export const TERRAIN_SIZE = 1500;
 
 /**
  * Z position of the crescent bay shoreline (sea level y = 0) for a given X.
+ * Curves gently across the foreground cove (|x| <= 60) and recedes back inland
+ * on the far flanks so sunrise (ESE) and sunset (WSW) open onto unobstructed ocean.
  */
 export function shorelineZ(x: number): number {
-  const bayCurve = -0.004 * x * x;
+  const u = x / 78;
+  const bayCurve =
+    -16.5 * (1 - Math.exp(-u * u * 1.45)) +
+    Math.max(0, Math.abs(x) - 90) * 0.48;
   const gentleWave =
     2.4 * Math.sin(x * 0.036 + 0.4) + 1.1 * Math.cos(x * 0.082 - 0.3);
-  return clamp(bayCurve + gentleWave, -110, 20);
+  return clamp(bayCurve + gentleWave, -22, 160);
 }
 
 /**
@@ -58,14 +63,13 @@ export function sampleIslandHeight(x: number, z: number): number {
     h = Math.max(-42, shallow + dropOff + sandBar);
   }
 
-  // 2. Gentle rocky headlands framing far sides of the cove (kept low enough
-  //    that sunrise & sunset shine cleanly over the water horizon)
+  // 2. Gentle rocky headlands framing far sides of the cove (set behind the
+  //    ESE sunrise and WSW sunset ocean horizon corridors)
   const leftHeadland =
-    Math.exp(-((x + 112) * (x + 112)) / 2400 - ((z + 24) * (z + 24)) / 1800) *
-    9.2;
+    Math.exp(-((x + 98) * (x + 98)) / 2400 - ((z - 4) * (z - 4)) / 1800) * 7.5;
   const rightHeadland =
-    Math.exp(-((x - 122) * (x - 122)) / 2600 - ((z + 40) * (z + 40)) / 2000) *
-    8.5;
+    Math.exp(-((x - 106) * (x - 106)) / 2600 - ((z - 2) * (z - 2)) / 2000) *
+    7.0;
   const headlandTotal = leftHeadland + rightHeadland;
   if (headlandTotal > 0.001) {
     const rockyNoise = 0.72 + 0.48 * ridgedFbm2D(x * 0.045, z * 0.045, 4);
@@ -110,9 +114,12 @@ export function sampleIslandHeight(x: number, z: number): number {
     20.0 *
     (0.64 + 0.48 * ridgedFbm2D(x * 0.02 + 3.4, z * 0.02 - 1.9, 3));
   const farSpurs = Math.max(islA, islB, islC);
-  // Staggered foreground foothill ridges (z = -300..-460) giving true layered depth in front of rear massifs
+  // Staggered foreground foothill ridges (z = -300..-460) tapered cleanly to the central volcanic island span
   const foothillZ = (z + 390 - Math.sin(x * 0.0075 + 0.9) * 65) / 105;
-  const foothillEnv = Math.exp(-(foothillZ * foothillZ * 1.15));
+  const foothillSpanX = Math.max(0, Math.abs(x + 55) - 235) / 125;
+  const foothillEnv = Math.exp(
+    -(foothillZ * foothillZ * 1.15 + foothillSpanX * foothillSpanX * 1.45),
+  );
   let foothillRange = 0;
   if (foothillEnv > 0.004) {
     const fRib = ridgedFbm2D(x * 0.011 + 4.2, z * 0.011 - 1.8, 4);
@@ -121,9 +128,9 @@ export function sampleIslandHeight(x: number, z: number): number {
   }
 
   const ridgeDistZ = (z + 655 - Math.sin(x * 0.0034 + 0.4) * 110) / 235;
-  const ridgeSpanX = Math.max(0, Math.abs(x + 135) - 540) / 280;
+  const ridgeSpanX = Math.max(0, Math.abs(x + 55) - 275) / 145;
   const ridgeEnv = Math.exp(
-    -(ridgeDistZ * ridgeDistZ * 1.05 + ridgeSpanX * ridgeSpanX * 1.25),
+    -(ridgeDistZ * ridgeDistZ * 1.05 + ridgeSpanX * ridgeSpanX * 1.35),
   );
   let calderaSaddle = 0;
   if (ridgeEnv > 0.002) {
@@ -133,11 +140,12 @@ export function sampleIslandHeight(x: number, z: number): number {
     calderaSaddle = 152 * ridgeEnv * (0.46 + 0.54 * sc) * undul;
   }
 
-  // Broad multi-shoulder fluted basalt massifs (ALL hero & right-flank massifs craggily fluted like Moorea/Bora Bora!)
-  const pHero = volcanoMassif(x, z, -305, -600, 290, 205, 264, 0.28, true);
-  const pWest = volcanoMassif(x, z, -625, -520, 315, 225, 198, -0.22, false);
-  const pEast = volcanoMassif(x, z, 30, -765, 310, 200, 242, -0.35, true);
-  const pFarRight = volcanoMassif(x, z, 415, -815, 300, 205, 184, 0.18, true);
+  // Broad multi-shoulder fluted basalt massifs framing the southern bay while leaving
+  // wide open ocean horizons for both sunrise (ESE) and sunset (WSW)!
+  const pHero = volcanoMassif(x, z, -245, -625, 255, 195, 264, 0.28, true);
+  const pWest = volcanoMassif(x, z, -385, -775, 155, 155, 180, -0.22, false);
+  const pEast = volcanoMassif(x, z, 45, -755, 300, 200, 242, -0.35, true);
+  const pFarRight = volcanoMassif(x, z, 365, -835, 260, 195, 184, 0.18, true);
   const pRear = volcanoMassif(x, z, -240, 225, 185, 92, 74, 0.05, false);
 
   const peaks =

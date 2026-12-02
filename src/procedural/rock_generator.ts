@@ -247,10 +247,10 @@ export function createCoastalBoulders(
     [-23.5, -3.2, 0.44],
     [-16.6, -6.5, 0.28],
     // Coastal basalt rock outcrops grounding the curving midground left shoreline berm (02/03/08!)
-    [-46.0, -9.5, 1.85],
-    [-56.0, -14.0, 2.2],
-    [-68.0, -21.0, 2.5],
-    [-82.0, -29.0, 2.8],
+    [-46.0, shorelineZ(-46.0) - 0.8, 1.85],
+    [-56.0, shorelineZ(-56.0) - 1.2, 2.2],
+    [-68.0, shorelineZ(-68.0) - 1.5, 2.5],
+    [-82.0, shorelineZ(-82.0) - 1.2, 2.8],
   ];
   for (const [cx, cz, cr] of cobbles) {
     addBoulder(
@@ -284,16 +284,16 @@ export function createCoastalBoulders(
     addBoulder(x, z, sx, sy, sz, sink);
   }
 
-  // 3. Far-right headland boulders (grounded layered coastal basalt shelf for 01-sunrise — ZERO boxy anvil overhang!)
+  // 3. Far-right headland boulders grounded along the curving eastern shoreline
   const rightOutcrop: Array<[number, number, number, number, number]> = [
-    [35.0, -5.5, 6.2, 2.2, 4.8],
-    [41.5, -11.5, 8.6, 2.6, 6.4],
-    [31.5, -8.5, 2.8, 1.15, 2.4],
-    [47.5, -18.5, 7.8, 3.4, 6.2],
-    [28.5, -12.5, 1.65, 0.88, 1.45],
-    [62.0, -24.0, 8.2, 5.4, 6.8],
-    [82.0, -32.0, 9.6, 6.2, 7.8],
-    [104.0, -38.0, 10.5, 6.8, 8.4],
+    [35.0, -4.5, 5.4, 2.0, 4.4],
+    [41.5, shorelineZ(41.5) - 1.5, 7.2, 2.3, 5.6],
+    [31.5, -6.5, 2.6, 1.1, 2.2],
+    [49.5, shorelineZ(49.5) - 1.8, 6.8, 2.8, 5.4],
+    [28.5, -8.5, 1.65, 0.88, 1.45],
+    [62.0, shorelineZ(62.0) - 1.2, 7.4, 3.8, 5.8],
+    [78.0, shorelineZ(78.0) - 0.5, 8.2, 4.4, 6.4],
+    [94.0, shorelineZ(94.0) + 1.5, 8.6, 4.8, 6.8],
   ];
   for (const [x, z, sx, sy, sz] of rightOutcrop) {
     addBoulder(x, z, sx, sy, sz, 0.48);

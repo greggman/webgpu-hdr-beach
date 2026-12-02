@@ -146,9 +146,10 @@ fn tileVoronoi2D(uv: vec2<f32>, period: f32) -> vec2<f32> {
 // 1. Island Heightfield (mirrors src/scene/island_geography.ts exactly)
 // ---------------------------------------------------------------------------
 fn shorelineZ(x: f32) -> f32 {
-  let bayCurve = -0.004 * x * x;
+  let u = x / 78.0;
+  let bayCurve = -16.5 * (1.0 - exp(-u * u * 1.45)) + max(0.0, abs(x) - 90.0) * 0.48;
   let gentleWave = 2.4 * sin(x * 0.036 + 0.4) + 1.1 * cos(x * 0.082 - 0.3);
-  return clamp(bayCurve + gentleWave, -110.0, 20.0);
+  return clamp(bayCurve + gentleWave, -22.0, 160.0);
 }
 
 fn volcanoMassif(
@@ -231,8 +232,8 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
     h = max(-42.0, shallow + dropOff + sandBar);
   }
 
-  let leftHeadland = exp(-((x + 112.0) * (x + 112.0)) / 2400.0 - ((z + 24.0) * (z + 24.0)) / 1800.0) * 9.2;
-  let rightHeadland = exp(-((x - 122.0) * (x - 122.0)) / 2600.0 - ((z + 40.0) * (z + 40.0)) / 2000.0) * 8.5;
+  let leftHeadland = exp(-((x + 98.0) * (x + 98.0)) / 2400.0 - ((z - 4.0) * (z - 4.0)) / 1800.0) * 7.5;
+  let rightHeadland = exp(-((x - 106.0) * (x - 106.0)) / 2600.0 - ((z - 2.0) * (z - 2.0)) / 2000.0) * 7.0;
   let headlandTotal = leftHeadland + rightHeadland;
   if (headlandTotal > 0.001) {
     let rockyNoise = 0.72 + 0.48 * ridgedFbm2D(vec2<f32>(x * 0.045, z * 0.045), 4);
@@ -262,7 +263,8 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
   let islC = exp(-dot(islC_d, islC_d) * 1.25) * 20.0 * (0.64 + 0.48 * ridgedFbm2D(vec2<f32>(x * 0.020 + 3.4, z * 0.020 - 1.9), 3));
   let farSpurs = max(max(islA, islB), islC);
   let foothillZ = (z + 390.0 - sin(x * 0.0075 + 0.9) * 65.0) / 105.0;
-  let foothillEnv = exp(-(foothillZ * foothillZ * 1.15));
+  let foothillSpanX = max(0.0, abs(x + 55.0) - 235.0) / 125.0;
+  let foothillEnv = exp(-(foothillZ * foothillZ * 1.15 + foothillSpanX * foothillSpanX * 1.45));
   var foothillRange = 0.0;
   if (foothillEnv > 0.004) {
     let fRib = ridgedFbm2D(vec2<f32>(x * 0.011 + 4.2, z * 0.011 - 1.8), 4);
@@ -270,8 +272,8 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
     foothillRange = 76.0 * foothillEnv * (0.42 + 0.68 * fRib) * fBreak;
   }
   let ridgeDistZ = (z + 655.0 - sin(x * 0.0034 + 0.4) * 110.0) / 235.0;
-  let ridgeSpanX = max(0.0, abs(x + 135.0) - 540.0) / 280.0;
-  let ridgeEnv = exp(-(ridgeDistZ * ridgeDistZ * 1.05 + ridgeSpanX * ridgeSpanX * 1.25));
+  let ridgeSpanX = max(0.0, abs(x + 55.0) - 275.0) / 145.0;
+  let ridgeEnv = exp(-(ridgeDistZ * ridgeDistZ * 1.05 + ridgeSpanX * ridgeSpanX * 1.35));
   var calderaSaddle = 0.0;
   if (ridgeEnv > 0.002) {
     let sw = fbm2D(vec2<f32>(x * 0.0038 + 1.2, z * 0.0038 - 2.1), 3);
@@ -280,10 +282,10 @@ fn evalIslandHeight(x: f32, z: f32) -> f32 {
     calderaSaddle = 152.0 * ridgeEnv * (0.46 + 0.54 * sc) * undul;
   }
 
-  let pHero = volcanoMassif(x, z, -305.0, -600.0, 290.0, 205.0, 264.0, 0.28, true);
-  let pWest = volcanoMassif(x, z, -625.0, -520.0, 315.0, 225.0, 198.0, -0.22, false);
-  let pEast = volcanoMassif(x, z, 30.0, -765.0, 310.0, 200.0, 242.0, -0.35, true);
-  let pFarRight = volcanoMassif(x, z, 415.0, -815.0, 300.0, 205.0, 184.0, 0.18, true);
+  let pHero = volcanoMassif(x, z, -245.0, -625.0, 255.0, 195.0, 264.0, 0.28, true);
+  let pWest = volcanoMassif(x, z, -385.0, -775.0, 155.0, 155.0, 180.0, -0.22, false);
+  let pEast = volcanoMassif(x, z, 45.0, -755.0, 300.0, 200.0, 242.0, -0.35, true);
+  let pFarRight = volcanoMassif(x, z, 365.0, -835.0, 260.0, 195.0, 184.0, 0.18, true);
   let pRear = volcanoMassif(x, z, -240.0, 225.0, 185.0, 92.0, 74.0, 0.05, false);
   let peaks = max(max(max(calderaSaddle, foothillRange), max(pHero, pWest)), max(max(pEast, pFarRight), pRear)) * coveMask;
   h += peaks + farSpurs * coveMask;

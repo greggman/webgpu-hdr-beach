@@ -53,11 +53,10 @@ const STATIC_PRESETS: Record<
     target: [-15.5, 5.0, -34.0],
     fovDeg: 48,
   },
-  // Clean unobstructed sunrise vista looking ESE across the glowing calm cove
-  // (stepped cleanly oceanward so ZERO overhead frond tip clips top-center border!)
+  // Clean unobstructed sunrise vista looking ESE across the glowing open ocean horizon
   sunrise: {
     eye: [-5.2, 2.35, 3.8],
-    target: [38.0, 5.4, -20.0],
+    target: [36.0, 4.8, -22.0],
     fovDeg: 48,
   },
   // Distinct midday turquoise-lagoon vista: stepped cleanly past the foreground boulder
@@ -67,11 +66,11 @@ const STATIC_PRESETS: Record<
     target: [-19.5, 3.6, -34.0],
     fovDeg: 49,
   },
-  // Sunset vista framing the blazing HDR sun disk cleanly beside the backlit palm crowns,
-  // streaming golden glitter across the rippling bay & scalloped wet sand!
+  // Sunset vista stepped onto the wet-sand curve looking WSW across the open ocean horizon,
+  // with leaning palms and cove boulders framing the left and volcanic peaks on the right!
   sunset: {
-    eye: [22.4, 2.75, 7.2],
-    target: [-23.5, 6.2, -32.0],
+    eye: [14.5, 2.55, 1.5],
+    target: [-26.0, 5.2, -24.0],
     fovDeg: 49,
   },
   // Night sky vista framing the glowing cratered moon, Milky Way, starry sky,

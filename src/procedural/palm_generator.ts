@@ -309,9 +309,9 @@ export function createCoconutPalms(
 
   // 3B. Dedicated Silhouette Palms along Sunrise Right Headland (strict solid-ground verification -> ZERO floating or rock-perched bonsai trunks!)
   for (let i = 0; i < 24; i++) {
-    const x = rng.range(48, 132);
-    const z = rng.range(-56, -6);
-    if (x > 50 && x < 98 && z < -12 && z > -46) continue;
+    const x = rng.range(48, 124);
+    const z = shorelineZ(x) + rng.range(5, 26);
+    if (x > 50 && x < 92 && z < shorelineZ(x) + 10) continue;
     const gy = sampleIslandHeight(x, z);
     const gyMin = Math.min(
       sampleIslandHeight(x - 1.5, z),

@@ -30,12 +30,11 @@ export function evaluateTimeOfDay(rawHours: number): TimeOfDayState {
   const hours = ((rawHours % 24) + 24) % 24;
   const theta = ((hours - 6) / 24) * Math.PI * 2;
 
-  // Proven dramatic ~18 deg N tropical solar arc:
-  // - Sunrise (6.42h) & sunset (17.58h) descend cleanly beside the volcanic spires
-  // - Midday (11.2h overview & 12.4h noon) cross-lights the fluted volcanic spires for dramatic 3D relief
-  //   AND delivers 14-18x diamond HDR ocean sun glints in 03-noon with ZERO golden-hour waffle-grid shadows!
+  // Dramatic ~18 deg N tropical solar arc:
+  // - declBias = -0.52 puts sunrise (+117.5 deg ESE) & sunset (-117.5 deg WSW) cleanly over the open ocean horizon!
+  // - Midday peaks at ~40 deg over the southern bay, cross-lighting the volcanic spires & ocean glints.
   const latTilt = 0.54;
-  const declBias = -0.36;
+  const declBias = -0.52;
   const cosT = Math.cos(theta);
   const sinT = Math.sin(theta);
 

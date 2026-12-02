@@ -496,7 +496,12 @@ fn fs_terrain(in: VsOut) -> @location(0) vec4<f32> {
     let swashPhase = sin(timeSec * 0.72 + wp.x * 0.065) * 0.5 + 0.5;
     let maxWashHeight = 0.92 + 0.07 * swashPhase + scallop;
 
-    let approxShoreZ = clamp(-0.004 * wp.x * wp.x + 2.4 * sin(wp.x * 0.036 + 0.4) + 1.1 * cos(wp.x * 0.082 - 0.3), -110.0, 20.0);
+    let shoreU = wp.x / 78.0;
+    let approxShoreZ = clamp(
+      -16.5 * (1.0 - exp(-shoreU * shoreU * 1.45)) + max(0.0, abs(wp.x) - 90.0) * 0.48 + 2.4 * sin(wp.x * 0.036 + 0.4) + 1.1 * cos(wp.x * 0.082 - 0.3),
+      -22.0,
+      160.0
+    );
     let seawardSwashGate = 1.0 - smoothstep(8.2, 13.5, wp.z - approxShoreZ);
     wetMirror = (1.0 - smoothstep(maxWashHeight - 0.05, maxWashHeight + 0.06, wp.y)) * seawardSwashGate;
     let recedingFilm = (1.0 - smoothstep(0.14, 0.36 + scallop * 0.35, wp.y)) * seawardSwashGate;
