@@ -1,4 +1,4 @@
-# WebGPU HDR Beach
+# WebGPU HDR Beach in 120k
 
 WebGPU supports HDR. We need more examples so here's one.
 
