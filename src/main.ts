@@ -427,6 +427,7 @@ async function bootstrap(): Promise<void> {
       hours,
       elapsedSeconds,
       currentWidth / Math.max(1, currentHeight),
+      tod,
     );
     packFrameUniforms(
       cpuFrameScratch,
