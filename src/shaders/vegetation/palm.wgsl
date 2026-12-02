@@ -123,14 +123,20 @@ fn applyNightPurkinje(col: vec3<f32>, night: f32) -> vec3<f32> {
 }
 
 fn sampleShadow(wp: vec3<f32>, wn: vec3<f32>) -> f32 {
-  let clip = frame.shadowViewProj0 * vec4<f32>(wp + wn * 0.04, 1.0);
+  let isHigh = frame.clipHdrSplit.w > 0.5;
+  let shadowTexel = max(frame.terrainBounds.w, 1.0 / 4096.0);
+  let resScale = mix(1.0, shadowTexel * 4096.0, 0.45);
+  let clip = frame.shadowViewProj0 * vec4<f32>(wp + wn * (0.04 * resScale), 1.0);
   let ndc = clip.xyz / clip.w;
   let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
   if (uv.x < 0.01 || uv.x > 0.99 || uv.y < 0.01 || uv.y > 0.99 || ndc.z <= 0.0 || ndc.z >= 1.0) {
     return 1.0;
   }
-  let texel = 1.3 / 4096.0;
-  let bias = 0.00055;
+  let bias = 0.00055 * resScale;
+  if (!isHigh) {
+    return textureSampleCompareLevel(shadowMapArray, shadowSampler, uv, 0, ndc.z - bias);
+  }
+  let texel = 1.2 * shadowTexel;
   var s = 0.0;
   s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv, 0, ndc.z - bias);
   s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv + vec2<f32>(texel, texel), 0, ndc.z - bias);

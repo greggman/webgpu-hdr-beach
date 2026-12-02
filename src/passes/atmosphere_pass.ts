@@ -23,12 +23,18 @@ export class AtmospherePass {
   readonly clampSampler: GPUSampler;
   readonly repeatSampler: GPUSampler;
 
+  private readonly device: GPUDevice;
+  private readonly frameBuffer: GPUBuffer;
+  private readonly domeBgl: GPUBindGroupLayout;
   private readonly cloudBakeBg: GPUBindGroup;
   private readonly transBg: GPUBindGroup;
   private readonly multiBg: GPUBindGroup;
   private readonly skyViewBg: GPUBindGroup;
   private readonly skyReflBg: GPUBindGroup;
-  private readonly skyDomeBg: GPUBindGroup;
+  private readonly cloudBg: GPUBindGroup;
+  private skyDomeBg: GPUBindGroup | null = null;
+  private cloudTex: GPUTexture | null = null;
+  private cloudView: GPUTextureView | null = null;
   private bakedStartup = false;
 
   constructor(
@@ -38,6 +44,8 @@ export class AtmospherePass {
     sceneSampleCount: number,
     depthFormat: GPUTextureFormat | null,
   ) {
+    this.device = device;
+    this.frameBuffer = frameBuffer;
     // 1. Shader modules & layouts first -> kick off async pipelines immediately
     const cloudBakeMod = device.createShaderModule({
       label: 'cloud-noise-bake-shader-module',
@@ -138,46 +146,63 @@ export class AtmospherePass {
       bindGroupLayouts: [lutBgl],
     });
 
-    const domeBgl = device.createBindGroupLayout({
+    const cloudBglEntries: GPUBindGroupLayoutEntry[] = [
+      {
+        binding: 0,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: {type: 'uniform'},
+      },
+      {
+        binding: 1,
+        visibility: GPUShaderStage.FRAGMENT,
+        sampler: {type: 'filtering'},
+      },
+      {
+        binding: 2,
+        visibility: GPUShaderStage.FRAGMENT,
+        sampler: {type: 'filtering'},
+      },
+      {
+        binding: 3,
+        visibility: GPUShaderStage.FRAGMENT,
+        texture: {sampleType: 'float'},
+      },
+      {
+        binding: 4,
+        visibility: GPUShaderStage.FRAGMENT,
+        texture: {sampleType: 'float'},
+      },
+      {
+        binding: 5,
+        visibility: GPUShaderStage.FRAGMENT,
+        texture: {sampleType: 'float', viewDimension: '3d'},
+      },
+      {
+        binding: 6,
+        visibility: GPUShaderStage.FRAGMENT,
+        texture: {sampleType: 'float', viewDimension: '3d'},
+      },
+      {
+        binding: 7,
+        visibility: GPUShaderStage.FRAGMENT,
+        texture: {sampleType: 'float'},
+      },
+    ];
+    const cloudBgl = device.createBindGroupLayout({
+      label: 'sky-clouds-lowres-bgl',
+      entries: cloudBglEntries,
+    });
+    const cloudPl = device.createPipelineLayout({
+      label: 'sky-clouds-lowres-pl',
+      bindGroupLayouts: [cloudBgl],
+    });
+
+    this.domeBgl = device.createBindGroupLayout({
       label: 'sky-dome-bgl',
       entries: [
+        ...cloudBglEntries,
         {
-          binding: 0,
-          visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
-          buffer: {type: 'uniform'},
-        },
-        {
-          binding: 1,
-          visibility: GPUShaderStage.FRAGMENT,
-          sampler: {type: 'filtering'},
-        },
-        {
-          binding: 2,
-          visibility: GPUShaderStage.FRAGMENT,
-          sampler: {type: 'filtering'},
-        },
-        {
-          binding: 3,
-          visibility: GPUShaderStage.FRAGMENT,
-          texture: {sampleType: 'float'},
-        },
-        {
-          binding: 4,
-          visibility: GPUShaderStage.FRAGMENT,
-          texture: {sampleType: 'float'},
-        },
-        {
-          binding: 5,
-          visibility: GPUShaderStage.FRAGMENT,
-          texture: {sampleType: 'float', viewDimension: '3d'},
-        },
-        {
-          binding: 6,
-          visibility: GPUShaderStage.FRAGMENT,
-          texture: {sampleType: 'float', viewDimension: '3d'},
-        },
-        {
-          binding: 7,
+          binding: 8,
           visibility: GPUShaderStage.FRAGMENT,
           texture: {sampleType: 'float'},
         },
@@ -185,7 +210,7 @@ export class AtmospherePass {
     });
     const domePl = device.createPipelineLayout({
       label: 'sky-dome-pl',
-      bindGroupLayouts: [domeBgl],
+      bindGroupLayouts: [this.domeBgl],
     });
 
     // Kick off all async compute & render pipelines early
@@ -223,6 +248,19 @@ export class AtmospherePass {
       label: 'atmos-sky-refl-pipeline',
       layout: lutPl,
       compute: {module: lutMod, entryPoint: 'cs_sky_refl_lut'},
+    });
+
+    cache.addRender('clouds-lowres', device, {
+      label: 'sky-clouds-lowres-render-pipeline',
+      layout: cloudPl,
+      vertex: {module: domeMod, entryPoint: 'vs_sky_dome'},
+      fragment: {
+        module: domeMod,
+        entryPoint: 'fs_clouds_lowres',
+        targets: [{format: 'rgba16float'}],
+      },
+      primitive: {topology: 'triangle-list'},
+      multisample: {count: 1},
     });
 
     const domeDesc: GPURenderPipelineDescriptor = {
@@ -411,9 +449,9 @@ export class AtmospherePass {
       ],
     });
 
-    this.skyDomeBg = device.createBindGroup({
-      label: 'sky-dome-bg',
-      layout: domeBgl,
+    this.cloudBg = device.createBindGroup({
+      label: 'sky-clouds-lowres-bg',
+      layout: cloudBgl,
       entries: [
         {binding: 0, resource: {buffer: frameBuffer}},
         {binding: 1, resource: this.clampSampler},
@@ -423,6 +461,43 @@ export class AtmospherePass {
         {binding: 5, resource: this.cloudBaseView},
         {binding: 6, resource: this.cloudDetailView},
         {binding: 7, resource: this.weatherView},
+      ],
+    });
+  }
+
+  recreateSizeDependentTargets(
+    width: number,
+    height: number,
+    cloudScale = 0.5,
+  ): void {
+    this.cloudTex?.destroy();
+    const cw = Math.max(1, Math.round(width * cloudScale));
+    const ch = Math.max(1, Math.round(height * cloudScale));
+
+    this.cloudTex = this.device.createTexture({
+      label: 'sky-clouds-lowres-color',
+      size: {width: cw, height: ch, depthOrArrayLayers: 1},
+      format: 'rgba16float',
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    this.cloudView = this.cloudTex.createView({
+      label: 'sky-clouds-lowres-color-view',
+    });
+
+    this.skyDomeBg = this.device.createBindGroup({
+      label: 'sky-dome-bg',
+      layout: this.domeBgl,
+      entries: [
+        {binding: 0, resource: {buffer: this.frameBuffer}},
+        {binding: 1, resource: this.clampSampler},
+        {binding: 2, resource: this.repeatSampler},
+        {binding: 3, resource: this.transmittanceView},
+        {binding: 4, resource: this.skyViewView},
+        {binding: 5, resource: this.cloudBaseView},
+        {binding: 6, resource: this.cloudDetailView},
+        {binding: 7, resource: this.weatherView},
+        {binding: 8, resource: this.cloudView},
       ],
     });
   }
@@ -480,7 +555,31 @@ export class AtmospherePass {
     reflPass.end();
   }
 
+  encodeCloudsPass(encoder: GPUCommandEncoder, cache: PipelineCache): void {
+    if (!this.cloudView) {
+      return;
+    }
+    const pass = encoder.beginRenderPass({
+      label: 'sky-clouds-lowres-render-pass',
+      colorAttachments: [
+        {
+          view: this.cloudView,
+          loadOp: 'clear',
+          storeOp: 'store',
+          clearValue: {r: 0, g: 0, b: 0, a: 1},
+        },
+      ],
+    });
+    pass.setPipeline(cache.getRender('clouds-lowres'));
+    pass.setBindGroup(0, this.cloudBg);
+    pass.draw(3);
+    pass.end();
+  }
+
   encodeSkyDomeInPass(pass: GPURenderPassEncoder, cache: PipelineCache): void {
+    if (!this.skyDomeBg) {
+      return;
+    }
     pass.setPipeline(cache.getRender('sky-dome'));
     pass.setBindGroup(0, this.skyDomeBg);
     pass.draw(3);

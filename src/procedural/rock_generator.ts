@@ -195,8 +195,11 @@ function buildFracturedBoulderGeometry(
  * Places hero and scattered fractured coastal basalt/granite boulders and
  * returns their exact 2D footprints so botanical placement never clips a rock.
  */
-export function createCoastalBoulders(device: GPUDevice): BoulderMeshGpu {
-  const geom = buildFracturedBoulderGeometry(42, 4);
+export function createCoastalBoulders(
+  device: GPUDevice,
+  subdivisions = 3,
+): BoulderMeshGpu {
+  const geom = buildFracturedBoulderGeometry(42, subdivisions);
   const rng = new SeededRng(1337);
 
   const instances: number[] = [];

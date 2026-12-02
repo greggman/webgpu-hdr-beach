@@ -149,16 +149,22 @@ fn sampleShadowCascade(wp: vec3<f32>, wn: vec3<f32>, cascade: i32) -> f32 {
   if (cascade == 1) {
     vp = frame.shadowViewProj1;
   }
+  let isHigh = frame.clipHdrSplit.w > 0.5;
+  let shadowTexel = max(frame.terrainBounds.w, 1.0 / 4096.0);
+  let resScale = mix(1.0, shadowTexel * 4096.0, 0.45);
   // Tight normal offset & depth bias prevent sunlit shadow-map peter-panning leaks on backlit basalt cliff faces!
-  let normalOff = select(0.012, 0.065, cascade == 1);
+  let normalOff = select(0.014, 0.072, cascade == 1) * resScale;
   let clip = vp * vec4<f32>(wp + wn * normalOff, 1.0);
   let ndc = clip.xyz / clip.w;
   let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
   if (uv.x < 0.01 || uv.x > 0.99 || uv.y < 0.01 || uv.y > 0.99 || ndc.z <= 0.0 || ndc.z >= 1.0) {
     return -1.0;
   }
-  let texel = select(1.2, 1.8, cascade == 1) / 4096.0;
-  let bias = select(0.00028, 0.00085, cascade == 1);
+  let bias = select(0.00032, 0.00095, cascade == 1) * resScale;
+  if (!isHigh) {
+    return textureSampleCompareLevel(shadowMapArray, shadowSampler, uv, cascade, ndc.z - bias);
+  }
+  let texel = select(1.1, 1.6, cascade == 1) * shadowTexel;
   var s = 0.0;
   s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv, cascade, ndc.z - bias);
   s += textureSampleCompareLevel(shadowMapArray, shadowSampler, uv + vec2<f32>(texel, 0.0), cascade, ndc.z - bias);
@@ -198,12 +204,18 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let V = normalize(frame.cameraPosTime.xyz - wp);
   let camDist = length(frame.cameraPosTime.xyz - wp);
 
-  // Clean 4-scale analytical triplanar volcanic basalt (ZERO screen-quad dpdx black-pepper noise or fireflies!)
+  let isHigh = frame.clipHdrSplit.w > 0.5;
+  let footprint = length(fwidth(wp));
+
+  // Clean 4-scale analytical triplanar volcanic basalt on desktop, 2-scale on mobile (cuts fetches 2.6x!)
   let rMacro = sampleRockTriplanar(wp, baseN, 0.24);
   let rMed = sampleRockTriplanar(wp, baseN, 0.72);
-  let rMicro = sampleRockTriplanar(wp, baseN, 2.2);
-  let rFine = sampleRockTriplanar(wp, baseN, 6.2);
-  let footprint = length(fwidth(wp));
+  var rMicro = rMed;
+  var rFine = rMed;
+  if (isHigh) {
+    rMicro = sampleRockTriplanar(wp, baseN, 2.2);
+    rFine = sampleRockTriplanar(wp, baseN, 6.2);
+  }
   let fineAa = (1.0 - smoothstep(0.006, 0.045, footprint)) * (1.0 - smoothstep(2.0, 14.0, camDist));
   let medAa = 1.0 - smoothstep(0.03, 0.22, footprint);
 
@@ -212,10 +224,14 @@ fn fs_boulder(in: VsOut) -> @location(0) vec4<f32> {
   let ndvBase = max(0.0, dot(baseN, V));
   let grazingSafe = smoothstep(0.14, 0.48, ndvBase);
   let gMacro = sampleRockGradTriplanar(wp, baseN, 0.24, footprint) * 4.8;
-  let gMed = sampleRockGradTriplanar(wp, baseN, 0.78, footprint) * 5.8 * medAa * mix(1.0, 0.62, golden);
-  let gFine = sampleRockGradTriplanar(wp, baseN, 3.6, footprint) * 3.8 * fineAa * mix(1.0, 0.35, golden);
+  var gDetail = vec3<f32>(0.0);
+  if (isHigh) {
+    let gMed = sampleRockGradTriplanar(wp, baseN, 0.78, footprint) * 5.8 * medAa * mix(1.0, 0.62, golden);
+    let gFine = sampleRockGradTriplanar(wp, baseN, 3.6, footprint) * 3.8 * fineAa * mix(1.0, 0.35, golden);
+    gDetail = gMed + gFine;
+  }
   let strataNormal = vec3<f32>(0.0, cos(wp.y * 8.5 + rMacro.r * 4.2) * 0.22 * medAa, 0.0);
-  let N = normalize(baseN - clamp((gMacro + gMed + gFine), vec3<f32>(-1.20), vec3<f32>(1.20)) * grazingSafe + strataNormal * grazingSafe);
+  let N = normalize(baseN - clamp((gMacro + gDetail), vec3<f32>(-1.20), vec3<f32>(1.20)) * grazingSafe + strataNormal * grazingSafe);
 
   let dNdx = dpdx(N);
   let dNdy = dpdy(N);

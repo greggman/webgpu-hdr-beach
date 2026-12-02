@@ -22,6 +22,7 @@ export interface TropicalVegetationGpu {
 export function createTropicalFlowersAndFoliage(
   device: GPUDevice,
   boulderFootprints: BoulderFootprint[],
+  mobileLod = false,
 ): TropicalVegetationGpu {
   const rng = new SeededRng(9002);
   const verts: number[] = [];
@@ -1987,7 +1988,8 @@ export function createTropicalFlowersAndFoliage(
   }
 
   // 6. Dense Continuous Coastal Strand Understory Knitting Palm Grove & Flower Beds Into One Lush Dune Bank!
-  for (let c = 0; c < 110; c++) {
+  const strandClusterCount = mobileLod ? 52 : 110;
+  for (let c = 0; c < strandClusterCount; c++) {
     const cx = rng.range(-66, 58);
     const zBase = shorelineZ(cx);
     const cz = zBase + rng.range(10.5, 30.0);
@@ -1998,7 +2000,7 @@ export function createTropicalFlowersAndFoliage(
     if (Math.hypot(cx - 13.85, cz - 11.42) < 2.2) continue;
     if (Math.hypot(cx - 21.8, cz - 7.8) < 5.0) continue;
     if (Math.hypot(cx + 8.5, cz - 7.2) < 4.5) continue;
-    const driftCount = rng.int(5, 8);
+    const driftCount = mobileLod ? rng.int(3, 5) : rng.int(5, 8);
     for (let k = 0; k < driftCount; k++) {
       const fx = cx + rng.range(-2.3, 2.3);
       const fz = cz + rng.range(-1.8, 1.8);
@@ -2008,49 +2010,75 @@ export function createTropicalFlowersAndFoliage(
   }
 
   // 7. Dense Coastal Scrub & Broadleaf Jungle Mantle Clothing BOTH Headlands & Backshore!
+  const scrubScale = mobileLod ? 1.18 : 1.0;
   // 7A. Extra-dense multi-height left-hillside jungle mantle (100% covers bare green left mound behind boulders in 02/03/04/07!)
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < (mobileLod ? 115 : 240); i++) {
     const x = rng.range(-92, -14);
     const z = shorelineZ(x) + rng.range(0.5, 30.0);
     const gy = sampleIslandHeight(x, z);
     if (gy < 0.85 || gy > 18.0) continue;
-    addCoastalJungleScrub(x, z, rng.range(2.2, 4.0), rng.range(1.6, 3.4));
+    addCoastalJungleScrub(
+      x,
+      z,
+      rng.range(2.2, 4.0) * scrubScale,
+      rng.range(1.6, 3.4) * scrubScale,
+    );
   }
   // Dedicated dense coastal naupaka/hibiscus scrub wall clothing the ENTIRE curving midground left hillside
   // (x = [-118..-24], z = shoreline + 1..28 -> 100% ELIMINATES bald smooth green-tan hillside smudge in 02, 03, 04, 07 & 08!)
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < (mobileLod ? 78 : 160); i++) {
     const x = rng.range(-118, -24);
     const z = shorelineZ(x) + rng.range(1.2, 28.0);
     const gy = sampleIslandHeight(x, z);
     if (gy < 0.6 || gy > 18.0) continue;
-    addCoastalJungleScrub(x, z, rng.range(2.4, 4.4), rng.range(1.8, 3.8));
+    addCoastalJungleScrub(
+      x,
+      z,
+      rng.range(2.4, 4.4) * scrubScale,
+      rng.range(1.8, 3.8) * scrubScale,
+    );
   }
-  for (let i = 0; i < 84; i++) {
+  for (let i = 0; i < (mobileLod ? 42 : 84); i++) {
     const x = rng.range(-62, -16);
     const z = rng.range(-16, 14);
     const gy = sampleIslandHeight(x, z);
     if (gy < 0.65 || gy > 14.0) continue;
-    addCoastalJungleScrub(x, z, rng.range(2.2, 3.8), rng.range(1.6, 3.2));
+    addCoastalJungleScrub(
+      x,
+      z,
+      rng.range(2.2, 3.8) * scrubScale,
+      rng.range(1.6, 3.2) * scrubScale,
+    );
   }
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < (mobileLod ? 32 : 64); i++) {
     const x = rng.range(-125, -36);
     const z = rng.range(-36, 18);
     const gy = sampleIslandHeight(x, z);
     if (gy < 1.2 || gy > 19.0) continue;
-    addCoastalJungleScrub(x, z, rng.range(2.2, 3.8), rng.range(1.6, 3.0));
+    addCoastalJungleScrub(
+      x,
+      z,
+      rng.range(2.2, 3.8) * scrubScale,
+      rng.range(1.6, 3.0) * scrubScale,
+    );
   }
   // 7B. Dedicated sunrise right-headland lush coastal jungle understory (clothes slope beneath sunrise palms!)
-  for (let i = 0; i < 105; i++) {
+  for (let i = 0; i < (mobileLod ? 52 : 105); i++) {
     const x = rng.range(24, 136);
     const z = rng.range(-64, 24);
     const gy = sampleIslandHeight(x, z);
     if (gy < 1.25 || gy > 18.0) continue;
     if (Math.hypot(x - 36.0, z - 28.0) < 16.0) continue;
     if (Math.hypot(x - 22.5, z - 8.2) < 5.5) continue;
-    addCoastalJungleScrub(x, z, rng.range(1.8, 3.4), rng.range(1.4, 2.7));
+    addCoastalJungleScrub(
+      x,
+      z,
+      rng.range(1.8, 3.4) * scrubScale,
+      rng.range(1.4, 2.7) * scrubScale,
+    );
   }
   // 7C. Deep behind-beach feathered jungle ferns & scrub
-  for (let i = 0; i < 140; i++) {
+  for (let i = 0; i < (mobileLod ? 68 : 140); i++) {
     const x = rng.range(-86, 80);
     const z = shorelineZ(x) + rng.range(16.0, 48.0);
     const gy = sampleIslandHeight(x, z);
@@ -2061,16 +2089,21 @@ export function createTropicalFlowersAndFoliage(
     if (Math.hypot(x - 36.0, z - 28.0) < 22.0) {
       addFernOrGrass(x, z, true, rng.range(1.4, 2.2));
     } else {
-      addCoastalJungleScrub(x, z, rng.range(1.8, 3.2), rng.range(1.5, 2.8));
+      addCoastalJungleScrub(
+        x,
+        z,
+        rng.range(1.8, 3.2) * scrubScale,
+        rng.range(1.5, 2.8) * scrubScale,
+      );
     }
   }
 
   // 8. Dense Multi-Tier Rainforest Canopy Clothing Distant Hillsides
   //    (Excludes exposed left-headland silhouette ridge AND sunlit right sunrise crest so ZERO lonely stick tree appears in 02/05!)
   const forestZones: Array<[number, number, number, number, number]> = [
-    [-124, -22, 16, 76, 88], // Lush dense left hillside rainforest (08-overview far left!)
-    [-22, 20, 28, 68, 34], // Deep backshore jungle wall behind the palm grove
-    [28, 118, 28, 66, 48], // Right headland lush tropical forest set cleanly behind sunrise palms!
+    [-124, -22, 16, 76, mobileLod ? 48 : 88], // Lush dense left hillside rainforest (08-overview far left!)
+    [-22, 20, 28, 68, mobileLod ? 18 : 34], // Deep backshore jungle wall behind the palm grove
+    [28, 118, 28, 66, mobileLod ? 26 : 48], // Right headland lush tropical forest set cleanly behind sunrise palms!
   ];
   for (const [xMin, xMax, zOffMin, zOffMax, count] of forestZones) {
     for (let i = 0; i < count; i++) {

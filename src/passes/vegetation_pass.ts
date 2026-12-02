@@ -3,7 +3,11 @@ import {
   createTropicalFlowersAndFoliage,
   TropicalVegetationGpu,
 } from '../procedural/flower_generator';
-import {createCoconutPalms, PalmMeshesGpu} from '../procedural/palm_generator';
+import {
+  createCoconutPalms,
+  PalmMeshesGpu,
+  PalmTessellationOptions,
+} from '../procedural/palm_generator';
 import {BoulderFootprint} from '../procedural/rock_generator';
 import {ProceduralWorldTextures} from '../procedural/textures_gpu';
 import flowersWgsl from '../shaders/vegetation/flowers.wgsl';
@@ -29,6 +33,8 @@ export class VegetationPass {
     shadows: ShadowMapResources,
     sceneSampleCount: number,
     boulderFootprints: BoulderFootprint[],
+    palmTess?: PalmTessellationOptions,
+    mobileLod = false,
   ) {
     // 1. Shader modules & layouts first -> kick off async pipelines immediately
     const palmMod = device.createShaderModule({
@@ -310,28 +316,6 @@ export class VegetationPass {
       multisample: {count: 1},
     });
 
-    cache.addRender('flowers-refl', device, {
-      label: 'flowers-refl-render-pipeline',
-      layout: flowerPl,
-      vertex: {
-        module: flowerMod,
-        entryPoint: 'vs_flower_refl',
-        buffers: [flowerVbLayout],
-      },
-      fragment: {
-        module: flowerMod,
-        entryPoint: 'fs_flower',
-        targets: [{format: 'rgba16float'}],
-      },
-      primitive: {topology: 'triangle-list', cullMode: 'none'},
-      depthStencil: {
-        format: 'depth32float',
-        depthWriteEnabled: true,
-        depthCompare: 'less',
-      },
-      multisample: {count: 1},
-    });
-
     // Shadow depth pipelines (with alpha-tested frond shadow cutout!)
     cache.addRender('palm-wood-shadow', device, {
       label: 'palm-wood-shadow-render-pipeline',
@@ -393,8 +377,12 @@ export class VegetationPass {
     });
 
     // 2. While pipelines compile asynchronously, build all palms & grounded tropical flora
-    this.palms = createCoconutPalms(device, boulderFootprints);
-    this.flowers = createTropicalFlowersAndFoliage(device, boulderFootprints);
+    this.palms = createCoconutPalms(device, boulderFootprints, palmTess);
+    this.flowers = createTropicalFlowersAndFoliage(
+      device,
+      boulderFootprints,
+      mobileLod,
+    );
 
     this.palmBg = device.createBindGroup({
       label: 'palm-main-bg',
@@ -460,11 +448,13 @@ export class VegetationPass {
     pass.setIndexBuffer(this.palms.frondIndexBuffer, 'uint32');
     pass.drawIndexed(this.palms.frondIndexCount);
 
-    // Cast crisp shadows from flowers, shrubs AND hillside rainforest canopy trees in both cascades!
-    pass.setPipeline(cache.getRender('flowers-shadow'));
-    pass.setVertexBuffer(0, this.flowers.vertexBuffer);
-    pass.setIndexBuffer(this.flowers.indexBuffer, 'uint32');
-    pass.drawIndexed(this.flowers.indexCount);
+    // Cast crisp shadows from flowers, shrubs & foreground foliage in Cascade 0 (sub-texel in far Cascade 1!)
+    if (cascade === 0) {
+      pass.setPipeline(cache.getRender('flowers-shadow'));
+      pass.setVertexBuffer(0, this.flowers.vertexBuffer);
+      pass.setIndexBuffer(this.flowers.indexBuffer, 'uint32');
+      pass.drawIndexed(this.flowers.indexCount);
+    }
   }
 
   encodeMainInPass(
@@ -488,12 +478,13 @@ export class VegetationPass {
     pass.setIndexBuffer(this.palms.frondIndexBuffer, 'uint32');
     pass.drawIndexed(this.palms.frondIndexCount);
 
-    pass.setBindGroup(0, this.flowerBg);
-    pass.setPipeline(
-      cache.getRender(reflection ? 'flowers-refl' : 'flowers-main'),
-    );
-    pass.setVertexBuffer(0, this.flowers.vertexBuffer);
-    pass.setIndexBuffer(this.flowers.indexBuffer, 'uint32');
-    pass.drawIndexed(this.flowers.indexCount);
+    // Skip low-lying flowers & ground scrub in low-res wave-rippled planar water reflections
+    if (!reflection) {
+      pass.setBindGroup(0, this.flowerBg);
+      pass.setPipeline(cache.getRender('flowers-main'));
+      pass.setVertexBuffer(0, this.flowers.vertexBuffer);
+      pass.setIndexBuffer(this.flowers.indexBuffer, 'uint32');
+      pass.drawIndexed(this.flowers.indexCount);
+    }
   }
 }

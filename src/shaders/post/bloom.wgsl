@@ -194,29 +194,33 @@ fn fs_bloom_composite(in: VsOut) -> @location(0) vec4<f32> {
     if (sunClip.w > 0.0) {
       let sunNdc = sunClip.xy / sunClip.w;
       let sunUv = vec2<f32>(sunNdc.x * 0.5 + 0.5, 0.5 - sunNdc.y * 0.5);
-      // Fade cleanly if sun is far outside viewport
+      // Fade cleanly if sun is far outside viewport + early-out radial falloff BEFORE ray loop!
       let offScreen = max(abs(sunNdc.x), abs(sunNdc.y));
       let vis = (1.0 - smoothstep(1.05, 1.85, offScreen)) * smoothstep(-0.01, 0.04, sunDir.y) * (1.0 - smoothstep(0.18, 0.52, sunDir.y));
-      if (vis > 0.005) {
-        let delta = (sunUv - in.uv) / 24.0;
+      let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 3.2);
+      if (vis * radialFalloff > 0.004) {
+        let isHigh = frame.clipHdrSplit.w > 0.5;
+        let steps = select(8, 14, isHigh);
+        let fSteps = f32(steps);
+        let delta = (sunUv - in.uv) / fSteps;
         let jit = ign(in.pos.xy);
         var uvStep = in.uv + delta * jit;
         var shaft = 0.0;
         var decay = 1.0;
+        let stepDecay = pow(0.91, 24.0 / fSteps);
         let dims = vec2<i32>(textureDimensions(resolvedDepthTex));
         let curDepth = textureLoad(resolvedDepthTex, clamp(vec2<i32>(in.uv * vec2<f32>(dims)), vec2<i32>(0), dims - vec2<i32>(1)), 0).r;
         let curOpenSky = select(0.28, 1.0, curDepth >= 0.9999);
-        for (var s = 0; s < 24; s++) {
+        for (var s = 0; s < steps; s++) {
           let clamped = clamp(uvStep, vec2<f32>(0.0), vec2<f32>(0.999));
           let px = vec2<i32>(clamped * vec2<f32>(dims));
           let d = textureLoad(resolvedDepthTex, px, 0).r;
           let openSky = select(0.0, 1.0, d >= 0.9999);
           shaft += openSky * decay;
-          decay *= 0.91;
+          decay *= stepDecay;
           uvStep += delta;
         }
-        shaft /= 24.0;
-        let radialFalloff = exp(-length((in.uv - sunUv) * vec2<f32>(frame.resolution.x / frame.resolution.y, 1.0)) * 3.2);
+        shaft /= fSteps;
         color += frame.sunColorInt.rgb * shaft * radialFalloff * vis * curOpenSky * mix(0.28, 0.42, frame.exposureParams.y);
       }
     }

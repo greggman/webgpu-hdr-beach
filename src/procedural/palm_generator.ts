@@ -71,11 +71,21 @@ function cubicBezierTangent(
  *   lower fronds underneath each crown
  * - Fallen coconuts & dried palm fronds resting naturally on dry sand beneath grove
  */
+export interface PalmTessellationOptions {
+  trunkRings?: number;
+  trunkSegs?: number;
+  frondSegs?: number;
+}
+
 export function createCoconutPalms(
   device: GPUDevice,
   boulderFootprints: BoulderFootprint[],
+  tess: PalmTessellationOptions = {},
 ): PalmMeshesGpu {
   const rng = new SeededRng(2027);
+  const cfgTrunkRings = tess.trunkRings ?? 28;
+  const cfgTrunkSegs = tess.trunkSegs ?? 9;
+  const cfgFrondSegs = tess.frondSegs ?? 9;
 
   const woodVerts: number[] = [];
   const woodIndices: number[] = [];
@@ -426,8 +436,8 @@ export function createCoconutPalms(
     const colorVar = (spec.seed * 0.37) % 1;
 
     // --- A. Sculpted Annular Growth-Ring Weathered Trunk + Flared Fibrous Root Bole ---
-    const trunkRings = 52;
-    const trunkSegs = 12;
+    const trunkRings = cfgTrunkRings;
+    const trunkSegs = cfgTrunkSegs;
     const baseVertIdx = woodVerts.length / 12;
 
     const groundY = sampleIslandHeight(spec.x, spec.z);
@@ -637,7 +647,7 @@ export function createCoconutPalms(
       const rightX = -fDirZ;
       const rightZ = fDirX;
 
-      const segs = 14;
+      const segs = cfgFrondSegs;
       const fBase = frondVerts.length / 12;
       // Distinct per-tree hue + natural crown age gradation:
       // 0.88..0.98 = weathered tan-brown aged fronds, 0.79..0.85 = sun-bleached golden-straw yellowing fronds,

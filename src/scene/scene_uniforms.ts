@@ -67,7 +67,8 @@ export function packFrameUniforms(
   width: number,
   height: number,
   hdrModeActive: boolean,
-  shadowMapRes = 4096,
+  shadowMapRes = 2048,
+  highQuality = true,
 ): void {
   // 0..15: viewProj
   out.set(cam.viewProj, 0);
@@ -153,11 +154,11 @@ export function packFrameUniforms(
   out[138] = tod.starAngle;
   out[139] = tod.hours;
 
-  // 140..143: near, far, hdrActive (1 or 0), shadowSplitDist
+  // 140..143: near, far, hdrActive (1 or 0), highQualityFlag (1 = desktop, 0 = mobile)
   out[140] = cam.near;
   out[141] = cam.far;
   out[142] = hdrModeActive ? 1.0 : 0.0;
-  out[143] = 44.0;
+  out[143] = highQuality ? 1.0 : 0.0;
 
   // 144..147: windDir.xy, windStrength, waveTime
   out[144] = -0.58;
@@ -165,9 +166,9 @@ export function packFrameUniforms(
   out[146] = 1.0;
   out[147] = elapsedSeconds;
 
-  // 148..151: terrainBounds (minX, minZ, invSize, shadowBias)
+  // 148..151: terrainBounds (minX, minZ, invSize, invShadowMapRes)
   out[148] = -750.0;
   out[149] = -1250.0;
   out[150] = 1.0 / 1500.0;
-  out[151] = 0.0014;
+  out[151] = 1.0 / Math.max(256, shadowMapRes);
 }

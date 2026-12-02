@@ -152,29 +152,31 @@ fn fresnelSchlickWater(cosTheta: f32) -> f32 {
 // Real-time 2-cascade CSM shadow lookup on water surface so shadowed cove water directly behind
 // dark silhouetted headland boulders NEVER ignites an impossible direct sun specular streak (01/05)!
 fn sampleOceanShadow(wp: vec3<f32>) -> f32 {
-  let clip0 = frame.shadowViewProj0 * vec4<f32>(wp + vec3<f32>(0.0, 0.08, 0.0), 1.0);
+  let isHigh = frame.clipHdrSplit.w > 0.5;
+  let shadowTexel = max(frame.terrainBounds.w, 1.0 / 4096.0);
+  let resScale = mix(1.0, shadowTexel * 4096.0, 0.45);
+
+  let clip0 = frame.shadowViewProj0 * vec4<f32>(wp + vec3<f32>(0.0, 0.08 * resScale, 0.0), 1.0);
   let ndc0 = clip0.xyz / clip0.w;
   let uv0 = vec2<f32>(ndc0.x * 0.5 + 0.5, 0.5 - ndc0.y * 0.5);
-  let in0 = uv0.x > 0.02 && uv0.x < 0.98 && uv0.y > 0.02 && uv0.y < 0.98 && ndc0.z > 0.0 && ndc0.z < 1.0;
+  if (uv0.x > 0.02 && uv0.x < 0.98 && uv0.y > 0.02 && uv0.y < 0.98 && ndc0.z > 0.0 && ndc0.z < 1.0) {
+    let bias0 = 0.0008 * resScale;
+    if (!isHigh) {
+      return textureSampleCompareLevel(shadowMapArray, shadowSampler, uv0, 0, ndc0.z - bias0);
+    }
+    let t0 = 1.6 * shadowTexel;
+    return (
+      textureSampleCompareLevel(shadowMapArray, shadowSampler, uv0, 0, ndc0.z - bias0) +
+      textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv0 + vec2<f32>(t0, t0), vec2<f32>(0.002), vec2<f32>(0.998)), 0, ndc0.z - bias0) +
+      textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv0 - vec2<f32>(t0, t0), vec2<f32>(0.002), vec2<f32>(0.998)), 0, ndc0.z - bias0)
+    ) / 3.0;
+  }
 
-  let clip1 = frame.shadowViewProj1 * vec4<f32>(wp + vec3<f32>(0.0, 0.25, 0.0), 1.0);
+  let clip1 = frame.shadowViewProj1 * vec4<f32>(wp + vec3<f32>(0.0, 0.25 * resScale, 0.0), 1.0);
   let ndc1 = clip1.xyz / clip1.w;
   let uv1 = vec2<f32>(ndc1.x * 0.5 + 0.5, 0.5 - ndc1.y * 0.5);
-  let in1 = uv1.x > 0.02 && uv1.x < 0.98 && uv1.y > 0.02 && uv1.y < 0.98 && ndc1.z > 0.0 && ndc1.z < 1.0;
-
-  let t0 = 2.0 / 4096.0;
-  let s0 = (
-    textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv0, vec2<f32>(0.002), vec2<f32>(0.998)), 0, ndc0.z - 0.0008) +
-    textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv0 + vec2<f32>(t0, t0), vec2<f32>(0.002), vec2<f32>(0.998)), 0, ndc0.z - 0.0008) +
-    textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv0 - vec2<f32>(t0, t0), vec2<f32>(0.002), vec2<f32>(0.998)), 0, ndc0.z - 0.0008)
-  ) / 3.0;
-  let s1 = textureSampleCompareLevel(shadowMapArray, shadowSampler, clamp(uv1, vec2<f32>(0.002), vec2<f32>(0.998)), 1, ndc1.z - 0.0018);
-
-  if (in0) {
-    return s0;
-  }
-  if (in1) {
-    return s1;
+  if (uv1.x > 0.02 && uv1.x < 0.98 && uv1.y > 0.02 && uv1.y < 0.98 && ndc1.z > 0.0 && ndc1.z < 1.0) {
+    return textureSampleCompareLevel(shadowMapArray, shadowSampler, uv1, 1, ndc1.z - 0.0018 * resScale);
   }
   return 1.0;
 }
@@ -203,15 +205,20 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   // 1. Multi-Scale GPU FFT + Filtered Capillary Micro-Ripple Surface Normal
   //    (Distance & footprint-filtered to eliminate far-water pixel static!)
   // -------------------------------------------------------------------------
+  let isHigh = frame.clipHdrSplit.w > 0.5;
   let uv0 = in.restXZ / PATCH_PRIMARY;
   let uv1 = rotateDetailUv(in.restXZ);
   let n0 = textureSample(oceanNormTex, repeatSampler, uv0);
   let n1 = textureSample(oceanNormTex, repeatSampler, uv1);
 
-  let capUv = in.restXZ * 0.62 + vec2<f32>(timeSec * 0.18, -timeSec * 0.24);
-  let capUv2 = in.restXZ * 1.15 + vec2<f32>(-timeSec * 0.21, timeSec * 0.15);
-  let nCap0 = textureSample(oceanNormTex, repeatSampler, capUv * 0.25);
-  let nCap1 = textureSample(oceanNormTex, repeatSampler, capUv2 * 0.25);
+  var nCap0 = n1;
+  var nCap1 = n1;
+  if (isHigh) {
+    let capUv = in.restXZ * 0.62 + vec2<f32>(timeSec * 0.18, -timeSec * 0.24);
+    let capUv2 = in.restXZ * 1.15 + vec2<f32>(-timeSec * 0.21, timeSec * 0.15);
+    nCap0 = textureSample(oceanNormTex, repeatSampler, capUv * 0.25);
+    nCap1 = textureSample(oceanNormTex, repeatSampler, capUv2 * 0.25);
+  }
 
   // Keep lively gentle wind-chop even in shallow cove so reflections shimmer naturally (not flat glass!)
   let shallowCalm = smoothstep(0.0, 1.1, effectiveDepth);
@@ -341,13 +348,16 @@ fn fs_ocean(in: VsOut) -> @location(0) vec4<f32> {
   let R = reflect(-V, reflN);
   let skyReflDir = normalize(vec3<f32>(R.x, max(0.03, R.y), R.z));
   let reflUvLut = dirToSkyUv(skyReflDir);
-  let blurCone = clamp(reflSmooth * 0.032 + overviewElev * 0.042 + normalVar * 0.036, 0.0, 0.068);
   let sC = textureSampleLevel(skyReflLut, clampSampler, reflUvLut, 0.0).rgb;
-  let sU = textureSampleLevel(skyReflLut, clampSampler, clamp(reflUvLut + vec2<f32>(0.0, blurCone), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
-  let sD = textureSampleLevel(skyReflLut, clampSampler, clamp(reflUvLut - vec2<f32>(0.0, blurCone), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
-  let sL = textureSampleLevel(skyReflLut, clampSampler, vec2<f32>(fract(reflUvLut.x - blurCone * 0.85), reflUvLut.y), 0.0).rgb;
-  let sR = textureSampleLevel(skyReflLut, clampSampler, vec2<f32>(fract(reflUvLut.x + blurCone * 0.85), reflUvLut.y), 0.0).rgb;
-  let skyReflRaw = sC * 0.30 + (sU + sD + sL + sR) * 0.175;
+  var skyReflRaw = sC;
+  if (isHigh) {
+    let blurCone = clamp(reflSmooth * 0.032 + overviewElev * 0.042 + normalVar * 0.036, 0.0, 0.068);
+    let sU = textureSampleLevel(skyReflLut, clampSampler, clamp(reflUvLut + vec2<f32>(0.0, blurCone), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let sD = textureSampleLevel(skyReflLut, clampSampler, clamp(reflUvLut - vec2<f32>(0.0, blurCone), vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb;
+    let sL = textureSampleLevel(skyReflLut, clampSampler, vec2<f32>(fract(reflUvLut.x - blurCone * 0.85), reflUvLut.y), 0.0).rgb;
+    let sR = textureSampleLevel(skyReflLut, clampSampler, vec2<f32>(fract(reflUvLut.x + blurCone * 0.85), reflUvLut.y), 0.0).rgb;
+    skyReflRaw = sC * 0.30 + (sU + sD + sL + sR) * 0.175;
+  }
   // Clean crystal Tahitian turquoise-cerulean reflection in daytime mid-bay & overview
   // (100% KILLS flat bright silver/lavender cloud wash across mid-right bay in 03-noon & 08-overview!)
   let skyReflLum = clamp(dot(skyReflRaw, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.12, 0.85);

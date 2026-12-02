@@ -1,10 +1,10 @@
 import {PipelineCache} from '../core/pipeline_cache';
 import bloomWgsl from '../shaders/post/bloom.wgsl';
 
-const BLOOM_LEVELS = 6;
+const DEFAULT_BLOOM_LEVELS = 6;
 
 /**
- * 6-level Karis-weighted Jimenez (2014) HDR Bloom + Radial Sun Shafts pass.
+ * Multi-level Karis-weighted Jimenez (2014) HDR Bloom + Radial Sun Shafts pass.
  * All mip targets are rgba16float and recreated strictly on canvas resize.
  */
 export class BloomPass {
@@ -14,6 +14,7 @@ export class BloomPass {
   private readonly linearSampler: GPUSampler;
   private readonly dummyDepthTex: GPUTexture;
   private readonly dummyDepthView: GPUTextureView;
+  private readonly bloomLevels: number;
 
   private mipTextures: GPUTexture[] = [];
   private mipViews: GPUTextureView[] = [];
@@ -21,9 +22,15 @@ export class BloomPass {
   private upBgs: GPUBindGroup[] = [];
   private compositeBg: GPUBindGroup | null = null;
 
-  constructor(device: GPUDevice, cache: PipelineCache, frameBuffer: GPUBuffer) {
+  constructor(
+    device: GPUDevice,
+    cache: PipelineCache,
+    frameBuffer: GPUBuffer,
+    bloomLevels = DEFAULT_BLOOM_LEVELS,
+  ) {
     this.device = device;
     this.frameBuffer = frameBuffer;
+    this.bloomLevels = Math.max(2, Math.min(6, bloomLevels));
 
     const mod = device.createShaderModule({
       label: 'hdr-bloom-shader-module',
@@ -164,7 +171,7 @@ export class BloomPass {
 
     let w = width;
     let h = height;
-    for (let i = 0; i < BLOOM_LEVELS; i++) {
+    for (let i = 0; i < this.bloomLevels; i++) {
       w = Math.max(1, Math.floor(w / 2));
       h = Math.max(1, Math.floor(h / 2));
       const tex = this.device.createTexture({
@@ -205,7 +212,7 @@ export class BloomPass {
         this.dummyDepthView,
       ),
     );
-    for (let i = 1; i < BLOOM_LEVELS; i++) {
+    for (let i = 1; i < this.bloomLevels; i++) {
       this.downBgs.push(
         makeBg(
           `bloom-down-${i}-bg`,
@@ -217,7 +224,7 @@ export class BloomPass {
     }
 
     // Upsample chain: mip[i] -> additively blended onto mip[i-1]
-    for (let i = BLOOM_LEVELS - 1; i >= 1; i--) {
+    for (let i = this.bloomLevels - 1; i >= 1; i--) {
       this.upBgs.push(
         makeBg(
           `bloom-up-${i}-bg`,
@@ -241,7 +248,7 @@ export class BloomPass {
     cache: PipelineCache,
     postBloomHdrView: GPUTextureView,
   ): void {
-    if (!this.compositeBg || this.mipViews.length < BLOOM_LEVELS) {
+    if (!this.compositeBg || this.mipViews.length < this.bloomLevels) {
       return;
     }
 
@@ -266,7 +273,7 @@ export class BloomPass {
 
     // 2. Downsample levels 1..N-1
     const downPipe = cache.getRender('bloom-downsample');
-    for (let i = 1; i < BLOOM_LEVELS; i++) {
+    for (let i = 1; i < this.bloomLevels; i++) {
       const pass = encoder.beginRenderPass({
         label: `bloom-downsample-mip-${i}-pass`,
         colorAttachments: [
@@ -287,7 +294,7 @@ export class BloomPass {
     // 3. Additive tent upsample back up to level 0
     const upPipe = cache.getRender('bloom-upsample');
     let bgIdx = 0;
-    for (let i = BLOOM_LEVELS - 1; i >= 1; i--) {
+    for (let i = this.bloomLevels - 1; i >= 1; i--) {
       const pass = encoder.beginRenderPass({
         label: `bloom-upsample-to-mip-${i - 1}-pass`,
         colorAttachments: [

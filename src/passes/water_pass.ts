@@ -3,6 +3,7 @@ import {createStaticBuffer} from '../core/resource_utils';
 import {ProceduralWorldTextures} from '../procedural/textures_gpu';
 import oceanWgsl from '../shaders/ocean/ocean.wgsl';
 import depthResolveWgsl from '../shaders/post/depth_resolve.wgsl';
+import depthResolve1xWgsl from '../shaders/post/depth_resolve_1x.wgsl';
 import {AtmospherePass} from './atmosphere_pass';
 import {OceanSimPass} from './ocean_sim_pass';
 import {ShadowMapResources} from './shadow_pass';
@@ -40,6 +41,7 @@ export class WaterPass {
   private readonly shadows: ShadowMapResources;
   private readonly oceanBgl: GPUBindGroupLayout;
   private readonly depthResolveBgl: GPUBindGroupLayout;
+  private readonly reflScale: number;
 
   private oceanBg: GPUBindGroup | null = null;
   private depthResolveBg: GPUBindGroup | null = null;
@@ -61,6 +63,8 @@ export class WaterPass {
     oceanSim: OceanSimPass,
     shadows: ShadowMapResources,
     sceneSampleCount: number,
+    oceanGridRes = 160,
+    reflScale = 0.5,
   ) {
     this.device = device;
     this.frameBuffer = frameBuffer;
@@ -68,11 +72,16 @@ export class WaterPass {
     this.atmosphere = atmosphere;
     this.oceanSim = oceanSim;
     this.shadows = shadows;
+    this.reflScale = reflScale;
+
+    const isMsaa = sceneSampleCount > 1;
 
     // 1. Shader modules & layouts -> kick off async pipelines immediately
     const depthResolveMod = device.createShaderModule({
-      label: 'depth-resolve-shader-module',
-      code: depthResolveWgsl,
+      label: isMsaa
+        ? 'depth-resolve-shader-module'
+        : 'depth-resolve-1x-shader-module',
+      code: isMsaa ? depthResolveWgsl : depthResolve1xWgsl,
     });
     const oceanMod = device.createShaderModule({
       label: 'ocean-surface-shader-module',
@@ -85,7 +94,7 @@ export class WaterPass {
         {
           binding: 0,
           visibility: GPUShaderStage.FRAGMENT,
-          texture: {sampleType: 'depth', multisampled: true},
+          texture: {sampleType: 'depth', multisampled: isMsaa},
         },
       ],
     });
@@ -214,7 +223,7 @@ export class WaterPass {
     });
 
     // 2. Build dense shoreline-focused ocean surface mesh extending 3.4km to horizon
-    const gridRes = 256;
+    const gridRes = oceanGridRes;
     const vertsPerSide = gridRes + 1;
     const positions = new Float32Array(vertsPerSide * vertsPerSide * 2);
     let vi = 0;
@@ -267,15 +276,15 @@ export class WaterPass {
   recreateSizeDependentTargets(
     width: number,
     height: number,
-    msaaDepthView: GPUTextureView,
+    sceneDepthView: GPUTextureView,
     opaqueColorView: GPUTextureView,
   ): void {
     this.planarReflColorTex?.destroy();
     this.planarReflDepthTex?.destroy();
     this.resolvedDepthTex?.destroy();
 
-    const reflW = Math.max(1, Math.floor(width / 2));
-    const reflH = Math.max(1, Math.floor(height / 2));
+    const reflW = Math.max(1, Math.round(width * this.reflScale));
+    const reflH = Math.max(1, Math.round(height * this.reflScale));
 
     this.planarReflColorTex = this.device.createTexture({
       label: 'ocean-planar-refl-color',
@@ -312,7 +321,7 @@ export class WaterPass {
     this.depthResolveBg = this.device.createBindGroup({
       label: 'depth-resolve-bg',
       layout: this.depthResolveBgl,
-      entries: [{binding: 0, resource: msaaDepthView}],
+      entries: [{binding: 0, resource: sceneDepthView}],
     });
 
     this.oceanBg = this.device.createBindGroup({

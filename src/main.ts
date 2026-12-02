@@ -6,6 +6,11 @@ import {
 import {captureHdrTexture, HdrCaptureResult} from './core/hdr_capture';
 import {MappedBufferRing} from './core/mapped_buffer_ring';
 import {PipelineCache} from './core/pipeline_cache';
+import {
+  detectQualityProfile,
+  QualityOverride,
+  QualityProfile,
+} from './core/quality';
 import {ResourceAuditStats} from './core/resource_utils';
 import {BeachCamera, CameraPresetId} from './math/camera';
 import {AtmospherePass} from './passes/atmosphere_pass';
@@ -36,6 +41,7 @@ export interface BeachAppDebugApi {
   renderFrames: (count?: number) => Promise<void>;
   captureHdrFrame: (includeHeatmap?: boolean) => Promise<HdrCaptureResult>;
   getDisplayState: () => DisplayState;
+  getQualityProfile: () => QualityProfile;
   getUncapturedErrors: () => string[];
   getAuditStats: () => ResourceAuditStats;
   getRingStats: () => {
@@ -68,6 +74,7 @@ function parseUrlParams(): {
   paused: boolean;
   cameraPreset: CameraPresetId;
   hdrOverride: HdrModeOverride;
+  qualityOverride: QualityOverride;
   hideHud: boolean;
 } {
   const params = new URLSearchParams(window.location.search);
@@ -96,9 +103,26 @@ function parseUrlParams(): {
     hdrOverride = hdrRaw;
   }
 
+  let qualityOverride: QualityOverride = 'auto';
+  const qualityRaw = params.get('quality');
+  if (
+    qualityRaw === 'high' ||
+    qualityRaw === 'mobile' ||
+    qualityRaw === 'auto'
+  ) {
+    qualityOverride = qualityRaw;
+  }
+
   const hideHud = params.get('hud') === '0' || params.get('hud') === 'false';
 
-  return {initialHours, paused, cameraPreset, hdrOverride, hideHud};
+  return {
+    initialHours,
+    paused,
+    cameraPreset,
+    hdrOverride,
+    qualityOverride,
+    hideHud,
+  };
 }
 
 async function bootstrap(): Promise<void> {
@@ -110,6 +134,8 @@ async function bootstrap(): Promise<void> {
   }
 
   const config = parseUrlParams();
+  const quality = detectQualityProfile(config.qualityOverride);
+  const useMsaa = quality.sceneSampleCount > 1;
   let hours = config.initialHours;
   let paused = config.paused;
   let elapsedSeconds = 0;
@@ -163,11 +189,11 @@ async function bootstrap(): Promise<void> {
     device,
     pipelineCache,
     frameUniformBuffer,
-    4,
+    quality.sceneSampleCount,
     'depth32float',
   );
   const worldTextures = new ProceduralWorldTextures(device, pipelineCache);
-  const shadows = new ShadowMapResources(device);
+  const shadows = new ShadowMapResources(device, quality.shadowMapSize);
   const oceanSim = new OceanSimPass(device, pipelineCache, frameUniformBuffer);
   const terrainPass = new TerrainPass(
     device,
@@ -176,7 +202,9 @@ async function bootstrap(): Promise<void> {
     worldTextures,
     atmospherePass,
     shadows,
-    4,
+    quality.sceneSampleCount,
+    quality.terrainGridRes,
+    quality.boulderSubdivisions,
   );
   const vegetationPass = new VegetationPass(
     device,
@@ -185,8 +213,14 @@ async function bootstrap(): Promise<void> {
     worldTextures,
     atmospherePass,
     shadows,
-    4,
+    quality.sceneSampleCount,
     terrainPass.boulders.footprints,
+    {
+      trunkRings: quality.palmTrunkRings,
+      trunkSegs: quality.palmTrunkSegs,
+      frondSegs: quality.palmFrondSegs,
+    },
+    quality.tier === 'mobile',
   );
   const waterPass = new WaterPass(
     device,
@@ -196,14 +230,21 @@ async function bootstrap(): Promise<void> {
     atmospherePass,
     oceanSim,
     shadows,
-    4,
+    quality.sceneSampleCount,
+    quality.oceanGridRes,
+    quality.reflScale,
   );
-  const bloomPass = new BloomPass(device, pipelineCache, frameUniformBuffer);
+  const bloomPass = new BloomPass(
+    device,
+    pipelineCache,
+    frameUniformBuffer,
+    quality.bloomLevels,
+  );
 
   let msaaColorTex: GPUTexture | null = null;
   let msaaColorView: GPUTextureView | null = null;
-  let msaaDepthTex: GPUTexture | null = null;
-  let msaaDepthView: GPUTextureView | null = null;
+  let sceneDepthTex: GPUTexture | null = null;
+  let sceneDepthView: GPUTextureView | null = null;
   let opaqueColorTex: GPUTexture | null = null;
   let opaqueColorView: GPUTextureView | null = null;
   let sceneHdrTex: GPUTexture | null = null;
@@ -212,36 +253,41 @@ async function bootstrap(): Promise<void> {
   let hdrTargetView: GPUTextureView | null = null;
   let currentWidth = 0;
   let currentHeight = 0;
+  let forceFullRefresh = true;
 
   const recreateSizeDependentTargets = (width: number, height: number) => {
     gpu.auditor.exitRenderLoop();
     msaaColorTex?.destroy();
-    msaaDepthTex?.destroy();
+    sceneDepthTex?.destroy();
     opaqueColorTex?.destroy();
     sceneHdrTex?.destroy();
     hdrTargetTex?.destroy();
+    msaaColorTex = null;
+    msaaColorView = null;
 
-    msaaColorTex = device.createTexture({
-      label: 'scene-msaa-hdr-color',
-      size: {width, height, depthOrArrayLayers: 1},
-      sampleCount: 4,
-      format: 'rgba16float',
-      usage: GPUTextureUsage.RENDER_ATTACHMENT,
-    });
-    msaaColorView = msaaColorTex.createView({
-      label: 'scene-msaa-hdr-color-view',
-    });
+    if (useMsaa) {
+      msaaColorTex = device.createTexture({
+        label: 'scene-msaa-hdr-color',
+        size: {width, height, depthOrArrayLayers: 1},
+        sampleCount: quality.sceneSampleCount,
+        format: 'rgba16float',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+      msaaColorView = msaaColorTex.createView({
+        label: 'scene-msaa-hdr-color-view',
+      });
+    }
 
-    msaaDepthTex = device.createTexture({
-      label: 'scene-msaa-depth',
+    sceneDepthTex = device.createTexture({
+      label: useMsaa ? 'scene-msaa-depth' : 'scene-single-depth',
       size: {width, height, depthOrArrayLayers: 1},
-      sampleCount: 4,
+      sampleCount: quality.sceneSampleCount,
       format: 'depth32float',
       usage:
         GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     });
-    msaaDepthView = msaaDepthTex.createView({
-      label: 'scene-msaa-depth-view',
+    sceneDepthView = sceneDepthTex.createView({
+      label: useMsaa ? 'scene-msaa-depth-view' : 'scene-single-depth-view',
     });
 
     opaqueColorTex = device.createTexture({
@@ -249,7 +295,9 @@ async function bootstrap(): Promise<void> {
       size: {width, height, depthOrArrayLayers: 1},
       format: 'rgba16float',
       usage:
-        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.TEXTURE_BINDING |
+        (useMsaa ? 0 : GPUTextureUsage.COPY_SRC),
     });
     opaqueColorView = opaqueColorTex.createView({
       label: 'opaque-resolved-hdr-color-view',
@@ -260,7 +308,9 @@ async function bootstrap(): Promise<void> {
       size: {width, height, depthOrArrayLayers: 1},
       format: 'rgba16float',
       usage:
-        GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.TEXTURE_BINDING |
+        (useMsaa ? 0 : GPUTextureUsage.COPY_DST),
     });
     sceneHdrView = sceneHdrTex.createView({
       label: 'pre-bloom-scene-hdr-color-view',
@@ -279,10 +329,15 @@ async function bootstrap(): Promise<void> {
       label: 'post-bloom-hdr-render-target-view',
     });
 
+    atmospherePass.recreateSizeDependentTargets(
+      width,
+      height,
+      quality.cloudScale,
+    );
     waterPass.recreateSizeDependentTargets(
       width,
       height,
-      msaaDepthView,
+      sceneDepthView,
       opaqueColorView,
     );
     if (waterPass.resolvedDepthView) {
@@ -296,9 +351,10 @@ async function bootstrap(): Promise<void> {
     presentPass.updateSourceTexture(hdrTargetView);
     currentWidth = width;
     currentHeight = height;
+    forceFullRefresh = true;
   };
 
-  const initialSize = gpu.syncCanvasSize();
+  const initialSize = gpu.syncCanvasSize(quality.maxDpr, quality.maxPixels);
   recreateSizeDependentTargets(initialSize.width, initialSize.height);
 
   hud = new BeachHud(
@@ -310,11 +366,13 @@ async function bootstrap(): Promise<void> {
       },
       onSeekHours: newHours => {
         hours = ((newHours % 24) + 24) % 24;
+        forceFullRefresh = true;
         hud?.updateClock(hours, paused);
       },
       onSelectCamera: preset => {
         if (VALID_CAM_PRESETS.has(preset as CameraPresetId)) {
           camera.setPreset(preset as CameraPresetId);
+          forceFullRefresh = true;
           hud?.updateCameraPreset(preset);
         }
       },
@@ -345,9 +403,15 @@ async function bootstrap(): Promise<void> {
 
   const cpuFrameScratch = new Float32Array(FRAME_UNIFORM_FLOATS);
   let lastTimestamp = performance.now();
+  let frameIndex = 0;
+  let lastLutHours = -999;
+  let lastLutTime = -999;
+  let lastOceanTime = -999;
+  let lastC0Hours = -999;
+  let lastC1Hours = -999;
 
   const renderSingleFrame = (dtSec: number) => {
-    const size = gpu.syncCanvasSize();
+    const size = gpu.syncCanvasSize(quality.maxDpr, quality.maxPixels);
     if (size.width !== currentWidth || size.height !== currentHeight) {
       recreateSizeDependentTargets(size.width, size.height);
     }
@@ -372,6 +436,8 @@ async function bootstrap(): Promise<void> {
       currentWidth,
       currentHeight,
       displayState.canvasHdrActive,
+      shadows.size,
+      quality.tier === 'high',
     );
 
     gpu.auditor.enterRenderLoop();
@@ -397,9 +463,11 @@ async function bootstrap(): Promise<void> {
     }
 
     if (
-      !msaaColorView ||
-      !msaaDepthView ||
+      (useMsaa && !msaaColorView) ||
+      !sceneDepthView ||
+      !opaqueColorTex ||
       !opaqueColorView ||
+      !sceneHdrTex ||
       !sceneHdrView ||
       !hdrTargetView ||
       !waterPass.planarReflColorView ||
@@ -409,12 +477,36 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    // 1. Dynamic Atmosphere LUTs & GPU Spectral Ocean FFT Compute Simulation
-    atmospherePass.encodePerFrameLuts(encoder, pipelineCache);
-    oceanSim.encodePerFrame(encoder, pipelineCache);
+    // 1. Dynamic Atmosphere LUTs & GPU Spectral Ocean FFT Compute Simulation (dirty-tracked!)
+    const needLuts =
+      forceFullRefresh ||
+      Math.abs(hours - lastLutHours) >= 0.0008 ||
+      Math.abs(elapsedSeconds - lastLutTime) >= 0.08;
+    if (needLuts) {
+      atmospherePass.encodePerFrameLuts(encoder, pipelineCache);
+      lastLutHours = hours;
+      lastLutTime = elapsedSeconds;
+    }
+    const needOceanSim =
+      forceFullRefresh || Math.abs(elapsedSeconds - lastOceanTime) >= 0.0001;
+    if (needOceanSim) {
+      oceanSim.encodePerFrame(encoder, pipelineCache);
+      lastOceanTime = elapsedSeconds;
+    }
 
-    // 2. 2-Cascade Directional Shadow Map passes
+    // 2. 2-Cascade Directional Shadow Map passes (Cascade 1 throttled since mountains are static!)
+    const needC0 =
+      forceFullRefresh ||
+      frameIndex % quality.cascade0Stride === 0 ||
+      Math.abs(hours - lastC0Hours) >= 0.004;
+    const needC1 =
+      forceFullRefresh ||
+      frameIndex % quality.cascade1Stride === 0 ||
+      Math.abs(hours - lastC1Hours) >= 0.015;
     for (let c = 0; c < 2; c++) {
+      if ((c === 0 && !needC0) || (c === 1 && !needC1)) {
+        continue;
+      }
       const shadowPass = encoder.beginRenderPass({
         label: `csm-shadow-cascade-${c}-render-pass`,
         colorAttachments: [],
@@ -428,9 +520,17 @@ async function bootstrap(): Promise<void> {
       terrainPass.encodeShadowCascade(shadowPass, pipelineCache, c as 0 | 1);
       vegetationPass.encodeShadowCascade(shadowPass, pipelineCache, c as 0 | 1);
       shadowPass.end();
+      if (c === 0) {
+        lastC0Hours = hours;
+      } else {
+        lastC1Hours = hours;
+      }
     }
 
-    // 3. Half-Resolution Planar Reflection Pass (Mountains, Headlands, Boulders, Palms, Flowers)
+    // 3. Low-Resolution Volumetric Clouds + Cirrus Pass (0.5x desktop / 0.35x mobile!)
+    atmospherePass.encodeCloudsPass(encoder, pipelineCache);
+
+    // 4. Low-Resolution Planar Reflection Pass (Mountains, Headlands, Boulders, Palms)
     const reflPass = encoder.beginRenderPass({
       label: 'ocean-planar-reflection-render-pass',
       colorAttachments: [
@@ -452,54 +552,102 @@ async function bootstrap(): Promise<void> {
     vegetationPass.encodeMainInPass(reflPass, pipelineCache, true);
     reflPass.end();
 
-    // 4. Opaque Scene Pass (4x MSAA rgba16float -> resolves opaqueColorTex for refraction)
-    const opaquePass = encoder.beginRenderPass({
-      label: 'main-opaque-msaa-render-pass',
-      colorAttachments: [
-        {
-          view: msaaColorView,
-          resolveTarget: opaqueColorView,
-          loadOp: 'clear',
-          storeOp: 'store',
-          clearValue: {r: 0, g: 0, b: 0, a: 1},
+    // 5. Opaque Scene Pass + Depth Resolve + Tropical Ocean Surface Pass
+    if (useMsaa && msaaColorView) {
+      const opaquePass = encoder.beginRenderPass({
+        label: 'main-opaque-msaa-render-pass',
+        colorAttachments: [
+          {
+            view: msaaColorView,
+            resolveTarget: opaqueColorView,
+            loadOp: 'clear',
+            storeOp: 'store',
+            clearValue: {r: 0, g: 0, b: 0, a: 1},
+          },
+        ],
+        depthStencilAttachment: {
+          view: sceneDepthView,
+          depthLoadOp: 'clear',
+          depthStoreOp: 'store',
+          depthClearValue: 1.0,
         },
-      ],
-      depthStencilAttachment: {
-        view: msaaDepthView,
-        depthLoadOp: 'clear',
-        depthStoreOp: 'store',
-        depthClearValue: 1.0,
-      },
-    });
-    terrainPass.encodeMainInPass(opaquePass, pipelineCache, false);
-    vegetationPass.encodeMainInPass(opaquePass, pipelineCache, false);
-    atmospherePass.encodeSkyDomeInPass(opaquePass, pipelineCache);
-    opaquePass.end();
+      });
+      terrainPass.encodeMainInPass(opaquePass, pipelineCache, false);
+      vegetationPass.encodeMainInPass(opaquePass, pipelineCache, false);
+      atmospherePass.encodeSkyDomeInPass(opaquePass, pipelineCache);
+      opaquePass.end();
 
-    // 5. Resolve MSAA Depth -> r32float for exact ocean column depth & foam
-    waterPass.encodeDepthResolve(encoder, pipelineCache);
+      waterPass.encodeDepthResolve(encoder, pipelineCache);
 
-    // 6. Tropical Ocean Surface Pass (continues 4x MSAA -> resolves into sceneHdrTex)
-    const oceanRenderPass = encoder.beginRenderPass({
-      label: 'ocean-surface-msaa-render-pass',
-      colorAttachments: [
-        {
-          view: msaaColorView,
-          resolveTarget: sceneHdrView,
-          loadOp: 'load',
-          storeOp: 'discard',
+      const oceanRenderPass = encoder.beginRenderPass({
+        label: 'ocean-surface-msaa-render-pass',
+        colorAttachments: [
+          {
+            view: msaaColorView,
+            resolveTarget: sceneHdrView,
+            loadOp: 'load',
+            storeOp: 'discard',
+          },
+        ],
+        depthStencilAttachment: {
+          view: sceneDepthView,
+          depthLoadOp: 'load',
+          depthStoreOp: 'discard',
         },
-      ],
-      depthStencilAttachment: {
-        view: msaaDepthView,
-        depthLoadOp: 'load',
-        depthStoreOp: 'discard',
-      },
-    });
-    waterPass.encodeOceanInPass(oceanRenderPass, pipelineCache);
-    oceanRenderPass.end();
+      });
+      waterPass.encodeOceanInPass(oceanRenderPass, pipelineCache);
+      oceanRenderPass.end();
+    } else {
+      // Single-sample mobile path: ZERO 4x MSAA tile flush / DRAM bandwidth!
+      const opaquePass = encoder.beginRenderPass({
+        label: 'main-opaque-1x-render-pass',
+        colorAttachments: [
+          {
+            view: opaqueColorView,
+            loadOp: 'clear',
+            storeOp: 'store',
+            clearValue: {r: 0, g: 0, b: 0, a: 1},
+          },
+        ],
+        depthStencilAttachment: {
+          view: sceneDepthView,
+          depthLoadOp: 'clear',
+          depthStoreOp: 'store',
+          depthClearValue: 1.0,
+        },
+      });
+      terrainPass.encodeMainInPass(opaquePass, pipelineCache, false);
+      vegetationPass.encodeMainInPass(opaquePass, pipelineCache, false);
+      atmospherePass.encodeSkyDomeInPass(opaquePass, pipelineCache);
+      opaquePass.end();
 
-    // 7. 6-Level Karis-Weighted HDR Bloom + Radial Sun Shafts -> postBloomHdrTex
+      encoder.copyTextureToTexture(
+        {texture: opaqueColorTex},
+        {texture: sceneHdrTex},
+        {width: currentWidth, height: currentHeight, depthOrArrayLayers: 1},
+      );
+      waterPass.encodeDepthResolve(encoder, pipelineCache);
+
+      const oceanRenderPass = encoder.beginRenderPass({
+        label: 'ocean-surface-1x-render-pass',
+        colorAttachments: [
+          {
+            view: sceneHdrView,
+            loadOp: 'load',
+            storeOp: 'store',
+          },
+        ],
+        depthStencilAttachment: {
+          view: sceneDepthView,
+          depthLoadOp: 'load',
+          depthStoreOp: 'discard',
+        },
+      });
+      waterPass.encodeOceanInPass(oceanRenderPass, pipelineCache);
+      oceanRenderPass.end();
+    }
+
+    // 6. Multi-Level Karis-Weighted HDR Bloom + Radial Sun Shafts -> postBloomHdrTex
     bloomPass.encode(encoder, pipelineCache, hdrTargetView);
 
     const swapchainView = gpu.context.getCurrentTexture().createView({
@@ -517,6 +665,9 @@ async function bootstrap(): Promise<void> {
       frameUploadRing.scheduleRemap(slot);
     }
 
+    forceFullRefresh = false;
+    frameIndex++;
+
     gpu.auditor.exitRenderLoop();
     hud?.updateClock(hours, paused);
   };
@@ -525,6 +676,7 @@ async function bootstrap(): Promise<void> {
     ready: true,
     setTimeOfDay: newHours => {
       hours = ((newHours % 24) + 24) % 24;
+      forceFullRefresh = true;
     },
     setPaused: isPaused => {
       paused = isPaused;
@@ -532,6 +684,7 @@ async function bootstrap(): Promise<void> {
     setCameraPreset: preset => {
       if (VALID_CAM_PRESETS.has(preset)) {
         camera.setPreset(preset);
+        forceFullRefresh = true;
         hud?.updateCameraPreset(preset);
       }
     },
@@ -542,6 +695,7 @@ async function bootstrap(): Promise<void> {
       hud?.setVisible(visible);
     },
     renderFrames: async (count = 2) => {
+      forceFullRefresh = true;
       for (let i = 0; i < count; i++) {
         renderSingleFrame(1 / 60);
         await device.queue.onSubmittedWorkDone();
@@ -556,6 +710,7 @@ async function bootstrap(): Promise<void> {
       return captureHdrTexture(device, hdrTargetTex, includeHeatmap);
     },
     getDisplayState: () => gpu.getDisplayState(),
+    getQualityProfile: () => ({...quality}),
     getUncapturedErrors: () => [...gpu.uncapturedErrors],
     getAuditStats: () => gpu.auditor.getStats(),
     getRingStats: () => frameUploadRing.getStats(),

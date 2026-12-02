@@ -26,6 +26,8 @@ export class TerrainPass {
     atmosphere: AtmospherePass,
     shadows: ShadowMapResources,
     sceneSampleCount: number,
+    terrainGridRes = 256,
+    boulderSubdivisions = 3,
   ) {
     // 1. Shader modules & layouts first -> kick off async pipelines immediately
     const terrainMod = device.createShaderModule({
@@ -201,6 +203,7 @@ export class TerrainPass {
     });
 
     // Planar reflection 1x pipelines (reflView uses right-handed lookAt with det=+1 -> cullMode: 'back'!)
+    // Uses dedicated lightweight fs_terrain_refl (~15x faster than full fs_terrain!)
     cache.addRender('terrain-refl', device, {
       label: 'terrain-refl-render-pipeline',
       layout: mainPl,
@@ -211,7 +214,7 @@ export class TerrainPass {
       },
       fragment: {
         module: terrainMod,
-        entryPoint: 'fs_terrain',
+        entryPoint: 'fs_terrain_refl',
         targets: [{format: 'rgba16float'}],
       },
       primitive: {topology: 'triangle-list', cullMode: 'back'},
@@ -282,9 +285,9 @@ export class TerrainPass {
       },
     });
 
-    // 2. While pipelines compile asynchronously, build high-detail procedural terrain (384x384) & boulders on CPU
-    this.terrainMesh = createTerrainMesh(device, 384);
-    this.boulders = createCoastalBoulders(device);
+    // 2. While pipelines compile asynchronously, build procedural terrain & boulders on CPU
+    this.terrainMesh = createTerrainMesh(device, terrainGridRes);
+    this.boulders = createCoastalBoulders(device, boulderSubdivisions);
 
     this.mainBg = device.createBindGroup({
       label: 'terrain-main-bg',

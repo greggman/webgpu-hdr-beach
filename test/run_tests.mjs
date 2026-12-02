@@ -154,7 +154,59 @@ async function runTests() {
     assert.equal(switchResult.deltaAllocs, 0);
     assert.equal(switchResult.uncaptured.length, 0);
 
-    // 6. Verify static server path-traversal rejection
+    // 6. Verify mobile single-sample WebGPU quality tier (iPhone viewport, zero MSAA/errors/allocs)
+    const mobilePage = await browser.newPage();
+    await mobilePage.setViewport({
+      width: 393,
+      height: 852,
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true,
+    });
+    mobilePage.on('pageerror', err => pageErrors.push(err.message));
+    mobilePage.on('console', msg => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    await mobilePage.goto(
+      `${server.url}/?paused=1&time=17.62&cam=sunset&hud=0&quality=mobile`,
+      {waitUntil: 'networkidle0'}
+    );
+    await mobilePage.waitForFunction(() => Boolean(window.__beachApp?.ready), {
+      timeout: 30000,
+    });
+    await mobilePage.evaluate(() => window.__beachApp.renderFrames(8));
+    const mobileAudit = await mobilePage.evaluate(async () => ({
+      profile: window.__beachApp.getQualityProfile(),
+      audit: window.__beachApp.getAuditStats(),
+      ring: window.__beachApp.getRingStats(),
+      uncaptured: window.__beachApp.getUncapturedErrors(),
+      hdr: await window.__beachApp.captureHdrFrame(false),
+    }));
+    await mobilePage.close();
+
+    assert.equal(mobileAudit.profile.tier, 'mobile');
+    assert.equal(mobileAudit.profile.sceneSampleCount, 1);
+    assert.equal(
+      mobileAudit.uncaptured.length,
+      0,
+      `Mobile WebGPU errors: ${mobileAudit.uncaptured.join('; ')}`
+    );
+    assert.equal(
+      mobileAudit.audit.unlabeledCount,
+      0,
+      `Mobile unlabeled resources: ${mobileAudit.audit.unlabeledMethods.join(', ')}`
+    );
+    assert.equal(
+      mobileAudit.audit.renderLoopAllocations,
+      0,
+      `Mobile render-loop allocations: ${mobileAudit.audit.renderLoopMethods.join(', ')}`
+    );
+    assert.ok(
+      mobileAudit.hdr.stats.maxLuminance > 2.5,
+      `Expected mobile HDR max luminance > 2.5, got ${mobileAudit.hdr.stats.maxLuminance}`
+    );
+
+    // 7. Verify static server path-traversal rejection
     const traversalRes = await fetch(`${server.url}/../package.json`);
     assert.ok(
       traversalRes.status === 400 || traversalRes.status === 404,
@@ -172,12 +224,14 @@ async function runTests() {
 
     console.log('ALL TESTS PASSED:', {
       labeledResources: audit.audit.totalCreated,
+      mobileLabeledResources: mobileAudit.audit.totalCreated,
       ringCommits: audit.ring.totalCommits,
       ringRemaps: audit.ring.totalRemaps,
       sunsetMaxLum: Number(sunsetHdr.stats.maxLuminance.toFixed(2)),
       sunriseMaxLum: Number(sunriseHdr.stats.maxLuminance.toFixed(2)),
       nightP50Lum: Number(nightHdr.stats.p50Luminance.toFixed(4)),
       nightMaxLum: Number(nightHdr.stats.maxLuminance.toFixed(2)),
+      mobileSunsetMaxLum: Number(mobileAudit.hdr.stats.maxLuminance.toFixed(2)),
       hdrSwitchAttempted: switchResult.hdrState.canvasHdrActive,
     });
   } finally {

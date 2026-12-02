@@ -232,17 +232,26 @@ export class GpuContextManager {
   }
 
   /**
-   * Synchronizes canvas backing pixel size with CSS size * DPR (clamped for
-   * high-DPI safety) and returns whether dimensions changed.
+   * Synchronizes canvas backing pixel size with CSS size * DPR (clamped by both
+   * maxDpr and an optional maxPixels budget for 4K/5K displays and mobile GPUs)
+   * and returns whether dimensions changed.
    */
-  syncCanvasSize(maxDpr = 2): {
+  syncCanvasSize(
+    maxDpr = 2,
+    maxPixels = 0,
+  ): {
     width: number;
     height: number;
     resized: boolean;
   } {
-    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-    const width = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
-    const height = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
+    let dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    const cssW = Math.max(1, this.canvas.clientWidth);
+    const cssH = Math.max(1, this.canvas.clientHeight);
+    if (maxPixels > 0 && cssW * cssH * dpr * dpr > maxPixels) {
+      dpr = Math.sqrt(maxPixels / (cssW * cssH));
+    }
+    const width = Math.max(1, Math.round(cssW * dpr));
+    const height = Math.max(1, Math.round(cssH * dpr));
     const resized =
       this.canvas.width !== width || this.canvas.height !== height;
     if (resized) {
